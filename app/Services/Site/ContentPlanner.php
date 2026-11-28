@@ -218,6 +218,70 @@ final class ContentPlanner
         return $closed;
     }
 
+    public const string OTHER_SUBJECT = 'güncellenecek sayfa başka konuda';
+
+    /** How an idea's title stands to the page it would rewrite (TopicFit::verdict on the page's title, H1 and address). */
+    public static function targetFit(string $title, Page $page): string
+    {
+        $verdict = TopicFit::verdict($title, implode(' ', [(string) $page->title, (string) $page->h1, str_replace(['-', '/'], ' ', (string) ($page->path ?: parse_url((string) $page->url, PHP_URL_PATH)))]));
+        if ($verdict !== 'differs') {
+            return $verdict;
+        }
+        // A question about one side of the page's subject ("İmplant ağrı yapar mı?" on the İmplant page) is the same subject.
+        $own = TopicFit::stems((string) ($page->h1 ?: $page->title));
+        $named = array_flip(TopicFit::stems($title));
+
+        return $own !== [] && count(array_filter($own, fn (string $stem): bool => isset($named[$stem]))) / count($own) >= 0.5 ? 'fits' : 'differs';
+    }
+
+    /**
+     * Hedef koruması (yakup, 2026-11-28: "Bakırköy'de dolgu" was to rewrite the gıdı page). A waiting update idea whose
+     * title names another subject than its page, or whose match cannot be told because the title is in another language
+     * than the page, never rewrites that page: it becomes a new article of its own (its approval and question stay).
+     * An update already written for such a page is dropped with its text.
+     *
+     * @return int ideas turned into new articles
+     */
+    public function repairSubjectTargets(): int
+    {
+        $fixed = 0;
+        $sites = [];
+        Suggestion::query()->where('action_type', SiteSuggestionTypes::CONTENT)->whereIn('status', [Suggestion::OPEN, Suggestion::APPROVED, Suggestion::SNOOZED])
+            ->whereNull('action->article_write_id')->where('action->kind', 'update')->whereNotNull('page_id')->with('page:id,url,path,language,title,h1')->orderBy('id')
+            ->each(function (Suggestion $idea) use (&$fixed, &$sites): void {
+                $action = (array) $idea->action;
+                if ($idea->page === null || DailyBlog::taken($idea) || str_starts_with((string) $idea->title, 'Düzeltme: ')
+                    || ! in_array(self::targetFit((string) $idea->title, $idea->page), ['differs', 'other_language'], true)) {
+                    return;
+                }
+                $siteId = (int) ($action['site_id'] ?? 0);
+                if (! array_key_exists($siteId, $sites)) {
+                    $site = DigitalAsset::query()->where('type', 'website')->find($siteId);
+                    $sites[$siteId] = $site !== null ? [$site, self::urlPattern($site, $this->sitePages($site))] : null;
+                }
+                if ($sites[$siteId] === null) {
+                    return;
+                }
+                [$site, $pattern] = $sites[$siteId];
+                $pageType = in_array($action['page_type'] ?? null, self::PAGE_TYPES, true) ? $action['page_type'] : 'blog';
+                $action['target_note'] = 'Bu fikir «'.mb_substr((string) ($idea->page->title ?: $idea->page->url), 0, 80).'» sayfasını güncelleyecekti; sayfa başka konuda olduğu için yeni yazıya çevrildi.';
+                $action['target_url'] = $pattern->targetUrl(SiteScope::origin($site), self::URL_TYPES[$pageType], SeoText::slugify((string) $idea->title), (string) ($idea->cluster?->service?->primaryName?->raw_label ?? ''));
+                $action['kind'] = 'new';
+                unset($action['article'], $action['revise_from'], $action['translations'], $action['translations_blocked'], $action['article_seo'], $action['article_warnings'],
+                    $action['article_note'], $action['article_format'], $action['article_score'], $action['page_update'], $action['map_note'], $action['plan']);
+                if (isset($action['autopilot'])) {
+                    $action['autopilot'] = array_diff_key((array) $action['autopilot'], array_flip(['review', 'written_seen_at']));
+                }
+                if (($action['angle'] ?? null) === 'update') {
+                    unset($action['angle']);
+                }
+                $idea->forceFill(['action' => $action, 'page_id' => null, 'target_type' => 'site', 'target_id' => $site->id])->save();
+                $fixed++;
+            });
+
+        return $fixed;
+    }
+
     /**
      * Waiting ideas whose page is in another language than the idea (opcklinik.com, 2026-10-12: Turkish ideas pointed
      * at /de/ pages). An update of another-language page becomes a new post of its own language, keeping its approval
@@ -1683,11 +1747,12 @@ final class ContentPlanner
             && ($shelf = DailyBlog::shelf((string) ($action['article']['title'] ?? $suggestion->title))) !== null) {
             $action['article']['categories'] = [['name' => $shelf]];
         }
-        // The featured image: the one the operator picked (or "görselsiz"), else the best of the site's own media.
+        // The featured image: the one the operator picked (or "görselsiz"), else the site's own image that names the
+        // article's subject; without one the article goes without an image (2026-11-28).
         // A brand with its own cover style (Moximu) gets that cover drawn and uploaded instead (yakup 2026-11-09).
         if (! array_key_exists('image', $action)) {
             $action['image'] = app(BrandCover::class)->attach($suggestion, $site)
-                ?? app(ArticleImagePicker::class)->candidates($suggestion, $site, 1)[0] ?? null;
+                ?? app(ArticleImagePicker::class)->pick($suggestion, $site);
         }
         $image = ['featured_media_id' => (int) data_get($action, 'image.media_id') ?: null]
             + ($postDate !== null ? ['post_date' => $postDate, 'schedule' => $postDate->isFuture()] : []);
@@ -1874,6 +1939,8 @@ final class ContentPlanner
             in_array($folded, $taken, true) => 'aynı başlık zaten var',
             ! $compliance->isCompliant($title) => 'sektörde yasaklı ifade',
             ! $evidence->grounded($title) => 'veride olmayan sayı ya da adres',
+            // Dil (2026-11-28): an English site never gets a Turkish title (busranurozger.com got about fifty).
+            ($ideaLanguage = (string) ($extra['language'] ?? SiteScope::primaryLanguage($site) ?? 'tr')) !== 'tr' && TopicFit::turkish($title) => 'başlık sitenin dilinde ('.strtoupper($ideaLanguage).') değil',
             default => null,
         };
         if ($problem !== null) {
@@ -1911,6 +1978,9 @@ final class ContentPlanner
             }
             if (! self::inLanguage($page, (string) ($extra['language'] ?? SiteScope::primaryLanguage($site) ?? ''))) {
                 return 'güncellenecek sayfa başka dilde'; // a Turkish idea never rewrites the /de/ page (opcklinik.com, 2026-10-12)
+            }
+            if (in_array(self::targetFit($title, $page), ['differs', 'other_language'], true)) {
+                return self::OTHER_SUBJECT; // "Bakırköy'de dolgu" never rewrites the gıdı page (2026-11-28)
             }
             [$target, $pageId] = [(string) $page->url, (int) $page->id];
             if (Suggestion::query()->where('brand_id', $brand->id)->where('action_type', SiteSuggestionTypes::CONTENT)->where('page_id', $pageId)

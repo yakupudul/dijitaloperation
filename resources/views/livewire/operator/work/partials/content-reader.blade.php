@@ -96,7 +96,7 @@
                             </div>
                         </div>
                     @else
-                        <p class="mt-1 text-xs text-gray-500" data-image-none>Görselsiz gidecek.</p>
+                        <p class="mt-1 text-xs text-gray-500" data-image-none>{{ ($article['image_picked'] ?? true) || $article['images'] === [] ? 'Görselsiz gidecek.' : 'Sitede bu konuyu taşıyan görsel yok; yazı görselsiz gidecek. İstersen aşağıdan birini seç.' }}</p>
                     @endif
                     @if ($article['sent'] === [] && count($article['images']) > 0)
                         <div class="mt-2 flex flex-wrap gap-2" data-image-choices>

@@ -66,6 +66,30 @@ final class ContentTargetPageTest extends SiteTestCase
         $this->assertSame('https://panorama.com.tr/blog/bonding-kac-seansta-tamamlanir/', $fine->fresh()->action['target_url']);
     }
 
+    public function test_an_update_idea_never_rewrites_a_page_of_another_subject(): void
+    {
+        $this->page('/', 'Ana sayfa');
+        $hair = $this->page('/blog/sac-ekimi-sonrasi-bakim/', 'Saç ekimi sonrası bakım', ['wp_post_type' => 'post']);
+        $canal = $this->page('/blog/kanal-tedavisi-nedir/', 'Kanal tedavisi nedir', ['wp_post_type' => 'post']);
+        $wrong = $this->idea('Çene sarkması dolgu ile düzelir mi?', ['kind' => 'update', 'target_url' => $hair->url, 'article' => ['title' => 'x', 'html' => '<p>x</p>']], $hair->id, Suggestion::APPROVED);
+        $right = $this->idea('Kanal tedavisi adım adım nasıl yapılır?', ['kind' => 'update', 'target_url' => $canal->url], $canal->id);
+        $this->assertSame('differs', ContentPlanner::targetFit($wrong->title, $hair));
+        $this->assertSame('fits', ContentPlanner::targetFit($right->title, $canal));
+        $this->assertSame('other_language', ContentPlanner::targetFit('How long does a root canal take to heal', $canal));
+
+        $this->artisan('moxdop:content:fix-targets')->assertSuccessful();
+
+        $wrong->refresh();
+        $this->assertSame('new', $wrong->action['kind']);
+        $this->assertNull($wrong->page_id);
+        $this->assertSame(Suggestion::APPROVED, $wrong->status);
+        $this->assertArrayNotHasKey('article', $wrong->action, 'a text written over the wrong page is dropped');
+        $this->assertStringContainsString('Saç ekimi sonrası bakım', (string) $wrong->action['target_note']);
+        $this->assertStringNotContainsString('sac-ekimi', (string) $wrong->action['target_url']);
+        $this->assertSame('update', $right->fresh()->action['kind']);
+        $this->assertSame($canal->id, $right->fresh()->page_id);
+    }
+
     public function test_an_update_goes_live_on_one_click_without_waiting_as_a_wordpress_draft(): void
     {
         $idea = $this->updateIdea();

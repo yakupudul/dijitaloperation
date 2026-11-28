@@ -5,6 +5,7 @@ namespace App\Services\Site;
 use App\Models\DigitalAsset;
 use App\Models\Suggestion;
 use App\Services\Advisor\GoogleAds\GoogleAdsAdvisorInputCollector;
+use App\Services\Brand\BrandPack;
 use App\Services\SeoTasks\SeoText;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -13,14 +14,25 @@ use Illuminate\Support\Facades\DB;
  * The article's featured image from the site's own media library (yakup, 2026-10-12 "yazı için web sitesinde en uygun
  * görsel bulunup seçilsin, yoksa en yakın görsel"). Rules only, no AI and no upload: every image of the site's media
  * snapshot is scored by the idea's words (title, cluster, target address) in its alt text, title and file name and in
- * the page it belongs to (attached to it or its featured image). Without a word match the nearest page's featured
- * image comes instead. The connector (1.14.0) sets the chosen media id as the draft's featured image.
+ * the page it belongs to (attached to it or its featured image). The connector (1.14.0) sets the chosen media id as
+ * the draft's featured image.
+ *
+ * Konu kuralı (yakup, 2026-11-28 "alakasız görseller"): only a word that names the article's own subject counts. The
+ * brand's name, the places it serves, its sector and the words most of the site's pages share ("perde" on a curtain
+ * shop, the city on a local site) name no subject: an image that shares only such a word is not picked. Without a
+ * subject match the article goes without an image (pick() is null); the other images of the site stay in the list
+ * for the operator's own choice.
  */
 final class ArticleImagePicker
 {
     public const int CANDIDATES = 5;
 
     private const int MIN_SIDE = 500;
+
+    /** A word this share of the site's pages carry names the site, not a subject (from COMMON_MIN_PAGES pages on). */
+    private const float COMMON_SHARE = 0.25;
+
+    private const int COMMON_MIN_PAGES = 12;
 
     /** Words that name no subject (question words and filler of article titles). */
     private const array GENERIC = ['nedir', 'neden', 'nasil', 'nelerdir', 'kac', 'hangi', 'zaman', 'sonra', 'once', 'olur', 'yapilir', 'gerekir',
@@ -40,10 +52,14 @@ final class ArticleImagePicker
         if ($words === []) {
             return [];
         }
-        $rows = DB::table('website_cms_object_snapshot')->where('digital_asset_id', $site->id)->where('object_type', '!=', 'nav_menu_item')
-            ->orderByDesc('id')->limit(8000)->get(['object_type', 'object_id', 'status', 'parent_id', 'permalink', 'title', 'slug', 'featured_media_id', 'metadata'])
+        $columns = ['object_type', 'object_id', 'status', 'parent_id', 'permalink', 'title', 'slug', 'featured_media_id', 'metadata'];
+        $snapshot = fn (bool $attachments) => DB::table('website_cms_object_snapshot')->where('digital_asset_id', $site->id)
+            ->where('object_type', $attachments ? '=' : '!=', 'attachment')->where('object_type', '!=', 'nav_menu_item')->orderByDesc('id');
+        // Pages and media are read apart: on a site with many objects the newest rows alone left the older media out.
+        $rows = $snapshot(false)->limit(4000)->get($columns)->concat($snapshot(true)->limit(12000)->get($columns))
             ->unique(fn (object $row): string => $row->object_type.':'.$row->object_id);
         $pages = $rows->where('object_type', '!=', 'attachment')->filter(fn (object $row): bool => $row->status === 'publish')->keyBy(fn (object $row): string => (string) $row->object_id);
+        $words = self::subject($words, $site, $pages);
         $featuredOn = [];
         foreach ($pages as $page) {
             if (filled($page->featured_media_id)) {
@@ -66,13 +82,58 @@ final class ArticleImagePicker
             $list[] = $image + ['score' => $score, 'why' => $why, 'size' => $image['size']];
         }
         $matched = array_values(array_filter($list, fn (array $c): bool => $c['score'] >= 2 && $c['why'] !== null));
+        $auto = $matched !== [];
         if ($matched === []) {
+            // Nothing names the subject: the site's page images, for the operator's own choice only.
             $matched = $this->nearestPageImages($words, $pages, collect($list)->keyBy('media_id'));
         }
         usort($matched, fn (array $a, array $b): int => [$b['score'], $b['size']] <=> [$a['score'], $a['size']]);
 
-        return array_map(fn (array $c): array => ['media_id' => $c['media_id'], 'url' => $c['url'], 'alt' => $c['alt'], 'why' => (string) $c['why']],
+        return array_map(fn (array $c): array => ['media_id' => $c['media_id'], 'url' => $c['url'], 'alt' => $c['alt'], 'why' => (string) $c['why'], 'auto' => $auto],
             array_slice($matched, 0, $limit));
+    }
+
+    /**
+     * The image an article gets by itself: the best one that names its subject, or none.
+     *
+     * @return array{media_id: int, url: string, alt: string, why: string}|null
+     */
+    public function pick(Suggestion $suggestion, DigitalAsset $site): ?array
+    {
+        $best = $this->candidates($suggestion, $site, 1)[0] ?? null;
+
+        return $best !== null && $best['auto'] ? array_diff_key($best, ['auto' => true]) : null;
+    }
+
+    /**
+     * The idea's words that name its subject on this site: without the brand's name, its places, its sector and the
+     * words most of the site's own pages carry. When nothing is left the idea has no subject word to match by.
+     *
+     * @param  list<string>  $words
+     * @param  Collection<string, object>  $pages
+     * @return list<string>
+     */
+    private static function subject(array $words, DigitalAsset $site, Collection $pages): array
+    {
+        $brand = $site->brand;
+        $stem = fn (string $w): string => mb_substr($w, 0, 5);
+        $skip = array_flip(array_map($stem, self::words(implode(' ', array_filter([(string) $brand?->name, (string) $brand?->sectorCategory?->name,
+            ...BrandPack::areaNames($brand, 60), (string) parse_url((string) ($site->primary_url ?: $site->domain), PHP_URL_HOST)])))));
+        if ($pages->count() >= self::COMMON_MIN_PAGES) {
+            $seen = [];
+            foreach ($pages as $page) {
+                foreach (array_unique(array_map($stem, self::words($page->title.' '.$page->slug))) as $s) {
+                    $seen[$s] = ($seen[$s] ?? 0) + 1;
+                }
+            }
+            foreach ($seen as $s => $count) {
+                if ($count / $pages->count() >= self::COMMON_SHARE) {
+                    $skip[$s] = true;
+                }
+            }
+        }
+
+        return array_values(array_filter($words, fn (string $w): bool => ! isset($skip[$stem($w)])));
     }
 
     /**

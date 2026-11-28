@@ -4,6 +4,7 @@ namespace App\Mcp\Tools;
 
 use App\Models\DigitalAsset;
 use App\Models\Suggestion;
+use App\Services\Site\SiteScope;
 use App\Services\Site\SiteSuggestionTypes;
 use App\Services\Work\ContentAutopilot;
 use App\Services\Work\ContentOutcomes;
@@ -35,10 +36,10 @@ class ContentResults extends Tool
         $ideas = Suggestion::query()->where('channel', 'search')->where('action_type', SiteSuggestionTypes::CONTENT)->where('status', Suggestion::APPROVED)
             ->whereNull('action->article_write_id')->when($brandId !== null, fn ($q) => $q->where('brand_id', $brandId))
             ->when($siteId !== null, fn ($q) => $q->where('action->site_id', $siteId))->get(['id', 'brand_id', 'title', 'status', 'action']);
-        $sites = DigitalAsset::query()->whereIn('id', $ideas->map(fn (Suggestion $s): int => (int) data_get($s->action, 'site_id'))->unique()->all() ?: [0])->pluck('name', 'id');
+        $sites = DigitalAsset::query()->whereIn('id', $ideas->map(fn (Suggestion $s): int => (int) data_get($s->action, 'site_id'))->unique()->all() ?: [0])->get()->keyBy('id');
         $out = [];
         foreach ($ideas->groupBy(fn (Suggestion $s): int => (int) data_get($s->action, 'site_id')) as $id => $rows) {
-            $row = ['site_id' => (int) $id, 'site' => (string) ($sites[$id] ?? $id), 'approved_unsent' => $rows->count(), 'written' => 0, 'ok' => 0, 'fixing' => 0, 'held' => 0,
+            $row = ['site_id' => (int) $id, 'site' => (string) ($sites[$id]?->name ?? $id), 'language' => isset($sites[$id]) ? SiteScope::primaryLanguage($sites[$id]) : null, 'approved_unsent' => $rows->count(), 'written' => 0, 'ok' => 0, 'fixing' => 0, 'held' => 0,
                 'unchecked' => 0, 'blocked' => 0, 'briefs_dropped' => 0, 'held_reasons' => []];
             foreach ($rows as $idea) {
                 $action = (array) $idea->action;

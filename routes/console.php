@@ -1416,6 +1416,16 @@ Artisan::command('moxdop:content:fix-languages', function (ContentPlanner $plann
     $this->info(sprintf('%d güncelleme fikri yeni yazıya döndü, %d yeni yazı adresi düzeldi.', $counts['updates'], $counts['addresses']));
 })->purpose('Point waiting content ideas at pages and addresses of their own language');
 
+// Hedef koruması (yakup, 2026-11-28): a waiting update idea never rewrites a page of another subject; it becomes a new article.
+Artisan::command('moxdop:content:fix-targets', function (ContentPlanner $planner): void {
+    $this->info(sprintf('%d güncelleme fikri yeni yazıya döndü.', $planner->repairSubjectTargets()));
+})->purpose('Turn waiting update ideas that point at a page of another subject into new articles');
+
+Schedule::command('moxdop:content:fix-targets')
+    ->dailyAt('04:40')
+    ->withoutOverlapping(30)
+    ->name('content-fix-targets');
+
 // Taslakta / Yayında (yakup, 2026-10-12): every hour each site with sent articles says where their posts stand.
 Artisan::command('moxdop:content:post-status {--site= : One website asset id}', function (): void {
     $sites = ContentPosts::sentIdeas()->map(fn (Suggestion $s): int => (int) data_get($s->action, 'site_id'))->filter()->unique()

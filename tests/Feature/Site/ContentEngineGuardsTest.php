@@ -105,6 +105,15 @@ final class ContentEngineGuardsTest extends SiteTestCase
         $this->assertTrue(TopicFit::fits('İmplant', 'Başka bir konu.'), 'one subject word cannot be told');
     }
 
+    public function test_a_title_reads_as_turkish_only_by_turkish_letters_or_words(): void
+    {
+        $this->assertTrue(TopicFit::turkish('Çene sarkması dolgu ile düzelir mi?'));
+        $this->assertTrue(TopicFit::turkish('Botoks ne zaman etki eder'));
+        $this->assertFalse(TopicFit::turkish('Rhinoplasty recovery week by week'));
+        $this->assertFalse(TopicFit::turkish('Zähne bleichen für Raucher'));
+        $this->assertSame('unknown', TopicFit::verdict('Bonding', 'Saç ekimi'));
+    }
+
     public function test_the_check_reads_the_corrected_text_and_knows_the_brands_services(): void
     {
         Queue::fake();

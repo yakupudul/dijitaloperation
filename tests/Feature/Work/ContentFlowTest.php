@@ -166,6 +166,9 @@ final class ContentFlowTest extends SiteTestCase
         $choices = app(ArticleImagePicker::class)->candidates($this->written('Ağız kokusu neden olur'), $this->site);
         $this->assertEqualsCanonicalizing([3, 5], array_column($choices, 'media_id'), 'nothing names the subject: the site\'s page images');
         $this->assertStringStartsWith('sitenin görseli', $choices[0]['why']);
+        // Konu kuralı (2026-11-28): offered for the operator's own choice, never attached by itself.
+        $this->assertNull(app(ArticleImagePicker::class)->pick($this->written('Ağız kokusu nasıl geçer'), $this->site));
+        $this->assertSame(3, app(ArticleImagePicker::class)->pick($this->written('İmplant tedavisi kimlere uygun'), $this->site)['media_id']);
     }
 
     public function test_sent_articles_are_split_into_taslakta_and_yayinda_from_the_site_with_search_console_numbers(): void

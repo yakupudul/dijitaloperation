@@ -299,7 +299,7 @@ final class ContentBoard
             $image = collect($this->images->candidates($suggestion, $site, 20))->firstWhere('media_id', $mediaId)
                 ?? throw ValidationException::withMessages(['work' => 'Bu görsel sitenin medya kütüphanesinde bulunamadı.']);
         }
-        $suggestion->forceFill(['action' => array_merge($action, ['image' => $image])])->save();
+        $suggestion->forceFill(['action' => array_merge($action, ['image' => $image !== null ? array_diff_key($image, ['auto' => true]) : null])])->save();
 
         return $image === null ? 'Yazı görselsiz gidecek.' : 'Yazının görseli seçildi.';
     }
@@ -392,7 +392,9 @@ final class ContentBoard
         // A brand with its own cover style (Moximu): the cover it will get, drawn now; uploaded when the draft is sent.
         $cover = ! $picked && is_array($action['article'] ?? null) ? self::coverPreview($suggestion, $site) : null;
 
-        return ['image' => $picked ? (is_array($action['image']) ? $action['image'] : null) : ($cover ?? $choices[0] ?? null), 'image_picked' => $picked, 'images' => $choices];
+        $auto = ($choices[0]['auto'] ?? false) ? $choices[0] : null;
+
+        return ['image' => $picked ? (is_array($action['image']) ? $action['image'] : null) : ($cover ?? $auto), 'image_picked' => $picked, 'images' => $choices];
     }
 
     /** @return array{media_id: int, url: string, alt: string, why: string}|null */

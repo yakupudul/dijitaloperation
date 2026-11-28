@@ -59,10 +59,29 @@ final class TopicFit
         return $share === null || $share >= self::MIN_SHARE;
     }
 
-    /** Whether a text reads as Turkish (its own letters or its most common small words). */
+    /**
+     * Whether a short text (a title, a search) reads as Turkish: a letter only Turkish has (ğ, ı, ş), or two of its
+     * most common small words. German or French letters (ö, ü, ç) alone do not make a text Turkish.
+     */
     public static function turkish(string $text): bool
     {
-        return preg_match('/[çğıöşüİĞŞ]/u', $text) === 1
-            || preg_match('/\b(ve|bir|için|icin|nasıl|nasil|nedir|ile|kadar|sonra|olur|neden|hangi)\b/iu', $text) === 1;
+        return preg_match('/[ğışĞİŞ]/u', $text) === 1
+            || preg_match_all('/(?<![\p{L}])(ve|bir|için|icin|nasıl|nasil|nedir|ile|kadar|sonra|olur|neden|hangi|mi|mu|mü|mı|ne|zaman|var)(?![\p{L}])/iu', $text) >= 2;
+    }
+
+    /**
+     * How a title stands to the page it would rewrite: `fits`, `differs` (same language, another subject), `other_language`
+     * (it cannot be told by words) or `unknown` (too few subject words).
+     */
+    public static function verdict(string $subject, string $text): string
+    {
+        if (count(self::stems($subject)) < 2 || trim($text) === '') {
+            return 'unknown';
+        }
+        if (self::turkish($subject) !== self::turkish(mb_substr($text, 0, 3000))) {
+            return 'other_language';
+        }
+
+        return self::share($subject, $text) >= self::MIN_SHARE ? 'fits' : 'differs';
     }
 }
