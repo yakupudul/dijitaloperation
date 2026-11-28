@@ -94,9 +94,11 @@ final class ContentTargetPageTest extends SiteTestCase
     {
         foreach (['Rhinoplasty in Istanbul', 'Breast augmentation surgery', 'Tummy tuck recovery', 'Facelift procedure guide', 'About the surgeon', 'Contact our clinic',
             'Before your surgery', 'Eyelid surgery explained', 'Liposuction areas and results'] as $i => $title) {
-            $this->page('/p'.$i.'/', $title, ['language' => null]);
+            $this->page('/p'.$i.'/', $title.' Dr. Buşra Özgür', ['language' => null]);
         }
-        $this->assertSame('en', ContentPlanner::mainLanguage($this->site));
+        $this->assertSame('tr', ContentPlanner::mainLanguage($this->site), 'unknown name: its Turkish letters count');
+        $this->brand->forceFill(['name' => 'Dr. Buşra Özgür'])->save();
+        $this->assertSame('en', ContentPlanner::mainLanguage($this->site), 'the brand name in every title is not the language');
 
         $this->page('/', 'Ana sayfa', ['language' => 'tr']);
         $this->assertSame('tr', ContentPlanner::mainLanguage($this->site->fresh()));

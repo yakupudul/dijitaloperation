@@ -1681,10 +1681,18 @@ final class ContentPlanner
         if ($declared !== []) {
             return $declared[0];
         }
+        // The brand's own name (and whatever follows the first separator, usually that name again) says nothing about the
+        // site's language: "Rhinoplasty | Dr. Buşra Nur Özger" is an English title.
+        $name = SiteScope::brandOf($site)?->name;
+        $own = array_filter(preg_split('/\s+/u', mb_strtolower((string) $name, 'UTF-8')) ?: [], fn (string $w): bool => mb_strlen($w) >= 3);
         $titles = Page::query()->where('website_asset_id', $site->id)->where('is_indexable', true)->whereNotNull('title')->orderBy('id')->limit(80)->pluck('title')
-            ->filter(fn ($t): bool => mb_strlen((string) $t) >= 12);
+            ->map(function ($title) use ($own): string {
+                $first = (string) (preg_split('/\s+[|–—\-·»]\s+/u', (string) $title)[0] ?? '');
 
-        return $titles->count() >= 8 && $titles->filter(fn ($t): bool => TopicFit::turkish((string) $t) || preg_match('/[çöüÇÖÜ]/u', (string) $t) === 1)->count() / $titles->count() < 0.15 ? 'en' : 'tr';
+                return trim(str_replace($own, ' ', mb_strtolower($first, 'UTF-8')));
+            })->filter(fn (string $t): bool => mb_strlen($t) >= 4)->values();
+
+        return $titles->count() >= 8 && $titles->filter(fn (string $t): bool => TopicFit::turkish($t) || preg_match('/[çöüğış]/u', $t) === 1)->count() / $titles->count() < 0.15 ? 'en' : 'tr';
     }
 
     /** @return list<string> the languages the site's pages use (its main language first), plus the asset's own setting */
