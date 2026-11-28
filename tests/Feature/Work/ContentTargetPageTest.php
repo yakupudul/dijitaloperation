@@ -90,6 +90,18 @@ final class ContentTargetPageTest extends SiteTestCase
         $this->assertSame($canal->id, $right->fresh()->page_id);
     }
 
+    public function test_a_site_without_language_marks_is_read_from_its_page_titles(): void
+    {
+        foreach (['Rhinoplasty in Istanbul', 'Breast augmentation surgery', 'Tummy tuck recovery', 'Facelift procedure guide', 'About the surgeon', 'Contact our clinic',
+            'Before your surgery', 'Eyelid surgery explained', 'Liposuction areas and results'] as $i => $title) {
+            $this->page('/p'.$i.'/', $title, ['language' => null]);
+        }
+        $this->assertSame('en', ContentPlanner::mainLanguage($this->site));
+
+        $this->page('/', 'Ana sayfa', ['language' => 'tr']);
+        $this->assertSame('tr', ContentPlanner::mainLanguage($this->site->fresh()));
+    }
+
     public function test_an_update_goes_live_on_one_click_without_waiting_as_a_wordpress_draft(): void
     {
         $idea = $this->updateIdea();

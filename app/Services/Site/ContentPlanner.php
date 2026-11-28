@@ -1663,13 +1663,34 @@ final class ContentPlanner
     {
         $picked = data_get($suggestion->action, 'language');
 
-        return is_string($picked) && $picked !== '' ? $picked : (SiteScope::primaryLanguage($site) ?? 'tr');
+        return is_string($picked) && $picked !== '' ? $picked : self::mainLanguage($site);
+    }
+
+    /**
+     * The language the site is written in. Its pages say so where a language plugin marks them; a site without one
+     * (busranurozger.com: English, no marks, taken for Turkish and given about fifty Turkish titles, 2026-11-28) is read
+     * from the asset's own setting, else from its page titles: hardly any Turkish title means an English site.
+     */
+    public static function mainLanguage(DigitalAsset $site): string
+    {
+        $marked = SiteScope::primaryLanguage($site);
+        if ($marked !== null) {
+            return $marked;
+        }
+        $declared = array_values(array_filter(array_map(fn ($l): string => strtolower(substr((string) $l, 0, 2)), array_filter((array) ($site->languages ?? []), 'is_string'))));
+        if ($declared !== []) {
+            return $declared[0];
+        }
+        $titles = Page::query()->where('website_asset_id', $site->id)->where('is_indexable', true)->whereNotNull('title')->orderBy('id')->limit(80)->pluck('title')
+            ->filter(fn ($t): bool => mb_strlen((string) $t) >= 12);
+
+        return $titles->count() >= 8 && $titles->filter(fn ($t): bool => TopicFit::turkish((string) $t) || preg_match('/[çöüÇÖÜ]/u', (string) $t) === 1)->count() / $titles->count() < 0.15 ? 'en' : 'tr';
     }
 
     /** @return list<string> the languages the site's pages use (its main language first), plus the asset's own setting */
     public static function siteLanguages(DigitalAsset $site): array
     {
-        $primary = SiteScope::primaryLanguage($site) ?? 'tr';
+        $primary = self::mainLanguage($site);
         $declared = array_map(fn ($l): string => strtolower(substr((string) $l, 0, 2)), array_filter((array) ($site->languages ?? []), 'is_string'));
 
         return array_values(array_unique([$primary, ...SiteScope::languages($site), ...$declared]));
@@ -1953,7 +1974,7 @@ final class ContentPlanner
             ! $compliance->isCompliant($title) => 'sektörde yasaklı ifade',
             ! $evidence->grounded($title) => 'veride olmayan sayı ya da adres',
             // Dil (2026-11-28): an English site never gets a Turkish title (busranurozger.com got about fifty).
-            ($ideaLanguage = (string) ($extra['language'] ?? SiteScope::primaryLanguage($site) ?? 'tr')) !== 'tr' && TopicFit::turkish($title) => 'başlık sitenin dilinde ('.strtoupper($ideaLanguage).') değil',
+            ($ideaLanguage = (string) ($extra['language'] ?? self::mainLanguage($site))) !== 'tr' && TopicFit::turkish($title) => 'başlık sitenin dilinde ('.strtoupper($ideaLanguage).') değil',
             default => null,
         };
         if ($problem !== null) {
