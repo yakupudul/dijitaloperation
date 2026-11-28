@@ -23,6 +23,7 @@ return new class extends Migration
     {
         if (Schema::hasTable('content_topics') && Schema::hasColumn('content_topics', 'carrier_id')) {
             Schema::table('content_topics', function (Blueprint $table): void {
+                $table->dropIndex(['carrier_id']);
                 $table->dropColumn('carrier_id');
             });
         }
