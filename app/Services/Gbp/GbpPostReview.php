@@ -6,6 +6,7 @@ use App\Ai\Agents\Site\ContentReviewAgent;
 use App\Models\Brand;
 use App\Models\GbpQueuedPost;
 use App\Models\User;
+use App\Services\Brand\BrandPack;
 use App\Services\Compliance\ForbiddenTerms;
 use App\Services\Epicrisis\Epicrisis;
 use App\Services\Epicrisis\EpicrisisClaims;
@@ -82,7 +83,8 @@ final class GbpPostReview
                     'page_url' => (string) $post->url, 'page_text' => $post->page?->aiText(1500)])])->all();
             $result = app(SiteAi::class)->run(new ContentReviewAgent, [
                 'kind' => 'gbp_post',
-                'brand' => ['name' => $brand->name, 'sector' => $brand->sectorCategory?->name],
+                'brand' => ['name' => $brand->name, 'sector' => $brand->sectorCategory?->name, 'services' => BrandPack::serviceNames($brand, 60), 'areas' => BrandPack::areaNames($brand, 30)],
+                'checked_by_system' => ['forbidden_phrases', 'phones_prices_guarantees'],
                 'forbidden' => ForbiddenTerms::forBrand($brand)->phrases(),
                 'items' => $items,
             ] + Epicrisis::input($brand, 'gbp'), 240, 'gbp-review-'.$batch->first()->id);

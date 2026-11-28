@@ -57,7 +57,7 @@ final class ContentEngineTest extends SiteTestCase
         $this->assertNull(ArticleCoverage::score('<p>x</p>', ['must_cover' => []]), 'no brief, no score');
     }
 
-    public function test_an_article_under_seventy_is_corrected_from_its_own_text_and_held_after_the_third_time(): void
+    public function test_an_article_under_seventy_is_corrected_from_its_own_text_and_held_after_the_second_time(): void
     {
         Queue::fake();
         $article = ['title' => 'İmplant sonrası beslenme', 'html' => '<p>İlk 24 saat soğuk gıdalar yenir, yumuşak beslenme.</p>', 'language' => 'tr'];
@@ -89,10 +89,10 @@ final class ContentEngineTest extends SiteTestCase
         $this->assertSame($article['html'], data_get($sent, '0.revise_from.html'));
         $this->assertArrayNotHasKey('revise_from', $idea->fresh()->action, 'the corrected article replaces it');
 
-        // Still under 70: corrected twice more, then held for the operator with the reason.
+        // Still under 70: corrected once more, then held for the operator with the reason.
         app(ContentAutopilot::class)->review($this->site);
         $this->assertSame(2, $idea->fresh()->action['check_fixes']);
-        foreach ([3, 3] as $expected) {
+        foreach ([2] as $expected) {
             $action = $idea->fresh()->action;
             unset($action['revise_from']);
             $action['article'] = $article;

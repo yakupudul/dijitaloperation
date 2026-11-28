@@ -78,6 +78,28 @@ final class ContentFormat
         return count(preg_split('/\s+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY) ?: []);
     }
 
+    /** The questions heading by language (the writer's template names it in Turkish). */
+    private const array FAQ_HEADINGS = ['en' => 'Frequently asked questions', 'de' => 'Häufig gestellte Fragen', 'fr' => 'Questions fréquentes', 'nl' => 'Veelgestelde vragen',
+        'it' => 'Domande frequenti', 'es' => 'Preguntas frecuentes', 'ru' => 'Часто задаваемые вопросы', 'ar' => 'الأسئلة الشائعة', 'pl' => 'Najczęściej zadawane pytania',
+        'sv' => 'Vanliga frågor', 'da' => 'Ofte stillede spørgsmål', 'no' => 'Ofte stilte spørsmål'];
+
+    /** A text in another language that kept the Turkish "Sık sorulan sorular" heading gets that language's heading, by rule. */
+    public static function localizeFaqHeading(string $html, string $language): string
+    {
+        $heading = self::FAQ_HEADINGS[strtolower(substr($language, 0, 2))] ?? null;
+
+        return $heading === null ? $html
+            : (string) preg_replace('#(<h([2-4])\b[^>]*>)\s*S[ıi]k(?:ça)?\s+sorulan\s+sorular\s*(</h\2>)#iu', '$1'.$heading.'$3', $html);
+    }
+
+    /** Whether a text reads as Turkish: its own letters (ğ, ı, ş) are a steady share of it. */
+    public static function readsTurkish(string $text): bool
+    {
+        $letters = preg_match_all('/\p{L}/u', $text);
+
+        return $letters > 0 && preg_match_all('/[ğışĞİŞ]/u', $text) / $letters >= 0.03;
+    }
+
     /**
      * Headings left with nothing under them (the next heading is the same or a higher level, or the text ends) are
      * removed: a block dropped for an invented number or phone must not leave an empty section behind (Bornova Hurda,

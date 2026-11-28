@@ -130,7 +130,10 @@ final class ContentAutopilotTest extends SiteTestCase
         ContentReviewAgent::fake(function (string $prompt) use (&$prompts): array {
             $prompts[] = $prompt;
 
-            return ['items' => [['id' => 0, 'verdict' => str_contains($prompt, 'Zirkonyum') ? 'wrong' : 'ok', 'reason' => str_contains($prompt, 'Zirkonyum') ? 'Kaynakta olmayan süre veriyor.' : 'Uygun.']]];
+            // The brand's own services are in the pack too (2026-11-28), so the article is told by its title.
+            $wrong = str_contains((string) data_get(json_decode(substr($prompt, strlen("DATA_JSON\n")), true), 'items.0.title'), 'Zirkonyum');
+
+            return ['items' => [['id' => 0, 'verdict' => $wrong ? 'wrong' : 'ok', 'reason' => $wrong ? 'Kaynakta olmayan süre veriyor.' : 'Uygun.']]];
         });
 
         $result = app(ContentAutopilot::class)->review($this->site);

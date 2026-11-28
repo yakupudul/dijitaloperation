@@ -6,6 +6,7 @@ use App\Models\AiTask;
 use App\Services\AiTasks\AiTaskQueue;
 use App\Services\AiTasks\AiWorkers;
 use App\Services\AiTasks\McpCaller;
+use App\Services\AiTasks\TaskRef;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -53,6 +54,12 @@ class SubmitResults extends Tool
             $output = $result['output'] ?? null;
             if (is_string($output)) {
                 $output = json_decode($output, true);
+            }
+            [$output, $refused] = TaskRef::take($task, $output);
+            if ($refused !== null) {
+                $errors[$task->id] = [$refused];
+
+                continue;
             }
             $taskErrors = $this->queue->submit($task, $output);
             if ($taskErrors === []) {

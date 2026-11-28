@@ -6,6 +6,7 @@ use App\Models\AiTask;
 use App\Services\AiTasks\AiTaskQueue;
 use App\Services\AiTasks\AiWorkers;
 use App\Services\AiTasks\McpCaller;
+use App\Services\AiTasks\TaskRef;
 use App\Support\Ai\AiOperationLabels;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
@@ -45,9 +46,10 @@ class GetTask extends Tool
             'label' => AiOperationLabels::for($task->operation),
             'brand' => $task->brand?->name,
             'subject' => $task->subject,
+            'task_ref' => TaskRef::for($task),
             'instructions' => $task->instructions,
             'input' => $task->input,
-            'output_schema' => $task->output_schema,
+            'output_schema' => TaskRef::schema((array) $task->output_schema, (string) $task->operation),
             'last_errors' => $task->error,
         ]);
     }

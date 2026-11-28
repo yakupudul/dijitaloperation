@@ -1320,19 +1320,37 @@ Artisan::command('moxdop:content:week {--site= : One website asset id}', functio
     $planned = 0;
     $proposed = 0;
     $sites = 0;
+    $failedSites = [];
+    // Every idea of a site is read with its written article; the default limit was too small for sites with hundreds.
+    @ini_set('memory_limit', '1024M');
     foreach (ContentAutopilot::sites() as $site) {
         if ($this->option('site') !== null && (int) $this->option('site') !== (int) $site->id) {
             continue;
         }
-        $result = $autopilot->planWeek($site, $actor);
+        // One site's fault (or a site with very many written ideas) must not leave the other sites without their week
+        // (2 of the last 3 Monday runs ended early, 2026-11-28).
+        try {
+            $result = $autopilot->planWeek($site, $actor);
+        } catch (Throwable $exception) {
+            report($exception);
+            $failedSites[] = (string) ($site->name ?? $site->id);
+
+            continue;
+        }
         $planned += $result['planned'];
         $proposed += $result['proposed'];
         $sites += $result['planned'] + $result['proposed'] > 0 ? 1 : 0;
+        gc_collect_cycles();
     }
-    $this->info($sites.' sitede '.$planned.' onaylı yazı bu haftaya tarihlendi, '.$proposed.' plan satırı onay bekliyor.');
+    $this->info($sites.' sitede '.$planned.' onaylı yazı bu haftaya tarihlendi, '.$proposed.' plan satırı onay bekliyor.'
+        .($failedSites !== [] ? ' Planlanamayan siteler: '.implode(', ', $failedSites).'.' : ''));
     // Günlük blog: Monday's one-line report of last week's articles to the owner's phone.
-    if ($this->option('site') === null && ($report = app(DailyBlog::class)->weeklyReport()) !== null) {
-        $this->info($report);
+    try {
+        if ($this->option('site') === null && ($report = app(DailyBlog::class)->weeklyReport()) !== null) {
+            $this->info($report);
+        }
+    } catch (Throwable $exception) {
+        report($exception);
     }
 })->purpose('Date the week\'s new articles of every site (Mon / Wed / Fri), write and AI-check them for the Monday click');
 

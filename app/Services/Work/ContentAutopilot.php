@@ -12,6 +12,7 @@ use App\Models\ExternalWriteAction;
 use App\Models\Suggestion;
 use App\Models\User;
 use App\Services\Brand\BrandFacts;
+use App\Services\Brand\BrandPack;
 use App\Services\Compliance\ForbiddenTerms;
 use App\Services\Epicrisis\Epicrisis;
 use App\Services\Epicrisis\EpicrisisClaims;
@@ -26,6 +27,7 @@ use App\Services\Site\SiteOperations;
 use App\Services\Site\SiteScope;
 use App\Services\Site\SiteSuggestions;
 use App\Services\Site\SiteSuggestionTypes;
+use App\Services\Site\TopicFit;
 use App\Support\Roles;
 use App\Support\SchemaState;
 use Carbon\CarbonImmutable;
@@ -77,7 +79,16 @@ final class ContentAutopilot
      * An article the check holds back is corrected (its own text, revised with the check's reason) this many times before
      * it waits for the operator with a plain reason (yakup 2026-10-27: "kontrole takılanı Claude düzeltsin").
      */
-    public const int CHECK_FIXES = 3;
+    public const int CHECK_FIXES = 2;
+
+    /**
+     * The check's rules (2026-11-28): the reviewer knows the brand's services and places, links and language are checked
+     * by rule, and only a blocking problem holds an article. Articles held under earlier rules are checked once more.
+     */
+    public const int REVIEW_RULES = 5;
+
+    /** Below this content score an on-topic article was scored against a brief of another idea: the brief is dropped. */
+    public const int FOREIGN_BRIEF_SCORE = 10;
 
     /** An article a sector rule blocked is written again (with the rule's phrases and a final rule clean-up) this many times. */
     public const int BLOCK_FIXES = 2;
@@ -495,6 +506,11 @@ final class ContentAutopilot
         $ideas = self::ideas($site)->where('status', Suggestion::APPROVED)->whereNull('action->article_write_id')->get();
         foreach ($ideas as $suggestion) {
             $action = (array) $suggestion->action;
+            if ($this->recheckUnderNewRules($suggestion)) {
+                $out['rechecked']++;
+
+                continue;
+            }
             if (! self::fixing($suggestion) || self::busy($suggestion, $site)) {
                 continue;
             }
@@ -533,6 +549,26 @@ final class ContentAutopilot
         return $out;
     }
 
+    /**
+     * An article the check held under earlier rules (it did not know the brand's services, called verified links
+     * unverifiable and could reuse the verdict of an earlier text) is checked once more under the current ones, with
+     * its correction rounds back.
+     */
+    private function recheckUnderNewRules(Suggestion $suggestion): bool
+    {
+        $action = (array) $suggestion->action;
+        $review = data_get($action, 'autopilot.review');
+        if (! is_array($review) || ($review['verdict'] ?? null) === 'ok' || ! empty($review['retry']) || (int) ($review['rules'] ?? 0) >= self::REVIEW_RULES
+            || isset($action['article_write_id']) || ! is_array($action['article'] ?? null)) {
+            return false;
+        }
+        $action['autopilot'] = array_diff_key((array) $action['autopilot'], ['review' => true]);
+        unset($action['check_fixes'], $action['check_feedback']);
+        $suggestion->forceFill(['action' => $action])->save();
+
+        return true;
+    }
+
     /** The article (or one of its translations) is being written right now. */
     private static function busy(Suggestion $suggestion, DigitalAsset $site): bool
     {
@@ -564,7 +600,7 @@ final class ContentAutopilot
         unset($action['revise_from'], $action['revise_tries']);
         $action['check_fixes'] = self::CHECK_FIXES;
         $action['autopilot'] = array_merge((array) ($action['autopilot'] ?? []), ['review' => ['verdict' => 'unsure', 'at' => now()->toIso8601String(),
-            'reason' => 'Claude düzeltmeyi yazamadı: '.mb_substr((string) ($action['check_feedback'] ?? ''), 0, 160)]]);
+            'reason' => 'Claude düzeltmeyi yazamadı: '.mb_substr((string) ($action['check_feedback'] ?? ''), 0, 160), 'rules' => self::REVIEW_RULES]]);
         $suggestion->forceFill(['action' => $action])->save();
 
         return 0;
@@ -607,7 +643,12 @@ final class ContentAutopilot
 
             return true;
         }
-        $action['revise_from'] = self::revisable((array) $action['article']);
+        if (empty($verdict['rewrite'])) {
+            $action['revise_from'] = self::revisable((array) $action['article']);
+        } else {
+            // The text belongs to another idea: nothing of it is kept, the article is written from its own plan.
+            unset($action['revise_from'], $action['check_feedback']);
+        }
         unset($action['article'], $action['translations'], $action['translations_blocked'], $action['article_seo'], $action['article_warnings'], $action['article_note'],
             $action['article_format'], $action['article_score'], $action['revise_tries']);
         $action['check_rewrites'] = (int) ($action['check_rewrites'] ?? 0) + 1;
@@ -658,6 +699,14 @@ final class ContentAutopilot
     /** @return array{verdict: string, reason: string, at: string, retry?: bool}|null null while Claude (MCP) has not answered; retry: the check itself did not run */
     private function verdict(Suggestion $suggestion, DigitalAsset $site, ?Brand $brand): ?array
     {
+        $verdict = $this->judge($suggestion, $site, $brand);
+
+        return $verdict === null ? null : $verdict + ['rules' => self::REVIEW_RULES];
+    }
+
+    /** @return array{verdict: string, reason: string, at: string, retry?: bool, rewrite?: bool}|null */
+    private function judge(Suggestion $suggestion, DigitalAsset $site, ?Brand $brand): ?array
+    {
         $action = (array) $suggestion->action;
         $at = now()->toIso8601String();
         // A sector-rule warning or a missing brand never passes on its own.
@@ -687,8 +736,48 @@ final class ContentAutopilot
         if (isset($format['words_min'], $format['words_max']) && ContentFormat::tooShort($words, ['words' => [(int) $format['words_min'], (int) $format['words_max']]])) {
             return ['verdict' => 'wrong', 'reason' => 'Yazı kısa: '.$words.' kelime; bu konu için '.$format['words_min'].'–'.$format['words_max'].' kelime gerekiyor.', 'at' => $at];
         }
+        $language = (string) ($article['language'] ?? ContentPlanner::articleLanguage($suggestion, $site));
+        $plain = strip_tags(str_replace('<', ' <', (string) ($article['html'] ?? '')));
+        // Karışan cevap (2026-11-28): a text about another subject than its own title was stored under the wrong idea;
+        // it is written again from its own plan, not corrected.
+        if (! TopicFit::fits((string) $suggestion->title, (string) ($article['title'] ?? '').' '.$plain)) {
+            return ['verdict' => 'wrong', 'reason' => 'Yazı kendi başlığının konusunu anlatmıyor; baştan yazılıyor.', 'at' => $at, 'rewrite' => true];
+        }
+        // Dil (kural): the article is in the language its site reads; a Turkish text for an English page is written again.
+        if (mb_strlen($plain) > 400 && ContentFormat::readsTurkish($plain) !== ($language === 'tr')) {
+            return ['verdict' => 'wrong', 'reason' => 'Yazının dili sitenin diliyle ('.strtoupper($language).') aynı değil; '.strtoupper($language).' olarak yeniden yazılacak.', 'at' => $at, 'rewrite' => true];
+        }
+        // Çeviride kalan Türkçe "Sık sorulan sorular" başlığı kuralla düzeltilir (yeniden çeviri aynı başlığı getiriyordu).
+        $localized = false;
+        foreach ((array) ($action['translations'] ?? []) as $lang => $translation) {
+            if (is_array($translation) && ($html = ContentFormat::localizeFaqHeading((string) ($translation['html'] ?? ''), (string) $lang)) !== (string) ($translation['html'] ?? '')) {
+                $action['translations'][$lang]['html'] = $html;
+                $localized = true;
+            }
+        }
+        if (($html = ContentFormat::localizeFaqHeading((string) ($article['html'] ?? ''), $language)) !== (string) ($article['html'] ?? '')) {
+            $article['html'] = $action['article']['html'] = $html;
+            $localized = true;
+        }
+        if ($localized) {
+            $suggestion->forceFill(['action' => array_merge((array) $suggestion->fresh()->action, ['article' => $article, 'translations' => $action['translations'] ?? []])])->save();
+        }
         // İçerik puanı (Aşama 8): what Google's first results cover, the article must cover too.
         $coverage = is_array($action['brief'] ?? null) ? ArticleCoverage::score((string) ($article['html'] ?? ''), (array) $action['brief']) : null;
+        if ($coverage !== null && $coverage['score'] < self::FOREIGN_BRIEF_SCORE && $words >= 250 && (TopicFit::share((string) $suggestion->title, (string) ($article['title'] ?? '').' '.$plain) ?? 0.0) >= 0.5) {
+            // The article answers its own title but shares almost nothing with its brief: the brief was written for
+            // another idea. It is dropped (kept aside to read) and the article is judged without it.
+            $fresh = (array) $suggestion->fresh()->action;
+            $fresh['brief_dropped'] = ['at' => $at, 'score' => $coverage['score'], 'outline' => array_slice((array) data_get($action, 'brief.outline', []), 0, 3)];
+            unset($fresh['brief'], $fresh['article_score'], $action['brief']);
+            $suggestion->forceFill(['action' => $fresh])->save();
+            $coverage = null;
+        }
+        // A brief made without reading Google is the worker's own guess: its score informs, it does not hold the article.
+        if ($coverage !== null && data_get($action, 'brief.searched') === false) {
+            $suggestion->forceFill(['action' => array_merge((array) $suggestion->fresh()->action, ['article_score' => $coverage['score']])])->save();
+            $coverage = null;
+        }
         if ($coverage !== null) {
             $suggestion->forceFill(['action' => array_merge((array) $suggestion->fresh()->action, ['article_score' => $coverage['score']])])->save();
             if ($coverage['score'] < ArticleCoverage::MIN) {
@@ -704,7 +793,7 @@ final class ContentAutopilot
             return ['verdict' => 'wrong', 'reason' => EpicrisisClaims::reason($claims), 'at' => $at];
         }
         $items = [['id' => 0, 'title' => (string) ($article['title'] ?? ''), 'html' => mb_substr((string) ($article['html'] ?? ''), 0, 30000),
-            'language' => (string) ($article['language'] ?? ContentPlanner::articleLanguage($suggestion, $site)),
+            'language' => $language,
             'source' => array_filter(['title' => $suggestion->title, 'reason' => $suggestion->reason, 'outline' => $action['outline'] ?? null, 'questions' => $action['questions'] ?? null,
                 'brand_facts' => $facts ?: null, 'format' => $format !== [] ? $format + ['words' => $words] : null,
                 'brief' => is_array($action['brief'] ?? null) ? array_intersect_key((array) $action['brief'], array_flip(['must_cover', 'gaps', 'people_also_ask', 'brand_element'])) : null])]];
@@ -714,10 +803,13 @@ final class ContentAutopilot
         }
         $result = app(SiteAi::class)->run(new ContentReviewAgent, [
             'kind' => 'article',
-            'brand' => ['name' => $brand->name, 'sector' => $brand->sectorCategory?->name],
+            'brand' => ['name' => $brand->name, 'sector' => $brand->sectorCategory?->name, 'services' => BrandPack::serviceNames($brand, 60), 'areas' => BrandPack::areaNames($brand, 30)],
             'forbidden' => ForbiddenTerms::forBrand($brand)->phrases(),
+            // What the system has already checked by rule, so the reader does not judge it again.
+            'checked_by_system' => ['internal_links', 'length', 'forbidden_phrases', 'phones_prices_guarantees', 'language', 'question_marks'],
             'items' => $items,
-        ] + Epicrisis::input($brand, 'content'), 240, 'autopilot-review-'.$suggestion->id);
+            // The call is named by the text it reads: a corrected article never gets the verdict of its earlier text back.
+        ] + Epicrisis::input($brand, 'content'), 240, 'autopilot-review-'.$suggestion->id.'-'.substr(sha1((string) json_encode($items)), 0, 12));
         if ($result['status'] === 'queued') {
             return null;
         }

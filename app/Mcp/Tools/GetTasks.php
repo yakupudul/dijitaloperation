@@ -6,6 +6,7 @@ use App\Models\AiTask;
 use App\Services\AiTasks\AiTaskQueue;
 use App\Services\AiTasks\AiWorkers;
 use App\Services\AiTasks\McpCaller;
+use App\Services\AiTasks\TaskRef;
 use App\Support\Ai\AiOperationLabels;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
@@ -18,7 +19,7 @@ use Laravel\Mcp\Server\Tool;
  * are sent once per distinct text (keyed by a short hash); tasks only carry their hash, so a batch of 40 triage tasks
  * reads the long prompt once instead of 40 times. Hashes the caller already holds (`known`) are not sent again.
  */
-#[Description('Reads and claims up to 50 waiting tasks of ONE operation at once (oldest first). Instructions and output schemas come once in `instructions` / `schemas` keyed by hash; each task carries instructions_hash, schema_hash, input and last_errors. Pass hashes you already have in `known` to skip them. Answer with submit-results. When `your_turn` is false another AI worker has the queue now: stop the round without doing anything.')]
+#[Description('Reads and claims up to 50 waiting tasks of ONE operation at once (oldest first). Instructions and output schemas come once in `instructions` / `schemas` keyed by hash; each task carries task_ref, instructions_hash, schema_hash, input and last_errors. Writing work comes in small packs (one article per call) and its answer must repeat its own task_ref inside its output object. Pass hashes you already have in `known` to skip them. Answer with submit-results. When `your_turn` is false another AI worker has the queue now: stop the round without doing anything.')]
 class GetTasks extends Tool
 {
     public function __construct(private readonly AiTaskQueue $queue) {}
@@ -42,7 +43,7 @@ class GetTasks extends Tool
         $tasks = AiWorkers::servable(AiTask::query()->with('brand:id,name'), $caller->worker)
             ->where('operation', $validated['operation'])
             ->when($validated['brand_id'] ?? null, fn ($q, int $brandId) => $q->where('brand_id', $brandId))
-            ->orderBy('id')->limit((int) ($validated['limit'] ?? 25))->get();
+            ->orderBy('id')->limit(min((int) ($validated['limit'] ?? 25), TaskRef::PACK[$validated['operation']] ?? 50))->get();
 
         $instructions = [];
         $schemas = [];
@@ -50,17 +51,19 @@ class GetTasks extends Tool
         foreach ($tasks as $task) {
             $this->queue->claim($task, $caller->worker);
             $instructionsHash = self::hash((string) $task->instructions);
-            $schemaHash = self::hash((string) json_encode($task->output_schema));
+            $schema = TaskRef::schema((array) $task->output_schema, (string) $task->operation);
+            $schemaHash = self::hash((string) json_encode($schema));
             if (! isset($known[$instructionsHash])) {
                 $instructions[$instructionsHash] = (string) $task->instructions;
             }
             if (! isset($known[$schemaHash])) {
-                $schemas[$schemaHash] = $task->output_schema;
+                $schemas[$schemaHash] = $schema;
             }
             $rows[] = [
                 'id' => $task->id,
                 'brand' => $task->brand?->name,
                 'subject' => $task->subject,
+                'task_ref' => TaskRef::for($task),
                 'instructions_hash' => $instructionsHash,
                 'schema_hash' => $schemaHash,
                 'input' => $task->input,

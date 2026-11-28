@@ -1,0 +1,85 @@
+<?php
+
+namespace App\Mcp\Tools;
+
+use App\Models\DigitalAsset;
+use App\Models\Suggestion;
+use App\Services\Site\SiteSuggestionTypes;
+use App\Services\Work\ContentAutopilot;
+use App\Services\Work\ContentOutcomes;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Laravel\Mcp\Request;
+use Laravel\Mcp\Response;
+use Laravel\Mcp\Server\Attributes\Description;
+use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
+
+#[Description('Content engine results, read-only. `outcomes`: every article MoxDOP sent and the site published with its Search Console result of the last 90 days (shown = it got impressions, clicked, silent = older than 30 days without an impression, young = too early), summed in total, by article type and per site; detail=true lists each article of the site_id / brand_id asked. `engine`: per site how many written articles wait unsent and how their check stands (ok, being corrected, held with the reason), plus briefs dropped as foreign.')]
+#[IsReadOnly]
+class ContentResults extends Tool
+{
+    public function handle(Request $request, ContentOutcomes $outcomes): Response
+    {
+        $validated = $request->validate(['brand_id' => ['nullable', 'integer'], 'site_id' => ['nullable', 'integer'], 'detail' => ['nullable', 'boolean'], 'engine' => ['nullable', 'boolean']]);
+        $brandId = isset($validated['brand_id']) ? (int) $validated['brand_id'] : null;
+        $siteId = isset($validated['site_id']) ? (int) $validated['site_id'] : null;
+        $detail = (bool) ($validated['detail'] ?? false) && ($brandId !== null || $siteId !== null);
+
+        return Response::json(['outcomes' => $outcomes->measure($brandId, $siteId, $detail)]
+            + (($validated['engine'] ?? true) ? ['engine' => $this->engine($brandId, $siteId, $detail)] : []));
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function engine(?int $brandId, ?int $siteId, bool $detail): array
+    {
+        $ideas = Suggestion::query()->where('channel', 'search')->where('action_type', SiteSuggestionTypes::CONTENT)->where('status', Suggestion::APPROVED)
+            ->whereNull('action->article_write_id')->when($brandId !== null, fn ($q) => $q->where('brand_id', $brandId))
+            ->when($siteId !== null, fn ($q) => $q->where('action->site_id', $siteId))->get(['id', 'brand_id', 'title', 'status', 'action']);
+        $sites = DigitalAsset::query()->whereIn('id', $ideas->map(fn (Suggestion $s): int => (int) data_get($s->action, 'site_id'))->unique()->all() ?: [0])->pluck('name', 'id');
+        $out = [];
+        foreach ($ideas->groupBy(fn (Suggestion $s): int => (int) data_get($s->action, 'site_id')) as $id => $rows) {
+            $row = ['site_id' => (int) $id, 'site' => (string) ($sites[$id] ?? $id), 'approved_unsent' => $rows->count(), 'written' => 0, 'ok' => 0, 'fixing' => 0, 'held' => 0,
+                'unchecked' => 0, 'blocked' => 0, 'briefs_dropped' => 0, 'held_reasons' => []];
+            foreach ($rows as $idea) {
+                $action = (array) $idea->action;
+                $row['briefs_dropped'] += isset($action['brief_dropped']) ? 1 : 0;
+                $row['blocked'] += isset($action['article_blocked']) ? 1 : 0;
+                if (ContentAutopilot::fixing($idea)) {
+                    $row['fixing']++;
+
+                    continue;
+                }
+                if (! is_array($action['article'] ?? null)) {
+                    continue;
+                }
+                $row['written']++;
+                $verdict = data_get($action, 'autopilot.review.verdict');
+                if ($verdict === 'ok') {
+                    $row['ok']++;
+                } elseif ($verdict === null) {
+                    $row['unchecked']++;
+                } else {
+                    $row['held']++;
+                    if ($detail || count($row['held_reasons']) < 3) {
+                        $row['held_reasons'][] = ['id' => (int) $idea->id, 'title' => (string) $idea->title, 'reason' => (string) data_get($action, 'autopilot.review.reason'),
+                            'rules' => (int) data_get($action, 'autopilot.review.rules', 0)];
+                    }
+                }
+            }
+            $out[] = $row;
+        }
+
+        return $out;
+    }
+
+    /** @return array<string, mixed> */
+    public function schema(JsonSchema $schema): array
+    {
+        return [
+            'brand_id' => $schema->integer()->description('Only this brand.'),
+            'site_id' => $schema->integer()->description('Only this website (site_id from list-sites).'),
+            'detail' => $schema->boolean()->description('With brand_id or site_id: list every article and every held reason.'),
+            'engine' => $schema->boolean()->description('Include the engine state (default true).'),
+        ];
+    }
+}

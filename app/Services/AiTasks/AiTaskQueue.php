@@ -363,6 +363,7 @@ final class AiTaskQueue
             return ['Bu iş artık açık değil (durum: '.$task->status.').'];
         }
         $errors = $this->validator->errors($output, (array) $task->output_schema);
+        $errors = $errors !== [] ? $errors : AnswerFit::errors($task, $output);
         if ($errors !== []) {
             $task->forceFill(['attempts' => $task->attempts + 1, 'error' => implode("\n", $errors)])->save();
 

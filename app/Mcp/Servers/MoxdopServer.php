@@ -7,6 +7,7 @@ use App\Mcp\Tools\BuildSite;
 use App\Mcp\Tools\ChannelData;
 use App\Mcp\Tools\ClusterOverlapsList;
 use App\Mcp\Tools\ContentQueue;
+use App\Mcp\Tools\ContentResults;
 use App\Mcp\Tools\CorrectResult;
 use App\Mcp\Tools\DeployNow;
 use App\Mcp\Tools\EditSite;
@@ -140,6 +141,9 @@ MoxDOP is Moximu's internal agency operations app: one operator runs search, map
 2. For each task produce ONE JSON object matching its schema, then send the whole batch with one `submit-results`
    (`results=[{id, output}]`, or `{id, fail_reason}` when it cannot be done from its input). Fix and resend only the
    ids it lists under `errors`. (`get-task` / `submit-result` / `fail-task` still work for a single task.)
+   Every task carries `task_ref` (its id and subject). Writing work (articles, briefs, article checks) comes in small
+   packs and its schema asks for `task_ref`: write each answer while reading that task's own input and copy that
+   task's `task_ref` into the answer object. An answer whose task_ref names another task is refused, never stored.
 3. A submitted answer can start the next step of the same job (for example Eşleştir: match first, then gaps), so
    call `list-tasks` again until it returns nothing.
 4. A submitted answer is final for the task (a second submit-result is refused). When you later find a mistake in
@@ -242,6 +246,7 @@ class MoxdopServer extends Server
         ListStrategies::class,
         SaveStrategy::class,
         ContentQueue::class,
+        ContentResults::class,
         RequestArticle::class,
         SystemHealth::class,
         DeployNow::class,
