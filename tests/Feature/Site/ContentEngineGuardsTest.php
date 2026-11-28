@@ -4,23 +4,31 @@ namespace Tests\Feature\Site;
 
 use App\Ai\Agents\Site\ContentReviewAgent;
 use App\Jobs\Site\RunSiteOperationJob;
+use App\Livewire\Operator\Work\ContentResultsCard;
 use App\Mcp\Servers\MoxdopServer;
 use App\Mcp\Tools\ContentResults;
 use App\Mcp\Tools\GetTasks;
 use App\Mcp\Tools\SubmitResults;
 use App\Models\AiTask;
+use App\Models\MoxiMessage;
 use App\Models\Suggestion;
 use App\Services\AiTasks\AiTaskQueue;
 use App\Services\AiTasks\TaskRef;
+use App\Services\Calendar\QuickCapture;
 use App\Services\Site\ContentFormat;
+use App\Services\Site\ContentPosts;
 use App\Services\Site\SiteOperations;
 use App\Services\Site\SiteSuggestionTypes;
 use App\Services\Site\TopicFit;
 use App\Services\Site\WriterBooks;
 use App\Services\Work\ContentAutopilot;
+use App\Services\Work\ContentWeekPlan;
 use App\Support\Ai\AiRouteKeys;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Livewire\Livewire;
 
 /**
  * İçerik motoru korumaları (yakup, 2026-11-28): an answer never lands on another idea (task_ref, subject check, small
@@ -219,6 +227,49 @@ final class ContentEngineGuardsTest extends SiteTestCase
         $books = WriterBooks::for($this->brand);
         $this->assertCount(3, $books);
         $this->assertStringContainsString('SEO usta kitabı', $books[0]);
+    }
+
+    public function test_a_scheduled_article_past_its_hour_gets_the_sites_scheduler_called(): void
+    {
+        Http::fake(['*/wp-cron.php*' => Http::response('', 200)]);
+        $this->idea('Gönderilmiş yazı', ['article_write_id' => 7]);
+        Cache::put(ContentPosts::cacheKey((int) $this->site->id), [11 => ['status' => 'future', 'date_gmt' => now()->subHour()->toDateTimeString()],
+            12 => ['status' => 'future', 'date_gmt' => now()->addDay()->toDateTimeString()], 13 => ['status' => 'publish', 'date_gmt' => now()->subDay()->toDateTimeString()]], 3600);
+
+        $this->artisan('moxdop:content:wake-schedules')->assertSuccessful();
+
+        Http::assertSent(fn ($request): bool => str_contains($request->url(), 'panorama.com.tr/wp-cron.php?doing_wp_cron='));
+        $this->assertSame(1, Cache::get(ContentPosts::wakeKey((int) $this->site->id))['due']);
+
+        Http::fake();
+        Cache::put(ContentPosts::cacheKey((int) $this->site->id), [12 => ['status' => 'future', 'date_gmt' => now()->addDay()->toDateTimeString()]], 3600);
+        $this->assertSame(['sites' => 0, 'due' => 0, 'left' => 0], app(ContentPosts::class)->wakeDue());
+        Http::assertNothingSent();
+    }
+
+    public function test_mondays_plan_is_one_line_in_yapilacaklar_and_its_yes_approves_the_week(): void
+    {
+        Queue::fake();
+        $week = ContentAutopilot::today()->startOfWeek()->toDateString();
+        $idea = $this->idea('Zirkonyum kaplama kaç yıl dayanır?', ['plan' => ['week' => $week, 'date' => $week, 'proposed_at' => now()->toIso8601String()]]);
+        $idea->forceFill(['status' => Suggestion::OPEN])->save();
+        $plan = app(ContentWeekPlan::class);
+
+        $ask = $plan->announce($this->admin);
+
+        $this->assertNotNull($ask);
+        $this->assertStringStartsWith('Bu haftanın içerik planını onaylıyor musun? 1 markada 1 satır', $ask->title);
+        $this->assertStringContainsString('1 yeni yazı', (string) $ask->notes);
+        $this->assertSame($ask->id, $plan->announce($this->admin)->id, 'asked once a week');
+        $this->assertFalse(ContentWeekPlan::weekApproved());
+
+        app(QuickCapture::class)->decide((int) $this->admin->id, (int) $ask->id, true);
+
+        $this->assertTrue(ContentWeekPlan::weekApproved());
+        $this->assertNotNull(data_get($idea->fresh()->action, 'plan.approved_at'));
+        $this->assertSame(Suggestion::APPROVED, $idea->fresh()->status);
+        $this->assertSame(0, MoxiMessage::query()->count(), 'the yes is done here, nothing waits for a queue round');
+        Livewire::test(ContentResultsCard::class)->assertOk();
     }
 
     public function test_content_results_reads_the_engine_state(): void

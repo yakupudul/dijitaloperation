@@ -139,6 +139,7 @@ use App\Services\WhatsApp\WhatsAppDiagnosis;
 use App\Services\WhatsApp\WhatsAppDispatch;
 use App\Services\Work\ContentAutopilot;
 use App\Services\Work\ContentCoverage;
+use App\Services\Work\ContentWeekPlan;
 use App\Services\Work\PageTraffic;
 use App\Support\Ai\AiRouteKeys;
 use App\Support\Console\ConsoleScope;
@@ -1344,6 +1345,14 @@ Artisan::command('moxdop:content:week {--site= : One website asset id}', functio
     }
     $this->info($sites.' sitede '.$planned.' onaylı yazı bu haftaya tarihlendi, '.$proposed.' plan satırı onay bekliyor.'
         .($failedSites !== [] ? ' Planlanamayan siteler: '.implode(', ', $failedSites).'.' : ''));
+    // Pazartesi tek onay: the week's plan lands in Yapılacaklar as one line.
+    try {
+        if ($this->option('site') === null) {
+            app(ContentWeekPlan::class)->announce($actor);
+        }
+    } catch (Throwable $exception) {
+        report($exception);
+    }
     // Günlük blog: Monday's one-line report of last week's articles to the owner's phone.
     try {
         if ($this->option('site') === null && ($report = app(DailyBlog::class)->weeklyReport()) !== null) {
@@ -1416,6 +1425,17 @@ Artisan::command('moxdop:content:fix-languages', function (ContentPlanner $plann
     $this->info(sprintf('%d güncelleme fikri yeni yazıya döndü, %d yeni yazı adresi düzeldi.', $counts['updates'], $counts['addresses']));
 })->purpose('Point waiting content ideas at pages and addresses of their own language');
 
+// Zamanlama kaçırıldı (yakup, 2026-11-28): a scheduled article whose hour has passed goes out; the site's own scheduler is called.
+Artisan::command('moxdop:content:wake-schedules', function (ContentPosts $posts): void {
+    $out = $posts->wakeDue();
+    $this->info(sprintf('%d site uyandırıldı: %d yazının saati geçmişti, %d yazı hâlâ bekliyor.', $out['sites'], $out['due'], $out['left']));
+})->purpose('Call the scheduler of sites whose scheduled articles are past their hour');
+
+Schedule::command('moxdop:content:wake-schedules')
+    ->everyTenMinutes()
+    ->withoutOverlapping(15)
+    ->name('content-wake-schedules');
+
 // Hedef koruması (yakup, 2026-11-28): a waiting update idea never rewrites a page of another subject; it becomes a new article.
 Artisan::command('moxdop:content:fix-targets', function (ContentPlanner $planner): void {
     $this->info(sprintf('%d güncelleme fikri yeni yazıya döndü.', $planner->repairSubjectTargets()));
@@ -1456,6 +1476,14 @@ Artisan::command('moxdop:content:autopilot {--site= : One website asset id}', fu
         }
         $planned += $autopilot->plan($site, $actor)['planned'];
         SiteOperations::dispatch((int) $site->id, SiteOperations::CONTENT_AUTOPILOT);
+    }
+    // Pazartesi tek onay: once the week is approved, checked articles go to their sites dated for their days without a daily click.
+    if ($this->option('site') === null && ContentWeekPlan::weekApproved()) {
+        try {
+            $autopilot->sendReady($actor);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
     // Günlük blog (yakup 2026-11-12): moximu.com's own line, published at its slots without a click; no job of its own.
     $daily = $this->option('site') === null ? app(DailyBlog::class)->run($actor) : ['started' => 0, 'sent' => 0];

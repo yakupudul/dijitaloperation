@@ -23,7 +23,14 @@ final class ContentWeekPlanCard extends Component
 
     public function approveAll(?int $brandId, ContentWeekPlan $plan): void
     {
-        $this->act(fn (User $user): string => $plan->approve(null, $user, $brandId));
+        $this->act(function (User $user) use ($plan, $brandId): string {
+            $said = $plan->approve(null, $user, $brandId);
+            if ($brandId === null) {
+                $plan->markWeekApproved($user);
+            }
+
+            return $said;
+        });
     }
 
     public function approveOne(int $id, ContentWeekPlan $plan): void

@@ -7,6 +7,7 @@ use App\Models\MoxiMessage;
 use App\Models\Reminder;
 use App\Models\User;
 use App\Services\Assistant\ReminderService;
+use App\Services\Work\ContentWeekPlan;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
@@ -148,6 +149,10 @@ final class QuickCapture
     {
         $row = Reminder::query()->with('brand:id,name')->where('user_id', $userId)->where('approval', Reminder::ASKED)->whereNull('done_at')->findOrFail($id);
         $row->forceFill(['approval' => $yes ? Reminder::APPROVED : Reminder::REJECTED, 'done_at' => now()])->save();
+        // The week's content plan is approved here itself; nothing waits for a queue round.
+        if ($yes && ($user = User::query()->find($userId)) !== null && app(ContentWeekPlan::class)->answered($row, $user) !== null) {
+            return $row;
+        }
         if ($yes) {
             $detail = trim(implode("\n", array_filter([
                 (string) $row->notes,

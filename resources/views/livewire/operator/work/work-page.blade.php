@@ -89,6 +89,7 @@
     @if($queue !== null)
         @if($contentOnly)
             <livewire:operator.work.content-week-plan-card :brand-id="$brand" :key="'week-plan'" />
+            <livewire:operator.work.content-results-card :brand-id="$brand" :key="'content-results'" />
         @endif
         @include('livewire.operator.work.partials.content-queue')
         @if(! $contentOnly && $sections !== [])<h2 class="section-title">Diğer SEO işleri</h2>@endif

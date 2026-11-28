@@ -5,8 +5,10 @@ namespace App\Services\Work;
 use App\Jobs\Site\TopUpContentPoolJob;
 use App\Models\Brand;
 use App\Models\DigitalAsset;
+use App\Models\Reminder;
 use App\Models\Suggestion;
 use App\Models\User;
+use App\Services\Calendar\QuickCapture;
 use App\Services\Site\ContentMap;
 use App\Services\Site\SiteSuggestions;
 use App\Services\Site\SiteSuggestionTypes;
@@ -96,6 +98,72 @@ final class ContentWeekPlan
         }
 
         return $rows->count().' plan satırı onaylandı; yazılıp kontrol edilince gönderime hazır olur.';
+    }
+
+    /** Marks the week's Yapılacaklar line (its address carries the week's Monday). */
+    public const string ASK_MARK = 'hafta=';
+
+    public static function askUrl(string $week): string
+    {
+        return route('operator.content').'?'.self::ASK_MARK.$week;
+    }
+
+    /**
+     * Pazartesi tek onay (yakup, 2026-11-28: "senin işin haftada bir gün, tek onay"): Monday's plan lands in Yapılacaklar
+     * as one line with the brands and counts under it. Onayla approves every row; the articles are written, checked and
+     * go to their sites dated for their days without another click. Held articles are not his work: the line only says
+     * how many the system is still correcting.
+     */
+    public function announce(User $user, ?CarbonImmutable $today = null): ?Reminder
+    {
+        $week = ($today ?? ContentAutopilot::today())->startOfWeek(CarbonImmutable::MONDAY)->toDateString();
+        $rows = $this->waiting();
+        $autopilot = app(ContentAutopilot::class);
+        $ready = $autopilot->ready()->count();
+        if ($rows->isEmpty() && $ready === 0) {
+            return null;
+        }
+        $held = $autopilot->held()->count();
+        $lines = $rows->groupBy('brand')->map(fn (Collection $list, string $brand): string => $brand.': '.implode(', ', array_filter([
+            ($n = $list->where('kind', 'new')->count()) > 0 ? $n.' yeni yazı' : null,
+            ($n = $list->where('kind', '!=', 'new')->count()) > 0 ? $n.' güncelleme' : null])))->values()->all();
+        $title = 'Bu haftanın içerik planını onaylıyor musun? '.($rows->isNotEmpty() ? $rows->pluck('brand_id')->unique()->count().' markada '.$rows->count().' satır' : $ready.' hazır yazı');
+        $notes = implode("\n", array_filter([...$lines,
+            $ready > 0 ? 'Kontrolden geçmiş, gönderime hazır yazı: '.$ready.'.' : null,
+            $held > 0 ? 'Kontrolde takılan '.$held.' yazıyı sistem düzeltiyor; sana gelmez.' : null,
+            'Onaylarsan satırların hepsi yazılır ve kontrolden geçen yazılar gününde siteye tarihli gider. Satır atmak ya da tek tek bakmak için bağlantıyı aç.']));
+
+        return app(QuickCapture::class)->ask($user, $title."\n".$notes, null, self::askUrl($week));
+    }
+
+    /** Whether the operator approved this week's plan as a whole (the Yapılacaklar line or "Tümünü onayla"). */
+    public static function weekApproved(?CarbonImmutable $today = null): bool
+    {
+        $week = ($today ?? ContentAutopilot::today())->startOfWeek(CarbonImmutable::MONDAY)->toDateString();
+
+        return Reminder::query()->where('approval', Reminder::APPROVED)->where('url', 'like', '%'.self::ASK_MARK.$week)->exists();
+    }
+
+    /** The answer to the week's Yapılacaklar line: every waiting row is approved. Null when the line is not the week's. */
+    public function answered(Reminder $row, User $user): ?string
+    {
+        if (! str_contains((string) $row->url, self::ASK_MARK)) {
+            return null;
+        }
+        try {
+            return $this->approve(null, $user);
+        } catch (ValidationException) {
+            return 'Onay bekleyen satır yok; hazır yazılar gününde gider.';
+        }
+    }
+
+    /** "Tümünü onayla" on the content screen counts as the week's approval too: the open line closes as approved. */
+    public function markWeekApproved(User $user): void
+    {
+        $week = ContentAutopilot::today()->startOfWeek(CarbonImmutable::MONDAY)->toDateString();
+        $row = Reminder::query()->where('user_id', $user->id)->where('approval', Reminder::ASKED)->whereNull('done_at')->where('url', 'like', '%'.self::ASK_MARK.$week)->first()
+            ?? new Reminder(['user_id' => $user->id, 'kind' => 'task', 'title' => 'Bu haftanın içerik planı onaylandı', 'all_day' => false, 'repeat' => 'none', 'url' => self::askUrl($week)]);
+        $row->forceFill(['approval' => Reminder::APPROVED, 'done_at' => now()])->save();
     }
 
     /** "At": the row leaves the plan and the best waiting idea of the site takes its place (same day, same kind). */

@@ -5,18 +5,21 @@ namespace App\Mcp\Tools;
 use App\Models\ContentTopic;
 use App\Models\DigitalAsset;
 use App\Models\Suggestion;
+use App\Services\Site\ContentPosts;
 use App\Services\Site\SiteScope;
 use App\Services\Site\SiteSuggestionTypes;
 use App\Services\Work\ContentAutopilot;
 use App\Services\Work\ContentOutcomes;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Support\Facades\Cache;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
-#[Description('Content engine results, read-only. `outcomes`: every article MoxDOP sent and the site published with its Search Console result of the last 90 days (shown = it got impressions, clicked, silent = older than 30 days without an impression, young = too early), summed in total, by article type and per site; detail=true lists each article of the site_id / brand_id asked. `engine`: per site how many written articles wait unsent and how their check stands (ok, being corrected, held with the reason), plus briefs dropped as foreign. `map`: per site the questions of its topic maps by where they are answered (own page to write, riding on another page, sent).')]
+#[Description('Content engine results, read-only. `outcomes`: every article MoxDOP sent and the site published with its Search Console result of the last 90 days (shown = it got impressions, clicked, silent = older than 30 days without an impression, young = too early), summed in total, by article type and per site; detail=true lists each article of the site_id / brand_id asked. `engine`: per site how many written articles wait unsent and how their check stands (ok, being corrected, held with the reason), plus briefs dropped as foreign. `map`: per site the questions of its topic maps by where they are answered (own page to write, riding on another page, sent). `schedules`: per site the posts MoxDOP sent by state (published, draft, scheduled, past their hour) and the last scheduler call.')]
 #[IsReadOnly]
 class ContentResults extends Tool
 {
@@ -28,7 +31,24 @@ class ContentResults extends Tool
         $detail = (bool) ($validated['detail'] ?? false) && ($brandId !== null || $siteId !== null);
 
         return Response::json(['outcomes' => $outcomes->measure($brandId, $siteId, $detail)]
-            + (($validated['engine'] ?? true) ? ['engine' => $this->engine($brandId, $siteId, $detail), 'map' => $this->map($brandId, $siteId)] : []));
+            + (($validated['engine'] ?? true) ? ['engine' => $this->engine($brandId, $siteId, $detail), 'map' => $this->map($brandId, $siteId), 'schedules' => $brandId === null ? $this->schedules($siteId) : null] : []));
+    }
+
+    /** @return list<array<string, mixed>> per site with posts on it: scheduled, past their hour, drafts, and the last scheduler call */
+    private function schedules(?int $siteId): array
+    {
+        $out = [];
+        $ids = ContentPosts::sentIdeas()->toBase()->map(fn (Suggestion $s): int => (int) data_get($s->action, 'site_id'))->filter()->unique()
+            ->when($siteId !== null, fn ($list) => $list->intersect([$siteId]))->values();
+        foreach ($ids as $id) {
+            $states = collect((array) Cache::get(ContentPosts::cacheKey($id), []))->filter(fn (mixed $s): bool => is_array($s));
+            $future = $states->where('status', 'future');
+            $out[] = ['site_id' => $id, 'published' => $states->where('status', 'publish')->count(), 'draft' => $states->where('status', 'draft')->count(), 'scheduled' => $future->count(),
+                'past_their_hour' => $future->filter(fn (array $s): bool => filled($s['date_gmt'] ?? null) && CarbonImmutable::parse((string) $s['date_gmt'])->lte(now()))->count(),
+                'last_wake' => Cache::get(ContentPosts::wakeKey($id))];
+        }
+
+        return $out;
     }
 
     /** @return list<array<string, int>> per site: the questions of its topic maps by where they are answered */

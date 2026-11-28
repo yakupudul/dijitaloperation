@@ -12,6 +12,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Throwable;
 
 /**
  * Where the articles MoxDOP sent stand on the site (yakup, 2026-10-12: "Taslakta" shows the site's drafts, "Yayında"
@@ -241,6 +243,51 @@ final class ContentPosts
         if ($changed) {
             Cache::put(self::cacheKey($siteId), $states, now()->addHours(self::CACHE_HOURS));
         }
+    }
+
+    public static function wakeKey(int $siteId): string
+    {
+        return 'content-posts:wake:'.$siteId;
+    }
+
+    /**
+     * Zamanlama kaçırıldı (yakup, 2026-11-28): a site whose own scheduler does not run on visits (WP-Cron switched off,
+     * or a quiet site) leaves a scheduled article unpublished after its hour. Every ten minutes each site with such an
+     * article gets its scheduler called once (the address WordPress itself offers for this), then is asked again where
+     * its posts stand. Nothing is written to the site; the article goes out on the date it already had.
+     *
+     * @return array{sites: int, due: int, left: int}
+     */
+    public function wakeDue(): array
+    {
+        $out = ['sites' => 0, 'due' => 0, 'left' => 0];
+        $due = fn (array $states): int => count(array_filter($states, fn (mixed $state): bool => is_array($state) && ($state['status'] ?? null) === 'future'
+            && ($at = self::date($state['date_gmt'] ?? null)) !== null && $at->lte(now())));
+        $siteIds = self::sentIdeas()->toBase()->map(fn (Suggestion $s): int => (int) data_get($s->action, 'site_id'))->filter()->unique()->values();
+        foreach ($siteIds as $siteId) {
+            $waiting = $due((array) Cache::get(self::cacheKey($siteId), []));
+            if ($waiting === 0) {
+                continue;
+            }
+            $site = DigitalAsset::query()->find($siteId);
+            if ($site === null) {
+                continue;
+            }
+            $status = null;
+            try {
+                $status = Http::timeout(15)->withHeaders(['Cache-Control' => 'no-cache'])->get(rtrim(SiteScope::origin($site), '/').'/wp-cron.php', ['doing_wp_cron' => sprintf('%.6F', microtime(true))])->status();
+                $this->sync($site);
+            } catch (Throwable) {
+                // The site did not answer: the next round tries again.
+            }
+            $left = $due((array) Cache::get(self::cacheKey($siteId), []));
+            Cache::put(self::wakeKey($siteId), ['at' => now()->toIso8601String(), 'due' => $waiting, 'left' => $left, 'http' => $status], now()->addDays(3));
+            $out['sites']++;
+            $out['due'] += $waiting;
+            $out['left'] += $left;
+        }
+
+        return $out;
     }
 
     /** @return Collection<int, Suggestion> ideas whose article went to WordPress */
