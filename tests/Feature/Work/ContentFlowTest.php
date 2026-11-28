@@ -15,7 +15,9 @@ use App\Services\Site\BrandCover;
 use App\Services\Site\ContentPosts;
 use App\Services\Work\ContentBoard;
 use App\Support\Integrations\WordPress\WordPressConnectorCanonicalJson;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -229,6 +231,28 @@ final class ContentFlowTest extends SiteTestCase
         $this->assertSame(['undone', 'undone'], $writes->map(fn (ExternalWriteAction $w): string => $w->fresh()->status)->all());
         $this->assertSame([501, false], [$calls[2][0], $calls[2][2]], 'the scheduled draft goes back to being a draft');
         $this->assertSame([502, '2026-09-01T07:00:00+00:00', false], $calls[3], 'the published article gets its old date back');
+    }
+
+    public function test_a_scheduled_article_still_waiting_long_after_its_hour_is_scheduled_again_once(): void
+    {
+        $this->connection();
+        $late = $this->sent(501);
+        $this->sent(502, 'Zirkonyum kaplama ömrü');
+        $states = [501 => ['post_id' => 501, 'status' => 'future', 'date_gmt' => now()->subHours(3)->toIso8601String()],
+            502 => ['post_id' => 502, 'status' => 'future', 'date_gmt' => now()->subMinutes(20)->toIso8601String()]];
+        Cache::put(ContentPosts::cacheKey((int) $this->site->id), $states, 3600);
+        $this->site(fn (string $method, string $url, ?array $body): array => str_contains($url, '/posts/status') ? ['schema_version' => 1, 'posts' => array_values($states)] : []);
+        Queue::fake();
+
+        $out = app(ContentPosts::class)->wakeDue($this->admin);
+
+        $this->assertSame([2, 2, 1], [$out['due'], $out['left'], $out['rescheduled']], 'only the one 45 minutes past its hour');
+        $write = ExternalWriteAction::query()->where('action', ExternalWriteAction::ACTION_POST_DATE)->sole();
+        $this->assertSame([$late->id, ['tr' => 501], true], [$write->suggestion_id, $write->request_payload['posts'], $write->request_payload['schedule']]);
+        $this->assertTrue(CarbonImmutable::parse($write->request_payload['date'])->isFuture());
+
+        $this->assertSame(0, app(ContentPosts::class)->wakeDue($this->admin)['rescheduled'], 'not again within six hours');
+        $this->assertSame(1, ExternalWriteAction::query()->where('action', ExternalWriteAction::ACTION_POST_DATE)->count());
     }
 
     public function test_the_date_needs_connector_1_14(): void

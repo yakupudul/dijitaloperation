@@ -238,12 +238,12 @@ final class ContentEngineGuardsTest extends SiteTestCase
 
         $this->artisan('moxdop:content:wake-schedules')->assertSuccessful();
 
-        Http::assertSent(fn ($request): bool => str_contains($request->url(), 'panorama.com.tr/wp-cron.php?doing_wp_cron='));
+        Http::assertSent(fn ($request): bool => str_ends_with($request->url(), 'panorama.com.tr/wp-cron.php'));
         $this->assertSame(1, Cache::get(ContentPosts::wakeKey((int) $this->site->id))['due']);
 
         Http::fake();
         Cache::put(ContentPosts::cacheKey((int) $this->site->id), [12 => ['status' => 'future', 'date_gmt' => now()->addDay()->toDateTimeString()]], 3600);
-        $this->assertSame(['sites' => 0, 'due' => 0, 'left' => 0], app(ContentPosts::class)->wakeDue());
+        $this->assertSame(['sites' => 0, 'due' => 0, 'left' => 0, 'rescheduled' => 0], app(ContentPosts::class)->wakeDue());
         Http::assertNothingSent();
     }
 

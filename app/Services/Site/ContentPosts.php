@@ -6,6 +6,8 @@ use App\Models\CoreConnection;
 use App\Models\DigitalAsset;
 use App\Models\ExternalWriteAction;
 use App\Models\Suggestion;
+use App\Models\User;
+use App\Services\ExternalWrites\ExternalWriteService;
 use App\Services\Integrations\WordPress\WordPressConnectorClient;
 use App\Services\Work\PageSearchStats;
 use Carbon\CarbonImmutable;
@@ -250,22 +252,28 @@ final class ContentPosts
         return 'content-posts:wake:'.$siteId;
     }
 
+    /** A scheduled article this long past its hour after a scheduler call has lost its publish event on the site. */
+    public const int RESCHEDULE_AFTER_MINUTES = 45;
+
     /**
      * Zamanlama kaçırıldı (yakup, 2026-11-28): a site whose own scheduler does not run on visits (WP-Cron switched off,
      * or a quiet site) leaves a scheduled article unpublished after its hour. Every ten minutes each site with such an
-     * article gets its scheduler called once (the address WordPress itself offers for this), then is asked again where
-     * its posts stand. Nothing is written to the site; the article goes out on the date it already had.
+     * article gets its scheduler called once, the way an outside cron job calls it (no key in the address: WordPress
+     * drops a call whose key it did not hand out itself), then is asked again where its posts stand. An article still
+     * waiting 45 minutes after its hour has no publish event left on the site, so it is scheduled again for a quarter
+     * of an hour later through the recorded post-date write (once in six hours per article).
      *
-     * @return array{sites: int, due: int, left: int}
+     * @return array{sites: int, due: int, left: int, rescheduled: int}
      */
-    public function wakeDue(): array
+    public function wakeDue(?User $actor = null): array
     {
-        $out = ['sites' => 0, 'due' => 0, 'left' => 0];
-        $due = fn (array $states): int => count(array_filter($states, fn (mixed $state): bool => is_array($state) && ($state['status'] ?? null) === 'future'
-            && ($at = self::date($state['date_gmt'] ?? null)) !== null && $at->lte(now())));
-        $siteIds = self::sentIdeas()->toBase()->map(fn (Suggestion $s): int => (int) data_get($s->action, 'site_id'))->filter()->unique()->values();
+        $out = ['sites' => 0, 'due' => 0, 'left' => 0, 'rescheduled' => 0];
+        $overdue = fn (array $states, int $minutes = 0): array => array_keys(array_filter($states, fn (mixed $state): bool => is_array($state) && ($state['status'] ?? null) === 'future'
+            && ($at = self::date($state['date_gmt'] ?? null)) !== null && $at->lte(now()->subMinutes($minutes))));
+        $ideas = self::sentIdeas();
+        $siteIds = $ideas->toBase()->map(fn (Suggestion $s): int => (int) data_get($s->action, 'site_id'))->filter()->unique()->values();
         foreach ($siteIds as $siteId) {
-            $waiting = $due((array) Cache::get(self::cacheKey($siteId), []));
+            $waiting = count($overdue((array) Cache::get(self::cacheKey($siteId), [])));
             if ($waiting === 0) {
                 continue;
             }
@@ -275,19 +283,52 @@ final class ContentPosts
             }
             $status = null;
             try {
-                $status = Http::timeout(15)->withHeaders(['Cache-Control' => 'no-cache'])->get(rtrim(SiteScope::origin($site), '/').'/wp-cron.php', ['doing_wp_cron' => sprintf('%.6F', microtime(true))])->status();
+                $status = Http::timeout(20)->withHeaders(['Cache-Control' => 'no-cache'])->get(rtrim(SiteScope::origin($site), '/').'/wp-cron.php')->status();
                 $this->sync($site);
             } catch (Throwable) {
                 // The site did not answer: the next round tries again.
             }
-            $left = $due((array) Cache::get(self::cacheKey($siteId), []));
-            Cache::put(self::wakeKey($siteId), ['at' => now()->toIso8601String(), 'due' => $waiting, 'left' => $left, 'http' => $status], now()->addDays(3));
+            $states = (array) Cache::get(self::cacheKey($siteId), []);
+            $left = count($overdue($states));
+            $rescheduled = $actor !== null ? $this->reschedule($actor, $site, $ideas, $overdue($states, self::RESCHEDULE_AFTER_MINUTES)) : 0;
+            Cache::put(self::wakeKey($siteId), ['at' => now()->toIso8601String(), 'due' => $waiting, 'left' => $left, 'http' => $status, 'rescheduled' => $rescheduled], now()->addDays(3));
             $out['sites']++;
             $out['due'] += $waiting;
             $out['left'] += $left;
+            $out['rescheduled'] += $rescheduled;
         }
 
         return $out;
+    }
+
+    /**
+     * @param  Collection<int, Suggestion>  $ideas
+     * @param  list<int>  $postIds  scheduled posts long past their hour
+     * @return int posts scheduled again
+     */
+    private function reschedule(User $actor, DigitalAsset $site, Collection $ideas, array $postIds): int
+    {
+        if ($postIds === []) {
+            return 0;
+        }
+        $count = 0;
+        $mine = $ideas->filter(fn (Suggestion $s): bool => (int) data_get($s->action, 'site_id') === (int) $site->id);
+        foreach ($this->postIds($mine) as $ideaId => $byLanguage) {
+            $posts = array_filter($byLanguage, fn (int $postId): bool => in_array($postId, $postIds, true)
+                && Cache::add('content-posts:rescheduled:'.$site->id.':'.$postId, true, now()->addHours(6)));
+            $idea = $posts !== [] ? Suggestion::query()->find($ideaId) : null;
+            if ($idea === null) {
+                continue;
+            }
+            try {
+                app(ExternalWriteService::class)->requestPostDate($actor, $site, $idea, $posts, CarbonImmutable::now()->addMinutes(15), true);
+                $count += count($posts);
+            } catch (Throwable) {
+                // Scheduling is switched off on the site, or the write is already running: the article stays as it is.
+            }
+        }
+
+        return $count;
     }
 
     /** @return Collection<int, Suggestion> ideas whose article went to WordPress */

@@ -1427,8 +1427,8 @@ Artisan::command('moxdop:content:fix-languages', function (ContentPlanner $plann
 
 // Zamanlama kaçırıldı (yakup, 2026-11-28): a scheduled article whose hour has passed goes out; the site's own scheduler is called.
 Artisan::command('moxdop:content:wake-schedules', function (ContentPosts $posts): void {
-    $out = $posts->wakeDue();
-    $this->info(sprintf('%d site uyandırıldı: %d yazının saati geçmişti, %d yazı hâlâ bekliyor.', $out['sites'], $out['due'], $out['left']));
+    $out = $posts->wakeDue(ContentAutopilot::actor());
+    $this->info(sprintf('%d site uyandırıldı: %d yazının saati geçmişti, %d yazı hâlâ bekliyor, %d yazı yeniden zamanlandı.', $out['sites'], $out['due'], $out['left'], $out['rescheduled']));
 })->purpose('Call the scheduler of sites whose scheduled articles are past their hour');
 
 Schedule::command('moxdop:content:wake-schedules')
