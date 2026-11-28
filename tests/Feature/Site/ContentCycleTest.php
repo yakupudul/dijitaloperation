@@ -127,7 +127,7 @@ final class ContentCycleTest extends SiteTestCase
         $this->assertSame(['stage' => 'empty', 'new' => 3, 'update' => 1], array_intersect_key($rhythm->for($this->site), array_flip(['stage', 'new', 'update'])));
 
         $this->brand->forceFill(['weekly_content_capacity' => 2])->save();
-        $this->assertSame([2, 2], [$rhythm->for($this->site->fresh())['new'], $rhythm->for($this->site->fresh())['update']], 'the ceiling moves the rest to updates');
+        $this->assertSame([2, 1], [$rhythm->for($this->site->fresh())['new'], $rhythm->for($this->site->fresh())['update']], 'a week short of new articles is not filled up with updates');
         $this->brand->forceFill(['weekly_content_capacity' => 4])->save();
 
         $rows->slice(2, 2)->each(fn (BrandClusterPage $r) => $r->forceFill(['state' => 'sufficient'])->save());
@@ -201,6 +201,38 @@ final class ContentCycleTest extends SiteTestCase
         $this->assertSame([$this->zirkonyum->id], ContentSiteState::for($this->site)->active_service_ids);
         $completion = $topics->completion($this->site);
         $this->assertSame([100, 5, 0], [$completion[0]['percent'], $completion[0]['live'], $completion[0]['waiting']]);
+    }
+
+    public function test_no_question_leaves_the_map_a_variant_and_a_small_question_ride_on_another_page(): void
+    {
+        $cluster = $this->cluster($this->implant, 'İmplant', ['implant']);
+        $demand = [['kind' => 'query', 'value' => '«x» talep: 300', 'source' => 'sorgu kütüphanesi']];
+        $pillar = $this->topic($cluster, 'pillar', 'İmplant tedavisi rehberi');
+        $price = $this->topic($cluster, 'decision', 'Tek diş implant fiyatı neye göre değişir?', ['evidence' => $demand]);
+        $variant = $this->topic($cluster, 'decision', 'Tek diş implant fiyatı nasıl belirlenir?');
+        $other = $this->topic($cluster, 'decision', 'All on four fiyatları neye bağlı?');
+        $pain = $this->topic($cluster, 'fear', 'İmplant yapılırken ağrı olur mu?');
+        $searchedPain = $this->topic($cluster, 'fear', 'İmplant sonrası ağrı kaç gün sürer?', ['evidence' => $demand]);
+        $this->assertSame('price', ContentTopics::facet($price->title));
+        $this->assertSame('pain', ContentTopics::facet($pain->title));
+        $this->assertNull(ContentTopics::facet('İmplant nedir?'));
+
+        $sessions = $this->topic($cluster, 'process', 'İmplant kaç seansta biter?');
+
+        $this->assertSame(['merged' => 2, 'riding' => 1, 'freed' => 0], app(ContentTopics::class)->place($this->site));
+
+        $this->assertSame(['merged', $price->id], [$variant->fresh()->status, $variant->fresh()->carrier_id]);
+        $this->assertSame([$variant->question], $price->fresh()->riders());
+        $this->assertSame('open', $other->fresh()->status, 'another subject with the same side keeps its own page');
+        $this->assertSame(['merged', $searchedPain->id], [$pain->fresh()->status, $pain->fresh()->carrier_id], 'the searched question carries its variant');
+        $this->assertSame('open', $searchedPain->fresh()->status, 'a question people search keeps its own page');
+        $this->assertSame(['merged', $pillar->id], [$sessions->fresh()->status, $sessions->fresh()->carrier_id], 'a small side nobody searches rides on the main page');
+        $this->assertFalse($sessions->fresh()->done());
+        $this->assertSame(['merged' => 0, 'riding' => 0, 'freed' => 0], app(ContentTopics::class)->place($this->site), 'placing twice changes nothing');
+
+        $pillar->forceFill(['status' => 'dropped'])->save();
+        $this->assertSame(1, app(ContentTopics::class)->place($this->site)['freed']);
+        $this->assertSame('open', $sessions->fresh()->status, 'a rider of a dropped page gets its own place back');
     }
 
     public function test_wednesdays_ideas_come_from_the_active_map_and_the_map_follows_what_becomes_of_them(): void

@@ -16,6 +16,7 @@ use App\Services\Site\ContentFormat;
 use App\Services\Site\SiteOperations;
 use App\Services\Site\SiteSuggestionTypes;
 use App\Services\Site\TopicFit;
+use App\Services\Site\WriterBooks;
 use App\Services\Work\ContentAutopilot;
 use App\Support\Ai\AiRouteKeys;
 use Carbon\CarbonImmutable;
@@ -182,6 +183,42 @@ final class ContentEngineGuardsTest extends SiteTestCase
         $this->assertSame('<h2>Sık sorulan sorular</h2>', ContentFormat::localizeFaqHeading('<h2>Sık sorulan sorular</h2>', 'tr'));
         $this->assertTrue(ContentFormat::readsTurkish('Saç ekimi ameliyatı kişiye göre değişir, işlem tek günde yapılır.'));
         $this->assertFalse(ContentFormat::readsTurkish('A hair transplant is done in one day at Buşra Nur Özger in İstanbul and takes several hours of careful work.'));
+    }
+
+    public function test_what_goes_to_the_site_ends_with_its_date_and_an_update_must_really_change_the_page(): void
+    {
+        $day = CarbonImmutable::parse('2026-11-30', 'Europe/Istanbul');
+        $html = ContentFormat::stamp('<p>Metin.</p>', 'tr', $day, 'Dt. Ayşe Kaya, bilgi@panorama.com.tr');
+        $this->assertStringContainsString('<p class="last-updated"><small>Son güncelleme: 30 Kasım 2026 · Editör: Dt. Ayşe Kaya, bilgi@panorama.com.tr</small></p>', $html);
+        $again = ContentFormat::stamp($html, 'en', $day->addDay());
+        $this->assertSame(1, substr_count($again, 'last-updated'), 'the line is replaced, never repeated');
+        $this->assertStringContainsString('Last updated: 1 December 2026', $again);
+        $this->assertStringNotContainsString('Editor', $again);
+
+        $old = implode(' ', array_map(fn (int $n): string => 'Bu sayfanın cümlesi '.$n.' numaralı tedavi adımını anlatır.', range(1, 20)));
+        $same = '<p>'.$old.'</p><p>Yeni eklenen tek cümle burada durur işte.</p>';
+        $this->assertLessThan(ContentAutopilot::REAL_CHANGE, ContentFormat::changedShare($same, $old));
+        $fresh = '<p>'.$old.'</p>'.implode('', array_map(fn (int $n): string => '<p>Hastaların sorduğu soru '.$n.' için açık bir cevap verilir.</p>', range(1, 6)));
+        $this->assertGreaterThan(ContentAutopilot::REAL_CHANGE, ContentFormat::changedShare($fresh, $old));
+        $this->assertNull(ContentFormat::changedShare('<p>Kısa.</p>', $old));
+    }
+
+    public function test_a_written_article_without_a_day_is_dated_forward_and_the_writer_gets_the_books(): void
+    {
+        $first = $this->idea('Zirkonyum kaplama kaç yıl dayanır?', ['article' => ['title' => 'Zirkonyum kaplama kaç yıl dayanır?', 'html' => '<p>x</p>']]);
+        $second = $this->idea('İmplant sonrası ne yenir?', ['article' => ['title' => 'İmplant sonrası ne yenir?', 'html' => '<p>x</p>']]);
+        $held = $this->idea('Tutulan yazı', ['article' => ['title' => 'Tutulan yazı', 'html' => '<p>x</p>'], 'autopilot' => ['review' => ['verdict' => 'wrong']]]);
+
+        $this->assertSame(2, app(ContentAutopilot::class)->scheduleBacklog($this->site));
+
+        $this->assertSame(['2026-12-08', '2026-12-10'], [$first->fresh()->action['autopilot']['date'], $second->fresh()->action['autopilot']['date']], 'after this week, every two days');
+        $this->assertTrue($first->fresh()->action['autopilot']['backlog']);
+        $this->assertNull(data_get($held->fresh()->action, 'autopilot.date'));
+        $this->assertSame(0, app(ContentAutopilot::class)->scheduleBacklog($this->site));
+
+        $books = WriterBooks::for($this->brand);
+        $this->assertCount(3, $books);
+        $this->assertStringContainsString('SEO usta kitabı', $books[0]);
     }
 
     public function test_content_results_reads_the_engine_state(): void

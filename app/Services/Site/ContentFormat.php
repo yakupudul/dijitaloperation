@@ -3,6 +3,7 @@
 namespace App\Services\Site;
 
 use App\Services\SeoTasks\SeoText;
+use Carbon\CarbonImmutable;
 
 /**
  * Yazının biçimi ve uzunluğu konuya göre (yakup, 2026-10-15 "yazıların uzunluğu hep aynı"): the question the article
@@ -90,6 +91,44 @@ final class ContentFormat
 
         return $heading === null ? $html
             : (string) preg_replace('#(<h([2-4])\b[^>]*>)\s*S[ıi]k(?:ça)?\s+sorulan\s+sorular\s*(</h\2>)#iu', '$1'.$heading.'$3', $html);
+    }
+
+    private const array UPDATED_LABELS = ['tr' => ['Son güncelleme', 'Editör'], 'en' => ['Last updated', 'Editor'], 'de' => ['Zuletzt aktualisiert', 'Redaktion'],
+        'fr' => ['Dernière mise à jour', 'Rédaction'], 'nl' => ['Laatst bijgewerkt', 'Redactie'], 'es' => ['Última actualización', 'Edición'],
+        'it' => ['Ultimo aggiornamento', 'Redazione'], 'ru' => ['Обновлено', 'Редактор'], 'ar' => ['آخر تحديث', 'المحرر']];
+
+    /**
+     * Son güncelleme satırı (2026-11-28): the text ends with the day it was last written and, when the brand has one,
+     * its editor's contact. An earlier line is replaced, never repeated.
+     */
+    public static function stamp(string $html, string $language, CarbonImmutable $date, ?string $editor = null): string
+    {
+        $code = strtolower(substr($language, 0, 2));
+        [$updated, $by] = self::UPDATED_LABELS[$code] ?? self::UPDATED_LABELS['en'];
+        $html = trim((string) preg_replace('#\s*<p class="last-updated">.*?</p>#isu', '', $html));
+        $day = $date->locale(isset(self::UPDATED_LABELS[$code]) ? $code : 'en')->isoFormat('D MMMM YYYY');
+        $editor = trim((string) $editor);
+
+        return $html === '' ? $html : $html."\n".'<p class="last-updated"><small>'.e($updated.': '.$day.($editor !== '' ? ' · '.$by.': '.$editor : '')).'</small></p>';
+    }
+
+    /**
+     * How much of a new text is really new against the page it replaces: the share of its sentences the old text does
+     * not hold (folded, sentences of four words and more). Null when either side is too short to tell.
+     */
+    public static function changedShare(string $newHtml, string $oldText): ?float
+    {
+        $sentences = fn (string $text): array => array_values(array_unique(array_filter(array_map(
+            fn (string $s): string => trim((string) preg_replace('/[^a-z0-9]+/', ' ', SeoText::fold($s))),
+            preg_split('/(?<=[.!?:])\s+|\R+/u', html_entity_decode(strip_tags(str_replace('<', ' <', $text)), ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?: []),
+            fn (string $s): bool => substr_count($s, ' ') >= 3)));
+        $new = $sentences($newHtml);
+        $old = array_flip($sentences($oldText));
+        if (count($new) < 5 || count($old) < 5) {
+            return null;
+        }
+
+        return count(array_filter($new, fn (string $s): bool => ! isset($old[$s]))) / count($new);
     }
 
     /** Whether a text reads as Turkish: its own letters (ğ, ı, ş) are a steady share of it. */

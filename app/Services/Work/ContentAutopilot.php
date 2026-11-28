@@ -9,6 +9,7 @@ use App\Models\ContentSiteState;
 use App\Models\CoreConnection;
 use App\Models\DigitalAsset;
 use App\Models\ExternalWriteAction;
+use App\Models\Page;
 use App\Models\Suggestion;
 use App\Models\User;
 use App\Services\Brand\BrandFacts;
@@ -89,6 +90,9 @@ final class ContentAutopilot
 
     /** Below this content score an on-topic article was scored against a brief of another idea: the brief is dropped. */
     public const int FOREIGN_BRIEF_SCORE = 10;
+
+    /** An update must change at least this share of the page's sentences (below it the refresh brings nothing). */
+    public const float REAL_CHANGE = 0.10;
 
     /** An article a sector rule blocked is written again (with the rule's phrases and a final rule clean-up) this many times. */
     public const int BLOCK_FIXES = 2;
@@ -336,6 +340,7 @@ final class ContentAutopilot
             && data_get($s->action, 'plan') === null && $s->resolved_at !== null && $s->resolved_at->gte($cycleStart))->count();
         $left = $quota - $thisWeek->count() - $sentByHand;
         if ($left <= 0) {
+            $this->scheduleBacklog($site, $monday);
             $state->forceFill(['week_planned' => $monday])->save();
 
             return ['planned' => 0, 'quota' => $quota, 'proposed' => $proposed];
@@ -375,9 +380,38 @@ final class ContentAutopilot
             }
             $planned++;
         }
+        $this->scheduleBacklog($site, $monday);
         $state->forceFill(['week_planned' => $monday])->save();
 
         return ['planned' => $planned - $proposedNew, 'quota' => $quota, 'proposed' => $proposed];
+    }
+
+    /**
+     * Biriken yazılar (yakup, 2026-11-28: "bekleyen yazı olsa da ileri tarihli planlarız"): a written, approved new
+     * article the week had no day for does not wait on the shelf. It takes the next free day after the site's last
+     * planned one (every EVERY_DAYS days) and goes to the site as a scheduled post once its check passes.
+     *
+     * @return int articles dated
+     */
+    public function scheduleBacklog(DigitalAsset $site, ?CarbonImmutable $monday = null): int
+    {
+        $monday ??= self::today()->startOfWeek(CarbonImmutable::MONDAY);
+        $waiting = self::ideas($site)->where('status', Suggestion::APPROVED)->orderBy('id')->get()
+            ->filter(fn (Suggestion $s): bool => ($s->action['kind'] ?? 'new') !== 'update' && is_array($s->action['article'] ?? null) && ! isset($s->action['article_write_id'])
+                && ! isset($s->action['article_blocked']) && data_get($s->action, 'autopilot.date') === null && data_get($s->action, 'plan') === null
+                && data_get($s->action, 'autopilot.review.verdict') !== 'wrong' && ! DailyBlog::taken($s));
+        if ($waiting->isEmpty()) {
+            return 0;
+        }
+        $taken = self::planned($site)->map(fn (Suggestion $s): string => (string) data_get($s->action, 'autopilot.date'))->all();
+        $day = collect([$monday->addDays(6), ...array_map(fn (string $d): CarbonImmutable => CarbonImmutable::parse($d, 'Europe/Istanbul'), $taken)])->max();
+        foreach ($waiting as $suggestion) {
+            $day = $day->addDays(self::EVERY_DAYS);
+            $autopilot = array_merge((array) data_get($suggestion->action, 'autopilot', []), ['date' => $day->toDateString(), 'planned_at' => now()->toIso8601String(), 'backlog' => true]);
+            $suggestion->forceFill(['action' => array_merge((array) $suggestion->action, ['autopilot' => $autopilot])])->save();
+        }
+
+        return $waiting->count();
     }
 
     /**
@@ -747,6 +781,13 @@ final class ContentAutopilot
         if (mb_strlen($plain) > 400 && ContentFormat::readsTurkish($plain) !== ($language === 'tr')) {
             return ['verdict' => 'wrong', 'reason' => 'Yazının dili sitenin diliyle ('.strtoupper($language).') aynı değil; '.strtoupper($language).' olarak yeniden yazılacak.', 'at' => $at, 'rewrite' => true];
         }
+        // Gerçek değişiklik (2026-11-28): an update that leaves the page almost as it is brings nothing; it must add what the page lacks.
+        if (($action['kind'] ?? null) === 'update' && $suggestion->page_id !== null
+            && ($changed = ContentFormat::changedShare((string) ($article['html'] ?? ''), (string) Page::query()->whereKey($suggestion->page_id)->value('content_text'))) !== null
+            && $changed < self::REAL_CHANGE) {
+            return ['verdict' => 'wrong', 'at' => $at, 'reason' => 'Güncelleme sayfayı gerçekten değiştirmiyor: metnin yalnızca %'.(int) round($changed * 100)
+                .'\'i yeni. Sayfada cevabı olmayan soruları ve eksik bölümleri ekle.'];
+        }
         // Çeviride kalan Türkçe "Sık sorulan sorular" başlığı kuralla düzeltilir (yeniden çeviri aynı başlığı getiriyordu).
         $localized = false;
         foreach ((array) ($action['translations'] ?? []) as $lang => $translation) {
@@ -849,7 +890,7 @@ final class ContentAutopilot
             // A daily-blog brand (moximu.com) publishes on its own slots; the daily click never sends its articles as undated
             // drafts (yakup 2026-11-18: three went out that way on 16 Nov and waited in WordPress for a date by hand).
             ->filter(fn (Suggestion $s): bool => data_get($s->action, 'autopilot.review.verdict') === 'ok' && self::sendable($s) && ! DailyBlog::taken($s) && ! DailyBlog::on($s->brand)
-                && (! is_string(data_get($s->action, 'autopilot.date'))
+                && (! is_string(data_get($s->action, 'autopilot.date')) || data_get($s->action, 'autopilot.backlog') === true
                     || (string) data_get($s->action, 'autopilot.date') <= (data_get($s->action, 'autopilot.week') !== null ? $weekEnd : $today)))
             ->sortBy(fn (Suggestion $s): string => (string) (data_get($s->action, 'autopilot.date') ?? '9999'))->values();
     }
@@ -896,7 +937,7 @@ final class ContentAutopilot
             return null;
         }
         $date = CarbonImmutable::parse((string) data_get($suggestion->action, 'autopilot.date'), 'Europe/Istanbul')->setTime(self::POST_HOUR, 0);
-        if (data_get($suggestion->action, 'autopilot.week') !== null && $date->lte(now()->addMinutes(5))) {
+        if ((data_get($suggestion->action, 'autopilot.week') !== null || data_get($suggestion->action, 'autopilot.backlog') === true) && $date->lte(now()->addMinutes(5))) {
             return CarbonImmutable::now('Europe/Istanbul')->addMinutes(15)->startOfMinute();
         }
 

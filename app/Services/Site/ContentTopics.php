@@ -233,7 +233,16 @@ final class ContentTopics
                 continue;
             }
             $same = fn (string $a): bool => ContentMap::sameSubject($a, $title) || SeoText::fold($a) === SeoText::fold($question);
-            if ($kept->contains(fn (ContentTopic $t): bool => $same($t->title) || $same($t->question)) || collect($fresh)->contains(fn (array $t): bool => $same($t['title']) || $same($t['question']))) {
+            if ($kept->contains(fn (ContentTopic $t): bool => $same($t->title) || $same($t->question))) {
+                continue;
+            }
+            $twin = collect($fresh)->search(fn (array $t): bool => $same($t['title']) || $same($t['question']));
+            if ($twin !== false) {
+                // A variant of a question already on the map is not lost: it is answered on that topic's page.
+                if (SeoText::fold($fresh[$twin]['question']) !== SeoText::fold($question) && count($fresh[$twin]['evidence']) < 12) {
+                    $fresh[$twin]['evidence'][] = ['kind' => 'question', 'value' => mb_substr($question, 0, 300), 'source' => 'konu haritası'];
+                }
+
                 continue;
             }
             $pillars += $type === 'pillar' ? 1 : 0;
@@ -341,8 +350,133 @@ final class ContentTopics
                 $topic->forceFill($changes)->save();
             }
         }
+        $this->place($site);
 
         return $out;
+    }
+
+    /** What a question asks about, by its words; null when it names no known side. Order matters (the first match wins). */
+    public const array FACETS = [
+        'comparison' => [' mi yoksa ', ' mu yoksa ', ' farki ', ' farklari ', ' hangisi ', ' vs ', ' difference ', ' versus '],
+        'price' => [' fiyat', ' ucret', ' maliyet', ' kac para ', ' price', ' cost'],
+        'lifetime' => [' omru ', ' kac yil ', ' kalici ', ' dayanir ', ' how long does it last ', ' permanent '],
+        'sessions' => [' kac seans', ' seans say', ' how many sessions '],
+        'duration' => [' ne kadar surer ', ' kac dakika ', ' kac saat ', ' suresi ', ' how long does it take '],
+        'pain' => [' agri', ' aci ', ' acir ', ' acitir ', ' sizi', ' painful ', ' hurt'],
+        'anesthesia' => [' anestezi', ' uyutul', ' sedasyon', ' narkoz', ' anesthesia '],
+        'recovery' => [' iyilesme', ' sonrasi ', ' bakim', ' recovery ', ' aftercare '],
+        'risk' => [' risk', ' zarar', ' yan etki', ' komplikasyon', ' tehlike', ' side effect'],
+        'suitability' => [' kimlere ', ' kimler ', ' uygun ', ' yas sinir', ' kac yas', ' candidate'],
+    ];
+
+    /** Sides a few sentences answer: without a search of their own they ride on a broader page of the service. */
+    public const array SMALL_FACETS = ['sessions', 'duration', 'pain', 'anesthesia'];
+
+    /** Questions one page carries besides its own. */
+    public const int MAX_RIDERS = 8;
+
+    public static function facet(string $text): ?string
+    {
+        $folded = ' '.trim((string) preg_replace('/[^a-z0-9]+/', ' ', SeoText::fold($text))).' ';
+        foreach (self::FACETS as $facet => $needles) {
+            foreach ($needles as $needle) {
+                if (str_contains($folded, $needle)) {
+                    return $facet;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Soru yerleşimi (yakup, 2026-11-28: "konu haritası daraltılmaz"): no question leaves the map, only its place
+     * changes, by rule. A question still to be written that asks the same side of the same subject as another one of
+     * its cluster (two price questions of one treatment) rides on that one; a small side (pain, duration, sessions,
+     * anaesthesia) nobody searches on its own rides on the service's main page while that is still to be written. The
+     * rider is answered as a section of the carrier's page. A question with a search of its own keeps its own page. A
+     * rider whose carrier was dropped gets its own place back.
+     *
+     * @return array{merged: int, riding: int, freed: int}
+     */
+    public function place(DigitalAsset $site): array
+    {
+        $out = ['merged' => 0, 'riding' => 0, 'freed' => 0];
+        $all = ContentTopic::query()->where('website_asset_id', $site->id)->orderBy('position')->orderBy('id')->get();
+        $byId = $all->keyBy('id');
+        foreach ($all->where('status', 'merged') as $rider) {
+            $carrier = $byId->get((int) $rider->carrier_id);
+            if ($carrier === null || in_array($carrier->status, ['dropped', 'merged'], true)) {
+                $rider->forceFill(['status' => 'open', 'carrier_id' => null])->save();
+                $out['freed']++;
+            }
+        }
+        $own = fn (ContentTopic $t): bool => $t->status === 'open' && $t->coverage === 'missing' && in_array($t->type, ['decision', 'process', 'fear'], true) && $t->riders() === [];
+        $searched = fn (ContentTopic $t): bool => collect((array) $t->evidence)->contains(fn (mixed $e): bool => is_array($e) && ($e['kind'] ?? null) === 'query');
+        foreach ($all->groupBy('service_id') as $list) {
+            $kept = [];
+            // A question people search is the carrier of its variants, then the map's own order.
+            foreach ($list->filter($own)->sortBy(fn (ContentTopic $t): array => [$searched($t) ? 0 : 1, $t->position, $t->id]) as $topic) {
+                $facet = self::facet($topic->question.' '.$topic->title);
+                if ($facet === null) {
+                    continue;
+                }
+                $key = (int) $topic->cluster_id.':'.$facet;
+                $carrier = collect($kept[$key] ?? [])->first(fn (ContentTopic $k): bool => self::near($k->question, $topic->question) || self::near($k->title, $topic->title));
+                if ($carrier !== null && $this->ride($topic, $carrier)) {
+                    $out['merged']++;
+
+                    continue;
+                }
+                $kept[$key][] = $topic;
+            }
+            $pillar = $list->first(fn (ContentTopic $t): bool => $t->type === 'pillar' && $t->coverage !== 'covered' && in_array($t->status, ['open', 'idea'], true));
+            if ($pillar === null) {
+                continue;
+            }
+            foreach ($list->filter($own) as $topic) {
+                if ($topic->status === 'open' && ! $searched($topic) && in_array(self::facet($topic->question.' '.$topic->title), self::SMALL_FACETS, true) && $this->ride($topic, $pillar)) {
+                    $out['riding']++;
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** Two questions of one cluster that ask the same side: the same subject when half of their subject words are shared. */
+    private static function near(string $a, string $b): bool
+    {
+        $x = ContentMap::stems($a);
+        $y = ContentMap::stems($b);
+        $shared = count(array_intersect($x, $y));
+
+        return $shared >= 2 && (2 * $shared) / max(1, count($x) + count($y)) >= 0.5;
+    }
+
+    /** Puts the question on the carrier's page; false when the carrier is full or its text is already written. */
+    private function ride(ContentTopic $topic, ContentTopic $carrier): bool
+    {
+        $riders = $carrier->riders();
+        if (count($riders) >= self::MAX_RIDERS || (int) $carrier->id === (int) $topic->id) {
+            return false;
+        }
+        $idea = $carrier->suggestion_id !== null ? Suggestion::query()->find($carrier->suggestion_id) : null;
+        if ($idea !== null && (is_array(data_get($idea->action, 'article')) || isset($idea->action['article_write_id']) || ! in_array($idea->status, [Suggestion::OPEN, Suggestion::APPROVED, Suggestion::SNOOZED], true))) {
+            return false;
+        }
+        $question = mb_substr((string) $topic->question, 0, 300);
+        if (! in_array(SeoText::fold($question), array_map(fn (string $r): string => SeoText::fold($r), $riders), true)) {
+            $carrier->forceFill(['evidence' => [...(array) $carrier->evidence, ['kind' => 'question', 'value' => $question, 'source' => 'konu haritası']]])->save();
+        }
+        if ($idea !== null) {
+            $action = (array) $idea->action;
+            $action['questions'] = array_values(array_unique([...array_map('strval', (array) ($action['questions'] ?? [])), $question]));
+            $idea->forceFill(['action' => $action])->save();
+        }
+        $topic->forceFill(['status' => 'merged', 'carrier_id' => $carrier->id])->save();
+
+        return true;
     }
 
     /**

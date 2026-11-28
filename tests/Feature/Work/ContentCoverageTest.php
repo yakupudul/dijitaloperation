@@ -73,7 +73,7 @@ final class ContentCoverageTest extends SiteTestCase
         $row = $coverage->rows()[0];
         $this->assertSame([4, 2, 1, 1, ['tr' => 1], ['en'], 1, 1, null], [$row['clusters'], $row['missing'], $row['weak'], $row['ok'], $row['pool'], $row['translated'], $row['reading'], $row['sent'], $row['reason']]);
 
-        Livewire::test(WorkPage::class)->assertSeeHtml('data-coverage-site="'.$this->site->id.'"')->assertSee('2 yeni + 2 güncelleme')->assertDontSeeHtml('data-backfill')->assertDontSeeHtml('data-translated')
+        Livewire::test(WorkPage::class)->assertSeeHtml('data-coverage-site="'.$this->site->id.'"')->assertSee('2 yeni + 1 güncelleme')->assertDontSeeHtml('data-backfill')->assertDontSeeHtml('data-translated')
             ->assertDontSee('Fikir üret')->assertSee('Karar desteği')->assertSee('Konu: İmplant fiyatları')->assertSee('Fiyat sorgusu çok, sayfa yok.');
     }
 

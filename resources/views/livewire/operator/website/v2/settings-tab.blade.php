@@ -54,12 +54,24 @@
             <div class="card-row flex-wrap sm:flex-nowrap">
                 <div class="min-w-0 flex-[1_1_16rem]">
                     <label for="capacity" class="{{ $label }}">Haftalık yeni yazı üst sınırı</label>
-                    <p class="{{ $line }}">Sistem sayıyı sitenin aşamasına göre 1 ile 3 arasında seçer; bu yalnız üst sınır. Çeviriler sayılmaz.</p>
+                    <p class="{{ $line }}">Sabit haftalık hedef yok. Haritada yeri hazır soru kadar yazılır, bu sayı yalnız üst sınırdır. Çeviriler sayılmaz.</p>
                     @error('capacity')<p class="mt-1 text-xs text-error-600">{{ $message }}</p>@enderror
                 </div>
                 <div class="flex items-center gap-2">
                     <input id="capacity" type="number" min="1" max="20" wire:model="capacity" class="{{ $input }} w-20">
                     <button type="button" wire:click="saveCapacity" class="{{ $ghost }}">Kaydet</button>
+                </div>
+            </div>
+
+            <div class="card-row flex-wrap sm:flex-nowrap">
+                <div class="min-w-0 flex-[1_1_16rem]">
+                    <label for="content-editor" class="{{ $label }}">Yazı editörü ve iletişimi</label>
+                    <p class="{{ $line }}">Her yazının sonunda son güncelleme tarihinin yanında görünür. Boşsa yalnız tarih yazılır.</p>
+                    @error('contentEditor')<p class="mt-1 text-xs text-error-600">{{ $message }}</p>@enderror
+                </div>
+                <div class="flex min-w-0 flex-[1_1_16rem] items-center gap-2">
+                    <input id="content-editor" type="text" maxlength="160" wire:model="contentEditor" placeholder="Ad Soyad, unvan, e-posta" class="{{ $input }} min-w-0 flex-1">
+                    <button type="button" wire:click="saveContentEditor" class="{{ $ghost }}">Kaydet</button>
                 </div>
             </div>
         </div>

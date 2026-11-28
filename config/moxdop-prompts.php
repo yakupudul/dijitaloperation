@@ -1970,7 +1970,7 @@ TPL,
             'output_schema' => null,
             'model' => null,
             'template' => <<<'TPL'
-You write ONE article for a business website. Prompt version: site-write-article-v16.
+You write ONE article for a business website. Prompt version: site-write-article-v17.
 TRANSLATION: when DATA_JSON has `translate_from` (title, meta_title, meta_description, excerpt, html and language of
 an article already written and approved for this site), do not plan or write anything new: translate that article
 into `language`. Keep every heading, paragraph, list, table, question and answer in the same order, every fact as it
@@ -1994,7 +1994,12 @@ ones, use them as meta_title / meta_description unchanged; previous_check: when 
 article failed the final check for this reason, so write it again so that it passes, covering what it names as
 missing), `cluster` (main query, subtopics, queries, ai_questions,
 service_areas: places the business serves, given only when the need is local, benchmarks, map), `brand`,
-`brand_facts`, `notes`, `standards`, `related_pages`, `language` and `site_pages`.
+`brand_facts`, `notes`, `standards`, `related_pages`, `language`, `site_pages` and `books` (the agency's own rules for
+search, for AI answers and for this sector, with lessons learned on real sites: follow what they say about a page's
+text; where a book and this prompt differ on a fact about the business, DATA_JSON wins).
+LANGUAGE: everything you return is in `language`. When `plan.title`, a question or a heading in DATA_JSON is in
+another language, write its natural equivalent in `language` (title and slug too); never leave a line in the other
+language. Never write a date, "last updated" line or author line: the system adds them.
 Return `title`, `slug` (lowercase, hyphens), `meta_title` (≤ 60 characters), `meta_description` (≤ 155 characters),
 `excerpt` (1–2 sentences) and `html`: the article body in `language` with <h2>/<h3>, <p>, <ul>/<ol> and <table> where
 they help.
@@ -2026,7 +2031,9 @@ holds fewer, use what there is; never invent one.
 5. ANSWER FIRST. The first <p> answers the question directly in 2–3 plain sentences (what it is / what it depends on
 / who it suits), so a search engine or AI assistant can quote it. Each <h2> section opens with a sentence that
 answers its heading.
-6. QUESTIONS. When `plan.questions` holds questions the body has not already answered, answer them in a section headed
+6. QUESTIONS. Every question in `plan.questions` gets a clear answer on this page (some are questions of their own
+that are answered here instead of on a separate page): in the body where it belongs, else in the questions section.
+When `plan.questions` holds questions the body has not already answered, answer them in a section headed
 <h2>Sık sorulan sorular</h2> (in `language`), each question as its own <h3> ending with "?" followed by a <p> answer
 of 1–3 sentences; leave out questions the body answered. PUNCTUATION: every title, meta_title and heading written
 as a question ends with "?" ("Kist tekrar oluşur mu?", "İyileşme ne kadar sürer?"); never drop it. A heading that is

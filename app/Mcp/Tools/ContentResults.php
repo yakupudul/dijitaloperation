@@ -2,6 +2,7 @@
 
 namespace App\Mcp\Tools;
 
+use App\Models\ContentTopic;
 use App\Models\DigitalAsset;
 use App\Models\Suggestion;
 use App\Services\Site\SiteScope;
@@ -15,7 +16,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
-#[Description('Content engine results, read-only. `outcomes`: every article MoxDOP sent and the site published with its Search Console result of the last 90 days (shown = it got impressions, clicked, silent = older than 30 days without an impression, young = too early), summed in total, by article type and per site; detail=true lists each article of the site_id / brand_id asked. `engine`: per site how many written articles wait unsent and how their check stands (ok, being corrected, held with the reason), plus briefs dropped as foreign.')]
+#[Description('Content engine results, read-only. `outcomes`: every article MoxDOP sent and the site published with its Search Console result of the last 90 days (shown = it got impressions, clicked, silent = older than 30 days without an impression, young = too early), summed in total, by article type and per site; detail=true lists each article of the site_id / brand_id asked. `engine`: per site how many written articles wait unsent and how their check stands (ok, being corrected, held with the reason), plus briefs dropped as foreign. `map`: per site the questions of its topic maps by where they are answered (own page to write, riding on another page, sent).')]
 #[IsReadOnly]
 class ContentResults extends Tool
 {
@@ -27,7 +28,18 @@ class ContentResults extends Tool
         $detail = (bool) ($validated['detail'] ?? false) && ($brandId !== null || $siteId !== null);
 
         return Response::json(['outcomes' => $outcomes->measure($brandId, $siteId, $detail)]
-            + (($validated['engine'] ?? true) ? ['engine' => $this->engine($brandId, $siteId, $detail)] : []));
+            + (($validated['engine'] ?? true) ? ['engine' => $this->engine($brandId, $siteId, $detail), 'map' => $this->map($brandId, $siteId)] : []));
+    }
+
+    /** @return list<array<string, int>> per site: the questions of its topic maps by where they are answered */
+    private function map(?int $brandId, ?int $siteId): array
+    {
+        return ContentTopic::query()->when($brandId !== null, fn ($q) => $q->where('brand_id', $brandId))->when($siteId !== null, fn ($q) => $q->where('website_asset_id', $siteId))
+            ->get(['website_asset_id', 'status', 'coverage'])->groupBy('website_asset_id')
+            ->map(fn ($list, $id): array => ['site_id' => (int) $id, 'questions' => $list->count(), 'riding_on_another_page' => $list->where('status', 'merged')->count(),
+                'to_write' => $list->where('status', 'open')->where('coverage', 'missing')->count(), 'to_strengthen' => $list->where('status', 'open')->where('coverage', 'weak')->count(),
+                'idea' => $list->where('status', 'idea')->count(), 'sent_or_live' => $list->whereIn('status', ['sent', 'live'])->count(),
+                'answered_on_site' => $list->where('status', 'open')->where('coverage', 'covered')->count(), 'dropped' => $list->where('status', 'dropped')->count()])->values()->all();
     }
 
     /** @return list<array<string, mixed>> */

@@ -52,8 +52,10 @@ final class ContentRhythm
         $plan = self::STAGES[$stage];
         // The brand's weekly number (Web sitesi › Ayarlar) is only a ceiling.
         $ceiling = max(1, (int) ($site->brand?->weekly_content_capacity ?? $plan['new']));
+        // Sabit kota yok (yakup, 2026-11-28): as many new articles as the map has ready places, never more than the
+        // stage and the brand allow; a week short of new articles is not filled up with extra updates.
         $new = min($plan['new'], $gaps, $ceiling);
-        $update = $plan['update'] + ($stage === 'local' ? 0 : $plan['new'] - $new);
+        $update = $plan['update'];
 
         return ['stage' => $stage, 'label' => $plan['label'], 'new' => $new, 'update' => $update, 'filled' => $filled, 'gaps' => $gaps];
     }

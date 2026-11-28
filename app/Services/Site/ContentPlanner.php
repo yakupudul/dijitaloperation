@@ -503,7 +503,7 @@ final class ContentPlanner
                 }
                 $out[] = ['key' => 't:'.$topic->id, 'source' => 'topic', 'kind' => $kind, 'row' => $rows->get((int) $topic->cluster_id), 'query' => $topic->question,
                     'page' => $page, 'angle_hint' => $kind === 'update' ? 'update' : (ContentTopic::ANGLES[$topic->type] ?? null), 'score' => (float) $topic->priority,
-                    'topic_id' => (int) $topic->id, 'topic_type' => $topic->type, 'topic_title' => $topic->title,
+                    'topic_id' => (int) $topic->id, 'topic_type' => $topic->type, 'topic_title' => $topic->title, 'riders' => $topic->riders(),
                     'evidence' => (array) ($topic->evidence ?: [['kind' => 'topic', 'value' => ContentTopic::TYPE_LABELS[$topic->type] ?? $topic->type, 'source' => 'konu haritası']])];
             }
         }
@@ -970,6 +970,10 @@ final class ContentPlanner
         $page = $candidate['page'];
         $item['kind'] = $candidate['kind'];
         $item['target_url'] = $page?->url;
+        if (($candidate['riders'] ?? []) !== []) {
+            // Questions riding on this topic are answered on its page (ContentTopics::place).
+            $item['questions'] = array_values(array_unique([...$candidate['riders'], ...array_filter((array) ($item['questions'] ?? []), 'is_string')]));
+        }
         $numbers = implode(' ', [(string) $candidate['query'], ...$candidate['queries'], ...array_column($candidate['evidence'], 'value'), (string) $row?->cluster?->name,
             ...($row !== null ? array_column((array) $row->gaps, 'text') : [])]);
 
@@ -1391,7 +1395,7 @@ final class ContentPlanner
             'language' => $language,
             'site_pages' => $sitePages->map(fn (Page $p): array => ['url' => (string) $p->url, 'title' => $p->title])->values()->all(),
             'forbidden' => $terms->phrases(),
-        ] + array_filter(['house_rules' => DailyBlog::houseRules($brand)]) + Epicrisis::input($brand, 'content');
+        ] + array_filter(['house_rules' => DailyBlog::houseRules($brand), 'books' => WriterBooks::for($brand)]) + Epicrisis::input($brand, 'content');
         $evidence = new SiteEvidence($sitePages->pluck('url')->map(fn ($u): string => (string) $u)->all());
         // The numbers of the plan and the cluster (title, questions, queries: "20'lik diş") are the writer's own data, and
         // so are the facts of the brand's epikriz ("10 yıl garanti").
@@ -1737,6 +1741,15 @@ final class ContentPlanner
                 $action['translations'][$lang] = QuestionMarks::article($translation, (string) $lang);
             }
         }
+        // Son güncelleme (2026-11-28): what goes to the site ends with its date and the brand's editor contact.
+        $editor = Brand::query()->whereKey($site->brand_id)->value('content_editor');
+        $day = ($postDate ?? CarbonImmutable::now('Europe/Istanbul'))->min(CarbonImmutable::now('Europe/Istanbul')->addYear());
+        $action['article']['html'] = ContentFormat::stamp((string) ($action['article']['html'] ?? ''), (string) ($action['article']['language'] ?? self::articleLanguage($suggestion, $site)), $day, $editor);
+        foreach ((array) ($action['translations'] ?? []) as $lang => $translation) {
+            if (is_array($translation)) {
+                $action['translations'][$lang]['html'] = ContentFormat::stamp((string) ($translation['html'] ?? ''), (string) $lang, $day, $editor);
+            }
+        }
         if (($action['kind'] ?? null) === 'update') {
             return $this->sendPageUpdate($suggestion, $user, $site, $action);
         }
@@ -2005,7 +2018,7 @@ final class ContentPlanner
             'first_seen_at' => now(), 'last_seen_at' => now(),
             'action' => array_filter([
                 'site_id' => (int) $site->id, 'kind' => $kind, 'page_type' => $pageType, 'target_url' => $target,
-                'outline' => $lines($item['outline'] ?? [], 12), 'questions' => $lines($item['questions'] ?? [], 10),
+                'outline' => $lines($item['outline'] ?? [], 12), 'questions' => $lines($item['questions'] ?? [], 14),
                 'out_of_cluster' => (bool) ($extra['out_of_cluster'] ?? false), 'query_ids' => $extra['query_ids'] ?? null, 'new_queries' => $extra['new_queries'] ?? null,
                 'service_id' => $extra['service_id'] ?? null, 'week' => now()->format('o-\WW'),
                 'language' => $extra['language'] ?? null, 'angle' => $extra['angle'] ?? null,

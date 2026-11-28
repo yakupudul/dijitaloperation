@@ -45,6 +45,7 @@
                                         $topic->coverage === 'covered' => 'sitede karşılanıyor',
                                         $topic->coverage === 'weak' => 'sayfası zayıf, güçlendirilecek',
                                         $topic->status === 'dropped' => 'bırakıldı',
+                                        $topic->status === 'merged' => '«'.\Illuminate\Support\Str::limit((string) ($service['topics']->firstWhere('id', $topic->carrier_id)?->title ?? 'ilgili sayfa'), 50).'» sayfasında bölüm olarak cevaplanacak',
                                         default => 'yazılacak',
                                     } }}@if ($topic->page), {{ \App\Services\SeoTasks\SeoText::urlPath((string) $topic->page->url) }}@endif</span>
                                 </li>

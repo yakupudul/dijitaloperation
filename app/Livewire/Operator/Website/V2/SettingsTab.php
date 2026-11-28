@@ -28,6 +28,8 @@ final class SettingsTab extends Component
 
     public int $capacity = 4;
 
+    public string $contentEditor = '';
+
     public string $message = '';
 
     public string $clarityProjectId = '';
@@ -41,6 +43,7 @@ final class SettingsTab extends Component
         $site = DigitalAsset::query()->with('brand')->findOrFail($assetId);
         $this->sitemapUrl = (string) ($site->sitemap_url ?? '');
         $this->capacity = (int) ($site->brand?->weekly_content_capacity ?? 4);
+        $this->contentEditor = (string) ($site->brand?->content_editor ?? '');
         $this->clarityProjectId = (string) (ClarityProject::query()->where('website_asset_id', $assetId)->value('project_id') ?? '');
     }
 
@@ -91,6 +94,17 @@ final class SettingsTab extends Component
         $this->validate(['sitemapUrl' => ['nullable', 'url:http,https', 'max:2000']], [], ['sitemapUrl' => 'Sitemap URL']);
         DigitalAsset::query()->whereKey($this->assetId)->update(['sitemap_url' => trim($this->sitemapUrl) !== '' ? trim($this->sitemapUrl) : null]);
         $this->message = 'Sitemap adresi kaydedildi.';
+    }
+
+    /** The line under every article: who answers for the text and how to reach them (shown next to the last update date). */
+    public function saveContentEditor(): void
+    {
+        $this->validate(['contentEditor' => ['nullable', 'string', 'max:160']], [], ['contentEditor' => 'Yazı editörü']);
+        $brandId = DigitalAsset::query()->whereKey($this->assetId)->value('brand_id');
+        if ($brandId !== null) {
+            Brand::query()->whereKey($brandId)->update(['content_editor' => trim($this->contentEditor) !== '' ? trim($this->contentEditor) : null]);
+        }
+        $this->message = 'Yazı editörü kaydedildi.';
     }
 
     public function saveCapacity(): void
