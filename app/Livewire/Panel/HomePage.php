@@ -2,7 +2,9 @@
 
 namespace App\Livewire\Panel;
 
+use App\Panel\Models\PanelConversation;
 use App\Panel\Models\PanelReminder;
+use App\Panel\Models\PanelRequest;
 use App\Panel\Services\PanelLeads;
 use App\Panel\Services\PanelWatch;
 use App\Panel\Support\PanelPage;
@@ -67,24 +69,75 @@ final class HomePage extends Component
         return $query;
     }
 
+    /**
+     * Messages and requests nobody handled yet, per channel this user may open.
+     *
+     * @return array<string, int>
+     */
+    private function unhandled(): array
+    {
+        if (! $this->may('menu.inbox')) {
+            return [];
+        }
+        $mine = $this->may('leads.all') ? null : fn (Builder $person) => $person->where('assigned_user_id', $this->panelUser()->id);
+        $counts = [];
+        foreach (InboxPage::CHANNELS as $channel => [, $permission, $kind]) {
+            if (! $this->may($permission)) {
+                continue;
+            }
+            $query = $kind === 'chats' ? PanelConversation::query()->where('channel', $channel) : PanelRequest::query()->where('source', $channel);
+            $count = $query->whereNull('handled_at')->when($mine, fn (Builder $q) => $q->whereHas('person', $mine))->count();
+            if ($count > 0) {
+                $counts[$channel] = $count;
+            }
+        }
+
+        return $counts;
+    }
+
+    /**
+     * Everything that waits for this user today, one line each, biggest worry first.
+     *
+     * @return list<array{count: int, label: string, url: string}>
+     */
+    private function today(PanelLeads $leads, int $dueReminders, int $pending): array
+    {
+        $tz = 'Europe/Istanbul';
+        $unhandled = $this->unhandled();
+        $canLeads = $this->may('menu.leads');
+        $rows = [
+            ['count' => array_sum($unhandled), 'label' => 'cevap bekleyen mesaj ve talep', 'url' => $unhandled === [] ? '' : route('panel.inbox', ['kanal' => array_key_first($unhandled)])],
+            ['count' => $leads->visible()->where('stage', PanelStages::NEW)->count(), 'label' => 'yeni aday aranmayı bekliyor', 'url' => $canLeads ? route('panel.leads', ['asama' => PanelStages::NEW]) : '#aranacaklar'],
+            ['count' => $pending, 'label' => 'randevunun sonucu işlenmedi', 'url' => '#randevusu-gecenler'],
+            ['count' => $dueReminders, 'label' => 'hatırlatmanın günü geldi', 'url' => '#hatirlatmalar'],
+            ['count' => $leads->visible()->whereIn('stage', PanelStages::open())->whereBetween('appointment_at', [now(), now($tz)->endOfDay()->utc()])->count(), 'label' => 'randevu bugün', 'url' => '#randevular'],
+        ];
+
+        return array_values(array_filter($rows, fn (array $row): bool => $row['count'] > 0));
+    }
+
     public function render(PanelLeads $leads): View
     {
         $monthStart = now('Europe/Istanbul')->startOfMonth()->utc();
         $todayEnd = now('Europe/Istanbul')->endOfDay()->utc();
 
+        $reminders = $this->reminders()->with(['person:id,name', 'user:id,name'])->where('due_at', '<=', $todayEnd)->orderBy('due_at')->limit(30)->get();
+        $pending = $this->pending($leads)->orderByDesc('appointment_at')->limit(12)->get();
+
         return view('livewire.panel.home', [
+            'today' => $this->today($leads, $reminders->count(), $pending->count()),
             'numbers' => [
                 ['Bu ay gelen aday', $leads->visible()->where('created_at', '>=', $monthStart)->count(), null],
                 ['Aranmayı bekleyen', $leads->visible()->where('stage', PanelStages::NEW)->count(), PanelStages::NEW],
                 ['Randevu verilen', $leads->visible()->where('stage', PanelStages::APPOINTMENT)->count(), PanelStages::APPOINTMENT],
                 ['Bu ay müşteri olan', $leads->visible()->where('stage', PanelStages::CUSTOMER)->where('updated_at', '>=', $monthStart)->count(), PanelStages::CUSTOMER],
             ],
-            'reminders' => $this->reminders()->with(['person:id,name', 'user:id,name'])->where('due_at', '<=', $todayEnd)->orderBy('due_at')->limit(30)->get(),
+            'reminders' => $reminders,
             'stale' => PanelWatch::stale($leads->visible())->count(),
             'later' => $this->reminders()->where('due_at', '>', $todayEnd)->count(),
             'waiting' => $leads->visible()->where('stage', PanelStages::NEW)->orderByDesc('created_at')->limit(8)->get(),
             'appointments' => $leads->visible()->whereNotNull('appointment_at')->where('appointment_at', '>=', now())->whereIn('stage', PanelStages::open())->orderBy('appointment_at')->limit(12)->get(),
-            'pending' => $this->pending($leads)->orderByDesc('appointment_at')->limit(12)->get(),
+            'pending' => $pending,
             'canStage' => $this->may('leads.stage'),
             'showPhone' => $this->may('leads.phone'),
             'canClose' => $this->may('reminders.write'),

@@ -47,6 +47,24 @@
         @endforeach
     </section>
 
+    <section data-panel-today>
+        <div class="section-head">
+            <h2 class="section-title">Bugün sizi bekleyenler</h2>
+            <span class="section-count">{{ array_sum(array_column($today, 'count')) }}</span>
+        </div>
+        <div class="card">
+            @forelse ($today as $row)
+                <a href="{{ $row['url'] }}" @if (! str_starts_with($row['url'], '#')) wire:navigate @endif class="card-row hover:bg-soft" wire:key="today-{{ $loop->index }}">
+                    <span class="w-9 shrink-0 text-[17px] font-semibold tabular-nums text-gray-900">{{ $row['count'] }}</span>
+                    <span class="min-w-0 flex-1 text-sm text-gray-800">{{ $row['label'] }}</span>
+                    <span class="shrink-0 text-[13px] font-medium text-primary">Aç</span>
+                </a>
+            @empty
+                <x-ta.empty-state size="sm" title="Bugün bekleyen iş yok." message="Yeni bir aday ya da mesaj gelince burada görünür." />
+            @endforelse
+        </div>
+    </section>
+
     @if ($stale > 0)
         <p class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-gray-200 px-4 py-3 text-sm text-gray-800" data-panel-stale>
             <span class="min-w-0 flex-1">{{ $stale }} aday {{ \App\Panel\Services\PanelWatch::STALE_DAYS }} gündür aranmadı, not da yazılmadı.</span>
@@ -55,9 +73,9 @@
     @endif
 
     <div class="grid gap-10 xl:grid-cols-2">
-        <section data-panel-reminders>
+        <section id="hatirlatmalar" class="scroll-mt-20" data-panel-reminders>
             <div class="section-head">
-                <h2 class="section-title">Bugün yapılacaklar</h2>
+                <h2 class="section-title">Hatırlatmalar</h2>
                 <span class="section-count">{{ $reminders->count() }}</span>
                 @if ($later > 0)<span class="ml-auto text-[13px] text-gray-500">Sonraki günlerde {{ $later }} hatırlatma daha var</span>@endif
             </div>
@@ -81,7 +99,7 @@
             </div>
         </section>
 
-        <section data-panel-waiting>
+        <section id="aranacaklar" class="scroll-mt-20" data-panel-waiting>
             <div class="section-head">
                 <h2 class="section-title">Aranmayı bekleyenler</h2>
                 @if ($canOpenLeads && $waiting->isNotEmpty())<a href="{{ route('panel.leads', ['asama' => 'new']) }}" wire:navigate class="link-neutral ml-auto text-[13px]">Hepsini gör</a>@endif
@@ -106,7 +124,7 @@
     </div>
 
     @if ($pending->isNotEmpty())
-        <section data-panel-pending>
+        <section id="randevusu-gecenler" class="scroll-mt-20" data-panel-pending>
             <div class="section-head">
                 <h2 class="section-title">Randevusu geçenler</h2>
                 <span class="section-count">{{ $pending->count() }}</span>
@@ -133,7 +151,7 @@
 
     @if ($appointments->isNotEmpty())
         @php($tomorrow = $appointments->filter(fn ($person) => $person->appointment_at->timezone($tz)->isSameDay(now($tz)->addDay()))->count())
-        <section data-panel-appointments>
+        <section id="randevular" class="scroll-mt-20" data-panel-appointments>
             <div class="section-head">
                 <h2 class="section-title">Yaklaşan randevular</h2>
                 @if ($tomorrow > 0)<span class="ml-auto text-[13px] text-gray-500">Yarın {{ $tomorrow }} randevu var</span>@endif

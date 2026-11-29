@@ -7,6 +7,7 @@ use App\Livewire\Panel\LeadsPage;
 use App\Livewire\Panel\PersonPage;
 use App\Panel\Models\PanelEvent;
 use App\Panel\Models\PanelPerson;
+use App\Panel\Models\PanelRequest;
 use App\Panel\Services\PanelLeads;
 use App\Panel\Services\PanelPerformance;
 use App\Panel\Support\PanelStages;
@@ -100,5 +101,20 @@ final class PanelAppointmentOutcomeTest extends PanelTestCase
         $this->get($this->url('/giris'))->assertOk()->assertSee('/panel.webmanifest', false)->assertDontSee('/manifest.webmanifest', false);
         $this->enter($this->managerA, $this->brandA);
         Livewire::test(HomePage::class)->assertSee('ana ekranına ekleyin');
+    }
+
+    public function test_home_gathers_what_waits_today_in_one_list(): void
+    {
+        $this->person($this->brandA->id, 'Gelen Gül', PanelStages::APPOINTMENT, now()->subDay());
+        $this->enter($this->managerA, $this->brandA);
+
+        Livewire::test(HomePage::class)->assertSee('Bugün sizi bekleyenler')
+            ->assertSee('cevap bekleyen mesaj ve talep')->assertSee('yeni aday aranmayı bekliyor')->assertSee('randevunun sonucu işlenmedi')
+            ->assertDontSee('hatırlatmanın günü geldi')->assertDontSee('Bugün bekleyen iş yok.');
+
+        $this->enter($this->managerB, $this->brandB);
+        PanelRequest::query()->update(['handled_at' => now()]);
+        PanelPerson::query()->update(['stage' => PanelStages::REACHED]);
+        Livewire::test(HomePage::class)->assertSee('Bugün bekleyen iş yok.');
     }
 }
