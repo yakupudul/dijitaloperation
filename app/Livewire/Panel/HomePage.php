@@ -134,6 +134,7 @@ final class HomePage extends Component
             ],
             'reminders' => $reminders,
             'stale' => PanelWatch::stale($leads->visible())->count(),
+            'winback' => PanelWatch::winback($leads->visible())->count(),
             'later' => $this->reminders()->where('due_at', '>', $todayEnd)->count(),
             'waiting' => $leads->visible()->where('stage', PanelStages::NEW)->orderByDesc('created_at')->limit(8)->get(),
             'appointments' => $leads->visible()->whereNotNull('appointment_at')->where('appointment_at', '>=', now())->whereIn('stage', PanelStages::open())->orderBy('appointment_at')->limit(12)->get(),

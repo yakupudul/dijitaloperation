@@ -72,6 +72,13 @@
         </p>
     @endif
 
+    @if ($winback > 0)
+        <p class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-gray-200 px-4 py-3 text-sm text-gray-800" data-panel-winback>
+            <span class="min-w-0 flex-1">{{ $winback }} aday fiyat ya da ulaşılamama nedeniyle kapanmıştı, üzerinden {{ \App\Panel\Services\PanelWatch::WINBACK_DAYS }} gün geçti. Bir kez daha aramaya değer.</span>
+            @if ($canOpenLeads)<a href="{{ route('panel.leads', ['geri' => 1]) }}" wire:navigate class="font-medium text-gray-900 underline">Listeyi aç</a>@endif
+        </p>
+    @endif
+
     <div class="grid gap-10 xl:grid-cols-2">
         <section id="hatirlatmalar" class="scroll-mt-20" data-panel-reminders>
             <div class="section-head">

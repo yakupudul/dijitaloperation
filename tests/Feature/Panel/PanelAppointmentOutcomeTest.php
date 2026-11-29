@@ -117,4 +117,19 @@ final class PanelAppointmentOutcomeTest extends PanelTestCase
         PanelPerson::query()->update(['stage' => PanelStages::REACHED]);
         Livewire::test(HomePage::class)->assertSee('Bugün bekleyen iş yok.');
     }
+
+    public function test_lost_leads_worth_another_call_are_gathered(): void
+    {
+        $old = $this->person($this->brandA->id, 'Pahalı Papatya', PanelStages::LOST, null);
+        $fresh = $this->person($this->brandA->id, 'Yeni Yasemin', PanelStages::LOST, null);
+        $gone = $this->person($this->brandA->id, 'Uzak Orkide', PanelStages::LOST, null);
+        DB::table('panel_people')->where('id', $old->id)->update(['lost_reason' => 'price', 'last_activity_at' => now()->subDays(40), 'created_at' => now()->subDays(60)]);
+        DB::table('panel_people')->where('id', $fresh->id)->update(['lost_reason' => 'price', 'last_activity_at' => now()->subDays(5)]);
+        DB::table('panel_people')->where('id', $gone->id)->update(['lost_reason' => 'other_place', 'last_activity_at' => now()->subDays(40), 'created_at' => now()->subDays(60)]);
+        $this->enter($this->managerA, $this->brandA);
+
+        Livewire::test(HomePage::class)->assertSee('1 aday fiyat ya da ulaşılamama nedeniyle kapanmıştı');
+        Livewire::test(LeadsPage::class)->set('winback', true)->assertSee('Geri kazanılabilecek adaylar')
+            ->assertSee('Pahalı Papatya')->assertDontSee('Yeni Yasemin')->assertDontSee('Uzak Orkide')->assertDontSee('Ayşe Akasya');
+    }
 }

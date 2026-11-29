@@ -27,6 +27,10 @@ final class PanelWatch
 {
     public const int STALE_DAYS = 14;
 
+    public const int WINBACK_DAYS = 30;
+
+    public const array WINBACK_REASONS = ['price', 'unreachable', 'info_only'];
+
     public const int IDLE_WORKDAYS = 3;
 
     public const int SILENT_DAYS = 3;
@@ -40,6 +44,16 @@ final class PanelWatch
 
         return $people->whereIn('stage', PanelStages::open())->where(fn (Builder $q) => $q->where('last_activity_at', '<', $limit)
             ->orWhere(fn (Builder $n) => $n->whereNull('last_activity_at')->where('created_at', '<', $limit)));
+    }
+
+    /** Closed as lost for a reason that can change (price, could not be reached, only asked), quiet for a month: worth one more call. */
+    public static function winback(Builder $people): Builder
+    {
+        $limit = now()->subDays(self::WINBACK_DAYS);
+
+        return $people->where('stage', PanelStages::LOST)->where('created_at', '>=', now()->subYear())
+            ->where(fn (Builder $q) => $q->whereIn('lost_reason', self::WINBACK_REASONS)->orWhereNull('lost_reason'))
+            ->where(fn (Builder $q) => $q->where('last_activity_at', '<', $limit)->orWhere(fn (Builder $n) => $n->whereNull('last_activity_at')->where('created_at', '<', $limit)));
     }
 
     /** @return list<int> open brands with users where nobody signed in for two weeks */

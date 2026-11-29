@@ -107,6 +107,13 @@
         </p>
     @endif
 
+    @if ($winback)
+        <p class="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 px-4 py-2.5 text-sm text-gray-800" data-panel-winback-filter>
+            <span class="min-w-0 flex-1">Geri kazanılabilecek adaylar: fiyat, ulaşılamama ya da yalnız bilgi isteme nedeniyle kapanan ve {{ \App\Panel\Services\PanelWatch::WINBACK_DAYS }} gündür aranmayanlar. Arayın; ilgileniyorsa aşamasını “Ulaşıldı” yapın.</span>
+            <button type="button" wire:click="$set('winback', false)" class="font-medium text-gray-900 underline">Hepsini göster</button>
+        </p>
+    @endif
+
     <div class="flex flex-wrap items-center gap-2">
         <div class="flex gap-1 rounded-full border border-gray-200 p-0.5">
             <button type="button" wire:click="$set('view', 'table')" @class(['h-8 rounded-full px-3 text-[13px] font-medium', 'bg-primary text-white' => $view !== 'board', 'text-gray-600' => $view === 'board'])>Liste</button>

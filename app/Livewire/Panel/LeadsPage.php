@@ -68,6 +68,10 @@ final class LeadsPage extends Component
     #[Url(as: 'durgun')]
     public bool $stale = false;
 
+    /** Only lost leads worth one more call (the link on Ana sayfa). */
+    #[Url(as: 'geri')]
+    public bool $winback = false;
+
     /** @var list<string> */
     public array $columns = [];
 
@@ -93,7 +97,7 @@ final class LeadsPage extends Component
 
     public function updated(string $name): void
     {
-        if (in_array($name, ['search', 'stage', 'source', 'assignee', 'lostReason', 'period'], true)) {
+        if (in_array($name, ['search', 'stage', 'source', 'assignee', 'lostReason', 'period', 'stale', 'winback'], true)) {
             $this->resetPage();
         }
     }
@@ -219,6 +223,9 @@ final class LeadsPage extends Component
         }
         if ($this->stale) {
             PanelWatch::stale($query);
+        }
+        if ($this->winback) {
+            PanelWatch::winback($query);
         }
         if (array_key_exists($this->source, PanelSources::labels())) {
             $query->where('source', $this->source);
