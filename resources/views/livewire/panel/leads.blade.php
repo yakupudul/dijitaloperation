@@ -114,38 +114,44 @@
         </p>
     @endif
 
-    <div class="flex flex-wrap items-center gap-2">
+    @php
+        $activeFilters = count(array_filter([$stage, $source, $period, $assignee, $stage === PanelStages::LOST ? $lostReason : ''], fn ($value) => $value !== ''));
+    @endphp
+    <div class="flex flex-wrap items-center gap-2" x-data="{ filters: false }">
         <div class="flex gap-1 rounded-full border border-gray-200 p-0.5">
             <button type="button" wire:click="$set('view', 'table')" @class(['h-8 rounded-full px-3 text-[13px] font-medium', 'bg-primary text-white' => $view !== 'board', 'text-gray-600' => $view === 'board'])>Liste</button>
             <button type="button" wire:click="$set('view', 'board')" @class(['h-8 rounded-full px-3 text-[13px] font-medium', 'bg-primary text-white' => $view === 'board', 'text-gray-600' => $view !== 'board'])>Pano</button>
         </div>
+        <button type="button" @click="filters = ! filters" class="btn ml-auto sm:hidden" :aria-expanded="filters" data-panel-filter-toggle>Süz @if ($activeFilters > 0)<span class="chip chip-accent ml-1.5 text-[13px]">{{ $activeFilters }}</span>@endif</button>
         <input type="search" wire:model.live.debounce.400ms="search" placeholder="Ad{{ $showPhone ? ', telefon' : '' }} ya da konu ara" class="{{ $input }} sm:w-64" aria-label="Ara">
-        <select wire:model.live="stage" class="{{ $input }} sm:w-auto" aria-label="Aşama">
-            <option value="">Tüm aşamalar</option>
-            @foreach (PanelStages::labels() as $key => $label)<option value="{{ $key }}">{{ $label }} ({{ (int) ($counts[$key] ?? 0) }})</option>@endforeach
-        </select>
-        <select wire:model.live="source" class="{{ $input }} sm:w-auto" aria-label="Kaynak">
-            <option value="">Tüm kaynaklar</option>
-            @foreach (PanelSources::labels() as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
-        </select>
-        @if ($stage === PanelStages::LOST)
-            <select wire:model.live="lostReason" class="{{ $input }} sm:w-auto" aria-label="Neden" data-panel-reason-filter>
-                <option value="">Tüm nedenler</option>
-                @foreach (PanelStages::lostReasons() as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
-                <option value="none">Neden yazılmamış</option>
+        <div class="w-full flex-wrap gap-2 sm:contents" :class="filters ? 'flex' : 'hidden'" data-panel-filters>
+            <select wire:model.live="stage" class="{{ $input }} sm:w-auto" aria-label="Aşama">
+                <option value="">Tüm aşamalar</option>
+                @foreach (PanelStages::labels() as $key => $label)<option value="{{ $key }}">{{ $label }} ({{ (int) ($counts[$key] ?? 0) }})</option>@endforeach
             </select>
-        @endif
-        <select wire:model.live="period" class="{{ $input }} sm:w-auto" aria-label="Dönem" data-panel-period-filter>
-            <option value="">Tüm zamanlar</option>
-            @foreach (LeadsPage::PERIODS as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
-        </select>
-        @if ($team->isNotEmpty())
-            <select wire:model.live="assignee" class="{{ $input }} sm:w-auto" aria-label="İlgilenen">
-                <option value="">Herkes</option>
-                <option value="none">Kimseye atanmamış</option>
-                @foreach ($team as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach
+            <select wire:model.live="source" class="{{ $input }} sm:w-auto" aria-label="Kaynak">
+                <option value="">Tüm kaynaklar</option>
+                @foreach (PanelSources::labels() as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
             </select>
-        @endif
+            @if ($stage === PanelStages::LOST)
+                <select wire:model.live="lostReason" class="{{ $input }} sm:w-auto" aria-label="Neden" data-panel-reason-filter>
+                    <option value="">Tüm nedenler</option>
+                    @foreach (PanelStages::lostReasons() as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
+                    <option value="none">Neden yazılmamış</option>
+                </select>
+            @endif
+            <select wire:model.live="period" class="{{ $input }} sm:w-auto" aria-label="Dönem" data-panel-period-filter>
+                <option value="">Tüm zamanlar</option>
+                @foreach (LeadsPage::PERIODS as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
+            </select>
+            @if ($team->isNotEmpty())
+                <select wire:model.live="assignee" class="{{ $input }} sm:w-auto" aria-label="İlgilenen">
+                    <option value="">Herkes</option>
+                    <option value="none">Kimseye atanmamış</option>
+                    @foreach ($team as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach
+                </select>
+            @endif
+        </div>
         @if ($view !== 'board')
             <div class="relative ml-auto hidden sm:block" x-data="{ open: false }" @click.outside="open = false">
                 <button type="button" @click="open = ! open" class="btn" :aria-expanded="open">Sütunlar</button>
