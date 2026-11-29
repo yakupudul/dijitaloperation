@@ -90,7 +90,9 @@
             @if ($manager && ! $meta)
                 <p class="mt-2 text-[13px] text-gray-500">Bağlantı şu an açılamıyor; Moximu'ya haber verildi. Acelesi varsa Destek'ten yazın.</p>
             @endif
-            <p x-cloak x-show="message" x-text="message" class="mt-2 text-[13px] text-error-700" role="status"></p>
+            @if ($manager && $meta)
+                <p x-cloak x-show="message" x-text="message" class="mt-2 text-[13px] text-error-700" role="status"></p>
+            @endif
             @if ($choices !== [])
                 <div class="mt-3 border-t border-gray-200 pt-3" data-panel-link-choices>
                     <p class="font-medium text-gray-900">{{ $channel === 'whatsapp' ? 'Hangi numara bağlansın?' : 'Hangisi bağlansın?' }}</p>

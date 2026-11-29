@@ -19,7 +19,7 @@
             ['Gelen aday', $n($data['total']), null],
             ['Randevu verilen', $n($data['appointments']), $data['total'] ? 'Adayların %'.round($data['appointments'] * 100 / $data['total']).'\'i' : null],
             ['Müşteri olan', $n($data['customers']), $data['total'] ? 'Adayların %'.round($data['customers'] * 100 / $data['total']).'\'i' : null],
-            ['İlk yanıt süresi', PanelPerformance::duration($data['response']), $data['unanswered'] ? $n($data['unanswered']).' aday hâlâ yanıt bekliyor' : 'Yarısı bu sürede arandı'],
+            ['İlk yanıt süresi', PanelPerformance::duration($data['response']), $data['unanswered'] ? $n($data['unanswered']).' aday hâlâ yanıt bekliyor' : ($data['response'] === null ? 'Ölçülecek arama henüz yok' : 'Adayların yarısı bu sürede arandı')],
         ] as [$label, $value, $note])
             <div class="bg-white px-5 py-4">
                 <span class="block text-[13px] text-gray-500">{{ $label }}</span>
@@ -30,7 +30,7 @@
     </section>
 
     @if ($data['total'] === 0)
-        <x-ta.empty-state size="sm" icon="none" title="Bu dönemde gelen aday yok." message="Daha uzun bir dönem seçin ya da Adaylar ekranından kayıt ekleyin." />
+        <div class="card"><x-ta.empty-state size="sm" icon="none" title="Bu dönemde gelen aday yok." message="Daha uzun bir dönem seçin. Aday geldikçe burada kaynak kaynak, konu konu kaçının randevuya ve müşteriye döndüğünü görürsünüz." /></div>
     @else
         <div class="grid gap-8 xl:grid-cols-2">
             <section data-panel-funnel>
