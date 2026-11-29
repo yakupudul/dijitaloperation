@@ -217,9 +217,9 @@
                     @forelse ($people as $person)
                         <tr wire:key="person-{{ $person->id }}">
                             <td>
-                                <span class="flex items-center gap-2.5">
-                                    @if ($canMove || $canAssign)<input type="checkbox" wire:model.live="selected" value="{{ $person->id }}" class="size-4 shrink-0 rounded border-gray-300 text-primary focus:ring-primary" aria-label="{{ $person->name }} seç">@endif
-                                    <a href="{{ route('panel.person', $person->id) }}" wire:navigate class="font-medium text-gray-900 hover:underline">{{ $person->name }}</a>
+                                <span class="flex items-center gap-1">
+                                    @if ($canMove || $canAssign)<label class="-my-1.5 -ml-2 flex size-9 shrink-0 cursor-pointer items-center justify-center"><input type="checkbox" wire:model.live="selected" value="{{ $person->id }}" class="size-[18px] rounded border-gray-300 text-primary focus:ring-primary" aria-label="{{ $person->name }} seç"></label>@endif
+                                    <a href="{{ route('panel.person', $person->id) }}" wire:navigate class="-my-1.5 py-1.5 font-medium text-gray-900 hover:underline">{{ $person->name }}</a>
                                 </span>
                             </td>
                             @foreach ($columns as $column)

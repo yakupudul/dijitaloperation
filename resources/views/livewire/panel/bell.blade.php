@@ -2,7 +2,7 @@
     <button type="button" @click="open = ! open" :aria-expanded="open" class="relative flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 hover:bg-black/[0.05]" aria-label="Bildirimler{{ $unread ? ', '.$unread.' yeni' : '' }}">
         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 14 6 8Z"/><path d="M10 19.5a2 2 0 0 0 4 0"/></svg>
         @if ($unread)
-            <span class="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-error-600 px-1 text-[11px] font-semibold leading-none text-white">{{ $unread > 99 ? '99+' : $unread }}</span>
+            <span class="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-error-600 px-1 text-[13px] font-semibold leading-none text-white">{{ $unread > 99 ? '99+' : $unread }}</span>
         @endif
     </button>
     <div x-show="open" x-cloak @class(['absolute top-full z-[10000] mt-1 w-[320px] max-w-[calc(100vw-2rem)] rounded-xl bg-white p-1.5 shadow-theme-lg ring-1 ring-gray-200', 'left-0' => $side === 'left', 'right-0' => $side !== 'left'])>

@@ -103,14 +103,14 @@ final class HomePage extends Component
      *
      * @return list<array{count: int, label: string, url: string}>
      */
-    private function today(PanelLeads $leads, int $dueReminders, int $pending): array
+    private function today(PanelLeads $leads, int $dueReminders, int $pending, int $new): array
     {
         $tz = 'Europe/Istanbul';
         $unhandled = $this->unhandled();
         $canLeads = $this->may('menu.leads');
         $rows = [
             ['count' => array_sum($unhandled), 'label' => 'cevap bekleyen mesaj ve talep', 'url' => $unhandled === [] ? '' : route('panel.inbox', ['kanal' => array_key_first($unhandled)])],
-            ['count' => $leads->visible()->where('stage', PanelStages::NEW)->count(), 'label' => 'yeni aday aranmayı bekliyor', 'url' => $canLeads ? route('panel.leads', ['asama' => PanelStages::NEW]) : '#aranacaklar'],
+            ['count' => $new, 'label' => 'yeni aday aranmayı bekliyor', 'url' => $canLeads ? route('panel.leads', ['asama' => PanelStages::NEW]) : '#aranacaklar'],
             ['count' => $pending, 'label' => 'randevunun sonucu işlenmedi', 'url' => '#randevusu-gecenler'],
             ['count' => $dueReminders, 'label' => 'hatırlatmanın günü geldi', 'url' => '#hatirlatmalar'],
             ['count' => $leads->visible()->whereIn('stage', PanelStages::open())->whereBetween('appointment_at', [now(), now($tz)->endOfDay()->utc()])->count(), 'label' => 'randevu bugün', 'url' => '#randevular'],
@@ -146,13 +146,14 @@ final class HomePage extends Component
 
         $reminders = $this->reminders()->with(['person:id,name', 'user:id,name'])->where('due_at', '<=', $todayEnd)->orderBy('due_at')->limit(30)->get();
         $pending = $this->pending($leads)->orderByDesc('appointment_at')->limit(12)->get();
+        $new = $leads->visible()->where('stage', PanelStages::NEW)->count();
 
         return view('livewire.panel.home', [
             'firstSteps' => $this->firstSteps(),
-            'today' => $this->today($leads, $reminders->count(), $pending->count()),
+            'today' => $this->today($leads, $reminders->count(), $pending->count(), $new),
             'numbers' => [
                 ['Bu ay gelen aday', $leads->visible()->where('created_at', '>=', $monthStart)->count(), null],
-                ['Aranmayı bekleyen', $leads->visible()->where('stage', PanelStages::NEW)->count(), PanelStages::NEW],
+                ['Aranmayı bekleyen', $new, PanelStages::NEW],
                 ['Randevu verilen', $leads->visible()->where('stage', PanelStages::APPOINTMENT)->count(), PanelStages::APPOINTMENT],
                 ['Bu ay müşteri olan', $leads->visible()->where('stage', PanelStages::CUSTOMER)->where('updated_at', '>=', $monthStart)->count(), PanelStages::CUSTOMER],
             ],

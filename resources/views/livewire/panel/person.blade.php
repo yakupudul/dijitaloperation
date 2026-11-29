@@ -39,7 +39,7 @@
 @endphp
 <div class="space-y-8">
     <header class="space-y-4">
-        <a href="{{ route('panel.leads') }}" wire:navigate class="link-neutral text-[13px]">Adaylar</a>
+        <a href="{{ route('panel.leads') }}" wire:navigate class="link-neutral -my-2 inline-flex items-center gap-1 py-2 text-sm"><span aria-hidden="true">‹</span> Adaylar</a>
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0">
                 <h2 class="text-[21px] font-semibold leading-7 tracking-[-0.02em] text-gray-900">{{ $person->name }}</h2>

@@ -138,7 +138,7 @@
             @foreach ($groups as $entry)
                 @continue($entry['key'] === 'team')
                 <a href="{{ $entry['url'] }}" wire:navigate @if ($entry['active']) aria-current="page" @endif
-                    @class(['flex min-w-0 flex-col items-center gap-[3px] py-1 text-[12px] leading-4', 'font-semibold text-primary' => $entry['active'], 'font-medium text-gray-500' => ! $entry['active']])>
+                    @class(['flex min-w-0 flex-col items-center gap-[3px] py-1 text-[13px] leading-4', 'font-semibold text-primary' => $entry['active'], 'font-medium text-gray-500' => ! $entry['active']])>
                     {!! $entry['icon'] !!}<span class="max-w-full truncate">{{ $entry['label'] }}</span>
                 </a>
             @endforeach
