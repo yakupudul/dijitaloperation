@@ -2,10 +2,12 @@
 
 namespace App\Livewire\Panel;
 
+use App\Panel\Models\PanelEvent;
 use App\Panel\Models\PanelMembership;
 use App\Panel\Models\PanelPerson;
 use App\Panel\Models\PanelPreset;
 use App\Panel\Services\PanelLeads;
+use App\Panel\Services\PanelNotifier;
 use App\Panel\Services\PanelPresets;
 use App\Panel\Services\PanelWatch;
 use App\Panel\Support\PanelPage;
@@ -15,6 +17,7 @@ use App\Panel\Support\PhoneKey;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -79,6 +82,9 @@ final class LeadsPage extends Component
 
     /** @var array<string, mixed> */
     public array $form = ['name' => '', 'phone' => '', 'source' => 'call', 'interest' => '', 'message' => ''];
+
+    /** @var list<int|string> the rows ticked for a bulk change */
+    public array $selected = [];
 
     public ?int $losing = null;
 
@@ -184,6 +190,47 @@ final class LeadsPage extends Component
         $this->notify($person->name.': '.PanelStages::label($stage));
     }
 
+    /** The ticked people this user may see, at most 200 at a time. */
+    private function ticked(PanelLeads $leads): Collection
+    {
+        $ids = array_slice(array_values(array_unique(array_filter(array_map('intval', $this->selected)))), 0, 200);
+
+        return $ids === [] ? collect() : $leads->visible()->whereIn('id', $ids)->get();
+    }
+
+    /** One stage for every ticked person; closing as lost needs a reason per person, so it is not offered here. */
+    public function bulkStage(string $stage, PanelLeads $leads): void
+    {
+        abort_unless($this->may('leads.stage'), 403);
+        abort_unless(array_key_exists($stage, PanelStages::labels()) && $stage !== PanelStages::LOST, 422);
+        $people = $this->ticked($leads);
+        foreach ($people as $person) {
+            $leads->setStage($person, $stage, null, (int) $this->panelUser()->id);
+        }
+        $this->selected = [];
+        $this->notify($people->count().' aday: '.PanelStages::label($stage));
+    }
+
+    /** One owner for every ticked person; the new owner hears it once, not once per person. */
+    public function bulkAssign(string $userId, PanelLeads $leads): void
+    {
+        abort_unless($this->may('leads.assign'), 403);
+        $id = ctype_digit($userId) ? (int) $userId : null;
+        if ($id !== null) {
+            abort_unless(PanelMembership::query()->where('brand_id', $this->panel()->brandId())->where('panel_user_id', $id)->where('is_active', true)->exists(), 422);
+        }
+        $people = $this->ticked($leads)->filter(fn (PanelPerson $person): bool => $person->assigned_user_id !== $id);
+        foreach ($people as $person) {
+            $person->forceFill(['assigned_user_id' => $id])->save();
+            $leads->event($person, PanelEvent::ASSIGNED, null, ['to' => $id], (int) $this->panelUser()->id);
+        }
+        if ($id !== null && $id !== (int) $this->panelUser()->id && $people->isNotEmpty()) {
+            app(PanelNotifier::class)->user((int) $this->panel()->brandId(), $id, 'assigned', 'Size '.$people->count().' aday atandı', route('panel.leads', ['kisi' => $id]));
+        }
+        $this->selected = [];
+        $this->notify($people->count().' adayın ilgileneni değişti.');
+    }
+
     public function lose(PanelLeads $leads): void
     {
         abort_unless($this->may('leads.stage'), 403);
@@ -281,6 +328,7 @@ final class LeadsPage extends Component
             'canAdd' => $this->may('leads.create'),
             'canImport' => $this->may('import.leads'),
             'canMove' => $this->may('leads.stage'),
+            'canAssign' => $this->may('leads.assign'),
             'isManager' => $this->panel()->isManager(),
             'interests' => $this->adding ? $presets->interests() : collect(),
             'templates' => $this->adding ? $presets->of(PanelPreset::NOTE) : collect(),

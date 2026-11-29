@@ -7,6 +7,7 @@ use App\Livewire\Panel\LeadsPage;
 use App\Livewire\Panel\PersonPage;
 use App\Models\DigitalAsset;
 use App\Panel\Models\PanelEvent;
+use App\Panel\Models\PanelNotification;
 use App\Panel\Models\PanelPerson;
 use App\Panel\Models\PanelRequest;
 use App\Panel\Services\PanelLeads;
@@ -149,5 +150,27 @@ final class PanelAppointmentOutcomeTest extends PanelTestCase
         $this->enter($this->managerB, $this->brandB);
         app(PanelLeads::class)->setStage($this->personB, PanelStages::CUSTOMER, null, $this->managerB->id);
         Livewire::test(PersonPage::class, ['person' => (string) $this->personB->id])->assertDontSee('Yorum iste');
+    }
+
+    public function test_several_leads_change_stage_and_owner_at_once(): void
+    {
+        $second = $this->person($this->brandA->id, 'İkinci İris', PanelStages::NEW, null);
+        $sales = $this->member($this->brandA, 'satis@example.test', role: 'Satış');
+        $this->enter($this->managerA, $this->brandA);
+
+        Livewire::test(LeadsPage::class)->set('selected', [$this->personA->id, $second->id, $this->personB->id])
+            ->assertSee('3 aday seçildi')
+            ->call('bulkStage', PanelStages::REACHED)->assertSet('selected', [])
+            ->set('selected', [(string) $this->personA->id, (string) $second->id])->call('bulkAssign', (string) $sales->id)
+            ->set('selected', [$second->id])->call('bulkStage', PanelStages::LOST)->assertStatus(422);
+
+        $this->assertSame(PanelStages::REACHED, $this->personA->fresh()->stage);
+        $this->assertSame($sales->id, $second->fresh()->assigned_user_id);
+        $this->assertSame(PanelStages::NEW, PanelPerson::withoutGlobalScopes()->find($this->personB->id)->stage);
+        $this->assertSame(1, PanelNotification::query()->where('panel_user_id', $sales->id)->where('type', 'assigned')->count());
+
+        $viewer = $this->member($this->brandA, 'izleyici@example.test', role: 'İzleyici');
+        $this->enter($viewer, $this->brandA);
+        Livewire::test(LeadsPage::class)->set('selected', [$second->id])->call('bulkStage', PanelStages::CAME)->assertForbidden();
     }
 }

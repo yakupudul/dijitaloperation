@@ -185,13 +185,37 @@
             @endforeach
         </div>
     @else
+        @if (count($selected) > 0)
+            <div class="sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-sm text-gray-800 shadow-theme-md" data-panel-bulk>
+                <span class="mr-1 font-medium text-gray-900">{{ count($selected) }} aday seçildi</span>
+                @if ($canMove)
+                    <select wire:change="bulkStage($event.target.value)" class="{{ $input }} h-9! w-auto!" aria-label="Seçilenlerin aşaması">
+                        <option value="">Aşamayı değiştir</option>
+                        @foreach (PanelStages::labels() as $key => $label)@continue($key === PanelStages::LOST)<option value="{{ $key }}">{{ $label }}</option>@endforeach
+                    </select>
+                @endif
+                @if ($canAssign && $team->isNotEmpty())
+                    <select wire:change="bulkAssign($event.target.value)" class="{{ $input }} h-9! w-auto!" aria-label="Seçilenlerin ilgileneni">
+                        <option value="">İlgileneni değiştir</option>
+                        @foreach ($team as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach
+                        <option value="none">Kimse (atamayı kaldır)</option>
+                    </select>
+                @endif
+                <button type="button" wire:click="$set('selected', [])" class="btn-quiet ml-auto">Seçimi bırak</button>
+            </div>
+        @endif
         <section class="card overflow-x-auto" data-panel-leads>
             <table class="data-table table-stack">
                 <thead><tr><th>Ad</th>@foreach ($columns as $column)<th>{{ LeadsPage::COLUMNS[$column] }}</th>@endforeach</tr></thead>
                 <tbody>
                     @forelse ($people as $person)
                         <tr wire:key="person-{{ $person->id }}">
-                            <td><a href="{{ route('panel.person', $person->id) }}" wire:navigate class="font-medium text-gray-900 hover:underline">{{ $person->name }}</a></td>
+                            <td>
+                                <span class="flex items-center gap-2.5">
+                                    @if ($canMove || $canAssign)<input type="checkbox" wire:model.live="selected" value="{{ $person->id }}" class="size-4 shrink-0 rounded border-gray-300 text-primary focus:ring-primary" aria-label="{{ $person->name }} seç">@endif
+                                    <a href="{{ route('panel.person', $person->id) }}" wire:navigate class="font-medium text-gray-900 hover:underline">{{ $person->name }}</a>
+                                </span>
+                            </td>
                             @foreach ($columns as $column)
                                 @if ($column === 'stage')
                                     <td data-label="Aşama">
