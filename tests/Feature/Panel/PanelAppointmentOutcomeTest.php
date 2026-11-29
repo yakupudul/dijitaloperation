@@ -5,7 +5,9 @@ namespace Tests\Feature\Panel;
 use App\Livewire\Panel\HomePage;
 use App\Livewire\Panel\LeadsPage;
 use App\Livewire\Panel\PersonPage;
+use App\Livewire\Panel\UsersPage;
 use App\Models\DigitalAsset;
+use App\Panel\Models\AccessRole;
 use App\Panel\Models\PanelEvent;
 use App\Panel\Models\PanelNotification;
 use App\Panel\Models\PanelPerson;
@@ -172,5 +174,15 @@ final class PanelAppointmentOutcomeTest extends PanelTestCase
         $viewer = $this->member($this->brandA, 'izleyici@example.test', role: 'İzleyici');
         $this->enter($viewer, $this->brandA);
         Livewire::test(LeadsPage::class)->set('selected', [$second->id])->call('bulkStage', PanelStages::CAME)->assertForbidden();
+    }
+
+    public function test_a_new_user_gets_a_ready_message_and_the_login_tells_what_to_do_without_a_password(): void
+    {
+        $this->get($this->url('/giris'))->assertOk()->assertSee('Şifrenizi mi unuttunuz?')->assertSee('Şifre ver');
+        $this->enter($this->managerA, $this->brandA);
+        $roleId = AccessRole::query()->where('name', 'Satış')->value('id');
+
+        Livewire::test(UsersPage::class)->set('name', 'Selin Satış')->set('email', 'selin@example.test')->set('roleId', (string) $roleId)->call('add')
+            ->assertHasNoErrors()->assertSee('Gönderilecek hazır mesaj')->assertSee('Merhaba Selin,')->assertSee('Mesajı kopyala')->assertSee('wa.me/?text=', false);
     }
 }

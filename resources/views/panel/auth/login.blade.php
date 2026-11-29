@@ -37,7 +37,15 @@
                 <button type="submit" class="btn-primary h-11! w-full text-sm!">Giriş yap</button>
             </form>
         </div>
-        <p class="mt-5 w-full max-w-[400px] px-1 text-sm text-gray-600">Şifrenizi unuttuysanız markanızın yöneticisi yenisini verir.</p>
+        <details class="mt-5 w-full max-w-[400px] px-1 text-sm text-gray-600" data-panel-forgot>
+            <summary class="cursor-pointer font-medium text-gray-900">Şifrenizi mi unuttunuz?</summary>
+            <ol class="mt-2 list-decimal space-y-1 pl-5">
+                <li>Kliniğinizdeki panel yöneticisine haber verin.</li>
+                <li>Yönetici Ekip ekranında adınızın yanındaki “Şifre ver”e basar ve size geçici bir şifre iletir.</li>
+                <li>O şifreyle girince kendi şifrenizi yeniden belirlersiniz.</li>
+            </ol>
+            <p class="mt-2">Yönetici sizseniz Moximu'ya yazın, şifrenizi biz yenileriz.</p>
+        </details>
     </main>
 </body>
 

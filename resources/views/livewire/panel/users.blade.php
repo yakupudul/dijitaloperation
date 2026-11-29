@@ -20,6 +20,14 @@
             @else
                 <p class="mt-1 text-sm text-gray-600">Bu e-posta panelde zaten kayıtlıydı; aynı şifresiyle girip bu markayı da görecek.</p>
             @endif
+            @if ($inviteText)<div class="mt-4 rounded-xl border border-line bg-soft p-4" x-data="{ copied: false }" data-panel-invite>
+                <p class="text-[13px] font-medium text-gray-700">Gönderilecek hazır mesaj</p>
+                <p class="mt-1.5 whitespace-pre-line text-sm text-gray-800" x-ref="invite">{{ $inviteText }}</p>
+                <div class="mt-3 flex flex-wrap gap-2">
+                    <button type="button" class="btn-primary" x-on:click="navigator.clipboard.writeText($refs.invite.innerText); copied = true; setTimeout(() => copied = false, 2000)" x-text="copied ? 'Kopyalandı' : 'Mesajı kopyala'">Mesajı kopyala</button>
+                    <a href="https://wa.me/?text={{ rawurlencode($inviteText) }}" target="_blank" rel="noopener" class="btn">WhatsApp'ta aç</a>
+                </div>
+            </div>@endif
             <button type="button" wire:click="$set('handover', null)" class="btn mt-4">Tamam, ilettim</button>
         </section>
     @endif

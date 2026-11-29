@@ -205,11 +205,25 @@ final class UsersPage extends Component
         $this->log('user.password', $row);
     }
 
+    /** The message the manager sends to the new user; the panel itself sends nothing. */
+    private function inviteText(): ?string
+    {
+        if ($this->handover === null) {
+            return null;
+        }
+        $first = trim((string) strtok(trim((string) $this->handover['name']), ' '));
+
+        return $this->handover['password']
+            ? "Merhaba {$first}, ".config('panel.name')." hesabınız açıldı.\n\nAdres: ".route('panel.login')."\nE-posta: {$this->handover['email']}\nGeçici şifre: {$this->handover['password']}\n\nİlk girişte kendi şifrenizi belirleyeceksiniz. Telefonda açtıktan sonra ana ekrana ekleyebilirsiniz."
+            : "Merhaba {$first}, ".config('panel.name').' hesabınıza yeni bir marka eklendi. Aynı e-posta ve şifrenizle girebilirsiniz: '.route('panel.login');
+    }
+
     public function render(): View
     {
         AccessRole::ensureDefaults();
 
         return view('livewire.panel.users', [
+            'inviteText' => $this->inviteText(),
             'rows' => PanelMembership::query()->with(['user', 'role:id,name'])->where('brand_id', $this->brandId())->orderByDesc('is_manager')->orderBy('id')->get(),
             'roles' => AccessRole::query()->where('scope', PanelPermissions::SCOPE_PANEL)->orderBy('id')->get()->filter(fn (AccessRole $role): bool => $this->mayGive($role))->values(),
             'me' => (int) $this->panelUser()->id,
