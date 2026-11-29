@@ -46,9 +46,20 @@
                 @error('form.name')<span class="mt-1 block text-[13px] text-error-600">{{ $message }}</span>@enderror
             </label>
             <label class="block"><span class="mb-1.5 block text-[13px] font-medium text-gray-700">Telefon</span>
-                <input type="tel" wire:model="form.phone" class="{{ $input }}" autocomplete="off" placeholder="05xx xxx xx xx">
+                <input type="tel" wire:model.live.blur="form.phone" class="{{ $input }}" autocomplete="off" placeholder="05xx xxx xx xx">
                 @error('form.phone')<span class="mt-1 block text-[13px] text-error-600">{{ $message }}</span>@enderror
             </label>
+            @if ($known)
+                <p class="rounded-xl border border-line bg-soft px-4 py-3 text-sm text-gray-800 sm:col-span-2 lg:col-span-4" data-panel-known-phone>
+                    <span class="chip chip-accent mr-1.5 text-[13px]">Kayıtlı numara</span>
+                    @if ($known['id'])
+                        Bu numara <a href="{{ route('panel.person', $known['id']) }}" wire:navigate class="font-medium text-gray-900 underline">{{ $known['name'] }}</a> adına kayıtlı ({{ $known['stage'] }}@if ($known['last']), son işlem {{ $known['last'] }}@endif).
+                    @else
+                        Bu numara başka bir kullanıcının ilgilendiği bir adaya ait ({{ $known['stage'] }}).
+                    @endif
+                    Kaydederseniz ikinci bir kişi açılmaz, yeni talep o kayda eklenir.
+                </p>
+            @endif
             <label class="block"><span class="mb-1.5 block text-[13px] font-medium text-gray-700">Nereden geldi</span>
                 <select wire:model="form.source" class="{{ $input }}">
                     @foreach (PanelSources::labels() as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach

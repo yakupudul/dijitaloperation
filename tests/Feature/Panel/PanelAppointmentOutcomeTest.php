@@ -3,6 +3,7 @@
 namespace Tests\Feature\Panel;
 
 use App\Livewire\Panel\HomePage;
+use App\Livewire\Panel\LeadsPage;
 use App\Panel\Models\PanelEvent;
 use App\Panel\Models\PanelPerson;
 use App\Panel\Services\PanelPerformance;
@@ -58,5 +59,14 @@ final class PanelAppointmentOutcomeTest extends PanelTestCase
 
         Livewire::test(HomePage::class)->assertSee('Gelen Gül')->assertDontSee('Gelmedi')->call('missed', $person->id)->assertForbidden();
         $this->assertSame(PanelStages::APPOINTMENT, $person->fresh()->stage);
+    }
+
+    public function test_the_add_form_tells_a_known_phone_before_saving(): void
+    {
+        $this->enter($this->managerA, $this->brandA);
+        Livewire::test(LeadsPage::class)->set('adding', true)
+            ->set('form.phone', '0535 000 11 22')->assertDontSee('Kayıtlı numara')
+            ->set('form.phone', '+90 532 111 22 33')->assertSee('Kayıtlı numara')->assertSee('Ayşe Akasya')->assertSee('ikinci bir kişi açılmaz')
+            ->set('form.phone', '0533 444 55 66')->assertDontSee('Kayıtlı numara');
     }
 }

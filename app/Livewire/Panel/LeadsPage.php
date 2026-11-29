@@ -143,6 +143,28 @@ final class LeadsPage extends Component
         $this->notify($known ? 'Bu numara zaten kayıtlıydı; yeni talep '.$person->name.' kaydına eklendi.' : $person->name.' adaylara eklendi.');
     }
 
+    /**
+     * The record this phone already belongs to, told before saving. A user who may not see that person learns only that the number is known.
+     *
+     * @return array{id: ?int, name: ?string, stage: string, last: ?string}|null
+     */
+    private function known(PanelLeads $leads): ?array
+    {
+        $key = $this->adding ? PhoneKey::of((string) ($this->form['phone'] ?? '')) : null;
+        $person = $key === null ? null : PanelPerson::query()->where('phone_key', $key)->first();
+        if ($person === null) {
+            return null;
+        }
+        $mine = $leads->visible()->whereKey($person->id)->exists();
+
+        return [
+            'id' => $mine ? $person->id : null,
+            'name' => $mine ? $person->name : null,
+            'stage' => PanelStages::label($person->stage),
+            'last' => $person->last_activity_at?->timezone('Europe/Istanbul')->diffForHumans(),
+        ];
+    }
+
     public function move(int $personId, string $stage, PanelLeads $leads): void
     {
         abort_unless($this->may('leads.stage'), 403);
@@ -245,6 +267,7 @@ final class LeadsPage extends Component
             'people' => $board ? null : $this->filtered($leads)->orderByDesc('last_activity_at')->orderByDesc('id')->paginate(25),
             'lanes' => $lanes,
             'counts' => $counts,
+            'known' => $this->known($leads),
             'total' => (int) $counts->sum(),
             'team' => $this->may('leads.all') ? PanelMembership::query()->with('user:id,name')->where('brand_id', $this->panel()->brandId())->where('is_active', true)->get()->pluck('user.name', 'panel_user_id') : collect(),
             'showPhone' => $this->may('leads.phone'),
