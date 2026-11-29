@@ -14,6 +14,30 @@
     };
 @endphp
 <div class="space-y-8">
+    {{-- Phones only, and only in the browser: once the panel sits on the home screen (or the user closes the card) it is gone. --}}
+    <div x-data="{
+            show: false, offer: null, ios: false,
+            init() {
+                const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+                let closed = false;
+                try { closed = localStorage.getItem('panel-install-closed') === '1'; } catch (_) {}
+                if (standalone || closed || window.innerWidth >= 1024) return;
+                this.ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+                this.offer = window.__panelInstall || null;
+                window.addEventListener('panel-installable', () => { this.offer = window.__panelInstall; this.show = true; });
+                this.show = this.ios || this.offer !== null;
+            },
+            async install() { if (! this.offer) return; this.offer.prompt(); await this.offer.userChoice; this.offer = null; this.show = false; },
+            close() { this.show = false; try { localStorage.setItem('panel-install-closed', '1'); } catch (_) {} },
+        }" x-show="show" x-cloak class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line px-4 py-3 text-sm text-gray-800 lg:hidden" data-panel-install>
+        <span class="min-w-0 flex-1 basis-56">
+            <span class="block font-medium text-gray-900">Paneli telefonunuzun ana ekranına ekleyin</span>
+            <span class="block text-[13px] text-gray-500" x-show="! ios">Uygulama gibi tek dokunuşla açılır.</span>
+            <span class="block text-[13px] text-gray-500" x-show="ios">Safari'de alttaki Paylaş düğmesine, sonra “Ana Ekrana Ekle”ye dokunun.</span>
+        </span>
+        <button type="button" class="btn-primary" x-show="offer" @click="install()">Ekle</button>
+        <button type="button" class="btn" @click="close()">Kapat</button>
+    </div>
     <section class="metric-strip grid-cols-2 lg:grid-cols-4" data-panel-numbers>
         @foreach ($numbers as [$label, $value, $stage])
             <a @if ($canOpenLeads) href="{{ route('panel.leads', array_filter(['asama' => $stage])) }}" wire:navigate @endif class="block bg-white px-5 py-4 hover:bg-gray-50">

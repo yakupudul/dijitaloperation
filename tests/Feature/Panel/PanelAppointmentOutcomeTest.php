@@ -87,4 +87,18 @@ final class PanelAppointmentOutcomeTest extends PanelTestCase
         $this->assertNotNull($sales['response'], 'a tap on Ara counts as the first answer');
         $this->assertSame(0, $sales['unanswered']);
     }
+
+    public function test_the_panel_has_its_own_home_screen_manifest(): void
+    {
+        $manifest = json_decode((string) file_get_contents(public_path('panel.webmanifest')), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('/', $manifest['start_url']);
+        $this->assertStringNotContainsString('MoxDOP', json_encode($manifest));
+        foreach ($manifest['icons'] as $icon) {
+            $this->assertFileExists(public_path(strtok($icon['src'], '?')));
+        }
+
+        $this->get($this->url('/giris'))->assertOk()->assertSee('/panel.webmanifest', false)->assertDontSee('/manifest.webmanifest', false);
+        $this->enter($this->managerA, $this->brandA);
+        Livewire::test(HomePage::class)->assertSee('ana ekranına ekleyin');
+    }
 }

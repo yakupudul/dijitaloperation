@@ -3,6 +3,17 @@
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>{{ $title ?? 'Panel' }} | {{ config('panel.name') }}</title>
 <link rel="icon" type="image/png" href="/images/app/favicon-64.png?v=2" />
+{{-- The panel can be put on the phone's home screen and opens there without the browser bar. --}}
+<link rel="manifest" href="/panel.webmanifest">
+<meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Moximu">
+<link rel="apple-touch-icon" href="/images/app/apple-touch-icon.png?v=2">
+<script>
+    // Android offers the install itself; the offer is kept for the "Ana ekrana ekle" card on Özet.
+    window.addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); window.__panelInstall = event; window.dispatchEvent(new Event('panel-installable')); });
+</script>
 @vite(['resources/css/operator.css', 'resources/js/operator.js'])
 @include('operator.partials.theme-colors')
 {{-- Meta's login window checks the calling site from the Referer; without the origin it answers with a code bound to another address. --}}
