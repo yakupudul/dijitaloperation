@@ -8,6 +8,7 @@ use App\Livewire\Panel\PersonPage;
 use App\Livewire\Panel\UsersPage;
 use App\Models\DigitalAsset;
 use App\Panel\Models\AccessRole;
+use App\Panel\Models\PanelChannel;
 use App\Panel\Models\PanelEvent;
 use App\Panel\Models\PanelNotification;
 use App\Panel\Models\PanelPerson;
@@ -184,5 +185,18 @@ final class PanelAppointmentOutcomeTest extends PanelTestCase
 
         Livewire::test(UsersPage::class)->set('name', 'Selin Satış')->set('email', 'selin@example.test')->set('roleId', (string) $roleId)->call('add')
             ->assertHasNoErrors()->assertSee('Gönderilecek hazır mesaj')->assertSee('Merhaba Selin,')->assertSee('Mesajı kopyala')->assertSee('wa.me/?text=', false);
+    }
+
+    public function test_a_new_brand_sees_its_first_steps_until_they_are_done(): void
+    {
+        $this->enter($this->managerA, $this->brandA);
+        Livewire::test(HomePage::class)->assertSee('Başlarken')->assertSee('1 / 3')->assertSee('Ekibinizi ekleyin')->assertSee('Ekibe git')->assertDontSee('Adaylara git');
+
+        $sales = $this->member($this->brandA, 'satis@example.test', role: 'Satış');
+        PanelChannel::query()->create(['channel' => 'whatsapp', 'status' => PanelChannel::CONNECTED, 'external_id' => '111']);
+        Livewire::test(HomePage::class)->assertDontSee('Başlarken');
+
+        $this->enter($sales, $this->brandA);
+        Livewire::test(HomePage::class)->assertDontSee('Başlarken');
     }
 }

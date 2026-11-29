@@ -2,7 +2,10 @@
 
 namespace App\Livewire\Panel;
 
+use App\Panel\Models\PanelChannel;
 use App\Panel\Models\PanelConversation;
+use App\Panel\Models\PanelMembership;
+use App\Panel\Models\PanelPerson;
 use App\Panel\Models\PanelReminder;
 use App\Panel\Models\PanelRequest;
 use App\Panel\Services\PanelLeads;
@@ -116,6 +119,26 @@ final class HomePage extends Component
         return array_values(array_filter($rows, fn (array $row): bool => $row['count'] > 0));
     }
 
+    /**
+     * The first steps of a new brand, shown to its manager until all are done: each one is read from the records.
+     *
+     * @return list<array{done: bool, title: string, hint: string, url: string, action: string}>
+     */
+    private function firstSteps(): array
+    {
+        if (! $this->panel()->isManager()) {
+            return [];
+        }
+        $brandId = (int) $this->panel()->brandId();
+        $steps = array_values(array_filter([
+            ! $this->may('leads.create') ? null : ['done' => PanelPerson::query()->exists(), 'title' => 'İlk adayınızı ekleyin', 'hint' => 'Telefonla arayan birini yazın ya da elinizdeki listeyi Excel\'den yükleyin.', 'url' => route('panel.leads'), 'action' => 'Adaylara git'],
+            ! $this->may('menu.users') ? null : ['done' => PanelMembership::query()->where('brand_id', $brandId)->where('is_active', true)->count() > 1, 'title' => 'Ekibinizi ekleyin', 'hint' => 'Sekreteriniz ya da satış sorumlunuz kendi şifresiyle girsin; kim neyi görecek siz belirlersiniz.', 'url' => route('panel.users'), 'action' => 'Ekibe git'],
+            ! $this->may('menu.inbox') ? null : ['done' => PanelChannel::query()->where('status', PanelChannel::CONNECTED)->exists(), 'title' => 'WhatsApp ya da Instagram\'ı bağlayın', 'hint' => 'Gelen mesajlar ve formlar kendiliğinden aday olarak düşer, hiçbiri gözden kaçmaz.', 'url' => route('panel.inbox'), 'action' => 'Gelen kutusuna git'],
+        ]));
+
+        return collect($steps)->every(fn (array $step): bool => $step['done']) ? [] : $steps;
+    }
+
     public function render(PanelLeads $leads): View
     {
         $monthStart = now('Europe/Istanbul')->startOfMonth()->utc();
@@ -125,6 +148,7 @@ final class HomePage extends Component
         $pending = $this->pending($leads)->orderByDesc('appointment_at')->limit(12)->get();
 
         return view('livewire.panel.home', [
+            'firstSteps' => $this->firstSteps(),
             'today' => $this->today($leads, $reminders->count(), $pending->count()),
             'numbers' => [
                 ['Bu ay gelen aday', $leads->visible()->where('created_at', '>=', $monthStart)->count(), null],

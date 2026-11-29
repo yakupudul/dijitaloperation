@@ -4762,3 +4762,5 @@ Coded + tested (tests/Feature/Panel, 23 tests); UAT on the live host waits on th
 - **Panel: telefonda süzgeçler tek düğmede (2026-11-29).** On phones the Adaylar filters (stage, source, reason, period, owner) sit behind one "Süz" button that carries the number of active filters; the search box stays visible. Wider screens are unchanged.
 
 - **Panel: davet mesajı ve şifre yardımı (2026-11-29).** Ekip: after adding a user or giving a new password the card carries a ready message (address, e-mail, temporary password, first steps) with "Mesajı kopyala" and "WhatsApp'ta aç" (`UsersPage::inviteText`); the manager sends it, the panel sends nothing. The login page explains in three steps what to do without a password (the brand's manager gives a new one; a manager writes to Moximu). Tests: `PanelAppointmentOutcomeTest`.
+
+- **Panel: başlarken adımları (2026-11-30).** The brand's manager sees "Başlarken" on Özet until all are done (`HomePage::firstSteps`, each read from the records): first lead, a second team member, a connected channel; a step shows only when the user may open its screen (module off or read only hides it). Tests: `PanelAppointmentOutcomeTest`.

@@ -47,6 +47,33 @@
         @endforeach
     </section>
 
+    @if ($firstSteps !== [])
+        <section data-panel-first-steps>
+            <div class="section-head">
+                <h2 class="section-title">Başlarken</h2>
+                <span class="section-count">{{ collect($firstSteps)->where('done', true)->count() }} / {{ count($firstSteps) }}</span>
+            </div>
+            <div class="card">
+                @foreach ($firstSteps as $step)
+                    <div class="card-row flex-wrap" wire:key="step-{{ $loop->index }}">
+                        <span @class(['flex size-6 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold', 'bg-primary text-white' => $step['done'], 'border border-line text-gray-500' => ! $step['done']]) aria-hidden="true">
+                            @if ($step['done'])
+                                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="size-3.5"><path d="m5 10.5 3.2 3.2L15 7"/></svg>
+                            @else
+                                {{ $loop->iteration }}
+                            @endif
+                        </span>
+                        <span class="min-w-0 flex-1 basis-56">
+                            <span @class(['block text-sm font-medium', 'text-gray-500 line-through' => $step['done'], 'text-gray-900' => ! $step['done']])>{{ $step['title'] }}</span>
+                            @unless ($step['done'])<span class="block text-[13px] text-gray-500">{{ $step['hint'] }}</span>@endunless
+                        </span>
+                        @unless ($step['done'])<a href="{{ $step['url'] }}" wire:navigate class="btn shrink-0">{{ $step['action'] }}</a>@endunless
+                    </div>
+                @endforeach
+            </div>
+        </section>
+    @endif
+
     <section data-panel-today>
         <div class="section-head">
             <h2 class="section-title">Bugün sizi bekleyenler</h2>
