@@ -12,6 +12,7 @@ use App\Panel\Models\PanelReminder;
 use App\Panel\Services\PanelLeads;
 use App\Panel\Services\PanelNotifier;
 use App\Panel\Services\PanelPresets;
+use App\Panel\Services\PanelReviewLink;
 use App\Panel\Support\PanelPage;
 use App\Panel\Support\PanelStages;
 use App\Panel\Support\PhoneKey;
@@ -107,7 +108,7 @@ final class PersonPage extends Component
     public function contacted(string $via, PanelLeads $leads): void
     {
         abort_unless($this->may('leads.phone'), 403);
-        abort_unless(in_array($via, ['call', 'whatsapp'], true), 422);
+        abort_unless(in_array($via, ['call', 'whatsapp', 'review'], true), 422);
         $leads->contacted($this->person(), $via, $this->actor());
     }
 
@@ -293,6 +294,9 @@ final class PersonPage extends Component
             'interests' => $this->editing ? $presets->interests() : collect(),
             'templates' => $this->may('notes.write') ? $presets->of(PanelPreset::NOTE) : collect(),
             'messages' => $this->may('leads.phone') ? $presets->of(PanelPreset::MESSAGE) : collect(),
+            'reviewText' => $person->stage === PanelStages::CUSTOMER && $this->may('leads.phone')
+                ? app(PanelReviewLink::class)->message((int) $person->brand_id, PanelPresets::fill('{ad}', (string) $person->name)) : null,
+            'reviewAsked' => $events->first(fn (PanelEvent $event): bool => $event->type === PanelEvent::CONTACT && ($event->meta['via'] ?? null) === 'review')?->occurred_at,
             'can' => [
                 'stage' => $this->may('leads.stage'), 'edit' => $this->may('leads.edit'), 'assign' => $this->may('leads.assign'),
                 'note' => $this->may('notes.write'), 'reminder' => $this->may('reminders.write'), 'upload' => $this->may('files.upload'),

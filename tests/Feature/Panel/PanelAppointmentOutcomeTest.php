@@ -5,6 +5,7 @@ namespace Tests\Feature\Panel;
 use App\Livewire\Panel\HomePage;
 use App\Livewire\Panel\LeadsPage;
 use App\Livewire\Panel\PersonPage;
+use App\Models\DigitalAsset;
 use App\Panel\Models\PanelEvent;
 use App\Panel\Models\PanelPerson;
 use App\Panel\Models\PanelRequest;
@@ -131,5 +132,22 @@ final class PanelAppointmentOutcomeTest extends PanelTestCase
         Livewire::test(HomePage::class)->assertSee('1 aday fiyat ya da ulaşılamama nedeniyle kapanmıştı');
         Livewire::test(LeadsPage::class)->set('winback', true)->assertSee('Geri kazanılabilecek adaylar')
             ->assertSee('Pahalı Papatya')->assertDontSee('Yeni Yasemin')->assertDontSee('Uzak Orkide')->assertDontSee('Ayşe Akasya');
+    }
+
+    public function test_a_customer_can_be_asked_for_a_google_review_from_whatsapp(): void
+    {
+        $asset = DigitalAsset::factory()->create(['brand_id' => $this->brandA->id, 'type' => 'google_business_profile']);
+        DB::table('gbp_location_snapshots')->insert(['run_id' => 1, 'digital_asset_id' => $asset->id, 'external_resource_id' => 1, 'location_name' => 'locations/1', 'place_id' => 'ChIJtest123', 'captured_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        $this->enter($this->managerA, $this->brandA);
+
+        Livewire::test(PersonPage::class, ['person' => (string) $this->personA->id])->assertDontSee('Yorum iste');
+        app(PanelLeads::class)->setStage($this->personA, PanelStages::CUSTOMER, null, $this->managerA->id);
+        Livewire::test(PersonPage::class, ['person' => (string) $this->personA->id])
+            ->assertSee('Yorum iste')->assertSee('placeid%3DChIJtest123', false)->assertSee(rawurlencode('Merhaba Ayşe,'), false)
+            ->call('contacted', 'review')->assertSee('Google yorumu istendi')->assertSee('Yeniden iste');
+
+        $this->enter($this->managerB, $this->brandB);
+        app(PanelLeads::class)->setStage($this->personB, PanelStages::CUSTOMER, null, $this->managerB->id);
+        Livewire::test(PersonPage::class, ['person' => (string) $this->personB->id])->assertDontSee('Yorum iste');
     }
 }

@@ -31,7 +31,7 @@
             PanelEvent::FILE => 'Dosya yüklendi',
             PanelEvent::REMINDER => 'Hatırlatma kuruldu',
             PanelEvent::EDITED => 'Bilgiler güncellendi',
-            PanelEvent::CONTACT => ($meta['via'] ?? '') === 'whatsapp' ? 'WhatsApp\'tan yazıldı' : 'Arandı',
+            PanelEvent::CONTACT => match ($meta['via'] ?? '') { 'whatsapp' => 'WhatsApp\'tan yazıldı', 'review' => 'Google yorumu istendi', default => 'Arandı' },
             PanelEvent::NO_SHOW => 'Randevuya gelmedi'.(! empty($meta['at']) ? ' ('.\Illuminate\Support\Carbon::parse($meta['at'])->timezone($tz)->translatedFormat('j F, H:i').')' : ''),
             default => 'Kayıt',
         };
@@ -63,6 +63,18 @@
                 </div>
             @endif
         </div>
+        @if ($reviewText && $showPhone && $digits !== '')
+            <p class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line px-4 py-3 text-sm text-gray-800" data-panel-review>
+                <span class="min-w-0 flex-1 basis-56">
+                    @if ($reviewAsked)
+                        Google yorumu {{ $reviewAsked->timezone($tz)->translatedFormat('j F') }} günü istendi.
+                    @else
+                        {{ PanelPresets::fill('{ad}', $person->name) }} müşteriniz oldu. Memnuniyeti tazeyken Google yorumu isteyin; hazır mesaj WhatsApp'ta açılır, göndermek size kalır.
+                    @endif
+                </span>
+                <a href="https://wa.me/{{ $wa }}?text={{ rawurlencode($reviewText) }}" target="_blank" rel="noopener" x-data @click="$wire.contacted('review')" class="{{ $reviewAsked ? 'btn' : 'btn-primary' }}">{{ $reviewAsked ? 'Yeniden iste' : 'Yorum iste' }}</a>
+            </p>
+        @endif
         @if ($can['stage'])
             <div class="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:px-0" data-panel-stages>
                 @foreach (PanelStages::labels() as $key => $label)
