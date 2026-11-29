@@ -26,7 +26,7 @@ final class PanelPerformance
         $noShow = [];
         $firstAnswer = [];
         foreach ($rows->pluck('id')->chunk(1000) as $ids) {
-            $events = PanelEvent::query()->whereIn('person_id', $ids)->whereIn('type', [PanelEvent::STAGE, PanelEvent::NOTE, PanelEvent::CALL, PanelEvent::NO_SHOW])->whereNotNull('panel_user_id')
+            $events = PanelEvent::query()->whereIn('person_id', $ids)->whereIn('type', [PanelEvent::STAGE, PanelEvent::NOTE, PanelEvent::CALL, PanelEvent::NO_SHOW, PanelEvent::CONTACT])->whereNotNull('panel_user_id')
                 ->orderBy('occurred_at')->get(['person_id', 'type', 'meta', 'occurred_at']);
             foreach ($events as $event) {
                 $firstAnswer[$event->person_id] ??= $event->occurred_at;

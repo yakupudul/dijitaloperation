@@ -103,6 +103,14 @@ final class PersonPage extends Component
         $this->notify('Aşama: Olumsuz');
     }
 
+    /** "Ara" and the WhatsApp links report their tap here; the link itself opens the phone or WhatsApp. */
+    public function contacted(string $via, PanelLeads $leads): void
+    {
+        abort_unless($this->may('leads.phone'), 403);
+        abort_unless(in_array($via, ['call', 'whatsapp'], true), 422);
+        $leads->contacted($this->person(), $via, $this->actor());
+    }
+
     public function addNote(PanelLeads $leads): void
     {
         abort_unless($this->may('notes.write'), 403);

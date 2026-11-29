@@ -4,8 +4,10 @@ namespace Tests\Feature\Panel;
 
 use App\Livewire\Panel\HomePage;
 use App\Livewire\Panel\LeadsPage;
+use App\Livewire\Panel\PersonPage;
 use App\Panel\Models\PanelEvent;
 use App\Panel\Models\PanelPerson;
+use App\Panel\Services\PanelLeads;
 use App\Panel\Services\PanelPerformance;
 use App\Panel\Support\PanelStages;
 use Illuminate\Support\Facades\DB;
@@ -68,5 +70,21 @@ final class PanelAppointmentOutcomeTest extends PanelTestCase
             ->set('form.phone', '0535 000 11 22')->assertDontSee('Kayıtlı numara')
             ->set('form.phone', '+90 532 111 22 33')->assertSee('Kayıtlı numara')->assertSee('Ayşe Akasya')->assertSee('ikinci bir kişi açılmaz')
             ->set('form.phone', '0533 444 55 66')->assertDontSee('Kayıtlı numara');
+    }
+
+    public function test_call_and_whatsapp_taps_land_in_the_history_once(): void
+    {
+        $this->enter($this->managerA, $this->brandA);
+        app(PanelLeads::class)->noShow($this->personA, $this->managerA->id);
+
+        $page = Livewire::test(PersonPage::class, ['person' => (string) $this->personA->id])
+            ->call('contacted', 'call')->call('contacted', 'call')->call('contacted', 'whatsapp')
+            ->assertSee('Arandı')->assertSee('WhatsApp\'tan yazıldı')->assertSee('Randevuya gelmedi');
+        $this->assertSame(2, PanelEvent::query()->where('person_id', $this->personA->id)->where('type', PanelEvent::CONTACT)->count());
+        $page->call('contacted', 'sms')->assertStatus(422);
+
+        $sales = app(PanelPerformance::class)->sales(PanelPerson::query(), now()->subDays(30), now()->addDay());
+        $this->assertNotNull($sales['response'], 'a tap on Ara counts as the first answer');
+        $this->assertSame(0, $sales['unanswered']);
     }
 }

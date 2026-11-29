@@ -31,6 +31,9 @@ class PanelEvent extends Model
 
     public const string NO_SHOW = 'no_show';
 
+    /** The user tapped "Ara" or a WhatsApp link (meta.via: call, whatsapp). */
+    public const string CONTACT = 'contact';
+
     protected $fillable = ['person_id', 'type', 'body', 'meta', 'panel_user_id', 'occurred_at'];
 
     protected function casts(): array

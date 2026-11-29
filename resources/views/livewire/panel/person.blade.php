@@ -20,7 +20,7 @@
         'Kayıt' => $person->created_at->timezone($tz)->translatedFormat('j F Y, H:i'),
         'Talep sayısı' => $requestCount > 1 ? $requestCount : null,
     ], fn ($value) => $value !== null && $value !== '');
-    $line = function (PanelEvent $event): string {
+    $line = function (PanelEvent $event) use ($tz): string {
         $meta = (array) $event->meta;
         return match ($event->type) {
             PanelEvent::REQUEST => (($meta['first'] ?? false) ? 'İlk talep' : 'Yeni talep').': '.PanelSources::label($meta['source'] ?? null).(! empty($meta['interest']) ? ', '.$meta['interest'] : ''),
@@ -31,6 +31,7 @@
             PanelEvent::FILE => 'Dosya yüklendi',
             PanelEvent::REMINDER => 'Hatırlatma kuruldu',
             PanelEvent::EDITED => 'Bilgiler güncellendi',
+            PanelEvent::CONTACT => ($meta['via'] ?? '') === 'whatsapp' ? 'WhatsApp\'tan yazıldı' : 'Arandı',
             PanelEvent::NO_SHOW => 'Randevuya gelmedi'.(! empty($meta['at']) ? ' ('.\Illuminate\Support\Carbon::parse($meta['at'])->timezone($tz)->translatedFormat('j F, H:i').')' : ''),
             default => 'Kayıt',
         };
@@ -46,14 +47,14 @@
             </div>
             @if ($showPhone && $digits !== '')
                 <div class="flex w-full gap-2 sm:w-auto">
-                    <a href="tel:{{ $person->phone }}" class="btn-primary h-10! flex-1 px-4! sm:flex-none">Ara</a>
-                    <a href="https://wa.me/{{ $wa }}" target="_blank" rel="noopener" class="btn h-10! flex-1 px-4! sm:flex-none">WhatsApp'tan yaz</a>
+                    <a href="tel:{{ $person->phone }}" x-data @click="$wire.contacted('call')" class="btn-primary h-10! flex-1 px-4! sm:flex-none">Ara</a>
+                    <a href="https://wa.me/{{ $wa }}" target="_blank" rel="noopener" x-data @click="$wire.contacted('whatsapp')" class="btn h-10! flex-1 px-4! sm:flex-none">WhatsApp'tan yaz</a>
                     @if ($messages->isNotEmpty())
                         <div class="relative" x-data="{ open: false }" @click.outside="open = false" data-panel-messages>
                             <button type="button" @click="open = ! open" class="btn h-10! px-4!" :aria-expanded="open">Hazır mesaj</button>
                             <div x-show="open" x-cloak class="absolute right-0 top-full z-30 mt-1 w-64 rounded-xl bg-white p-1.5 shadow-theme-lg ring-1 ring-gray-200">
                                 @foreach ($messages as $message)
-                                    <a href="https://wa.me/{{ $wa }}?text={{ rawurlencode(PanelPresets::fill((string) ($message->body ?: $message->label), $person->name)) }}" target="_blank" rel="noopener" @click="open = false"
+                                    <a href="https://wa.me/{{ $wa }}?text={{ rawurlencode(PanelPresets::fill((string) ($message->body ?: $message->label), $person->name)) }}" target="_blank" rel="noopener" @click="open = false; $wire.contacted('whatsapp')"
                                         class="block truncate rounded-lg px-2.5 py-2 text-sm text-gray-800 hover:bg-gray-100">{{ $message->label }}</a>
                                 @endforeach
                             </div>

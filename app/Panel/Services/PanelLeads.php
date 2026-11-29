@@ -122,6 +122,18 @@ final class PanelLeads
         $this->event($person, PanelEvent::NO_SHOW, null, ['at' => $at?->toIso8601String()], $actorId);
     }
 
+    /** A tap on "Ara" or WhatsApp: one history line per person, user and way in ten minutes, so the first answer time is true without a note. */
+    public function contacted(PanelPerson $person, string $via, int $actorId): void
+    {
+        $recent = PanelEvent::query()->where('person_id', $person->id)->where('type', PanelEvent::CONTACT)->where('panel_user_id', $actorId)
+            ->where('occurred_at', '>=', now()->subMinutes(10))->get(['id', 'meta'])->contains(fn (PanelEvent $event): bool => ($event->meta['via'] ?? null) === $via);
+        if ($recent) {
+            return;
+        }
+        $person->forceFill(['last_activity_at' => now()])->save();
+        $this->event($person, PanelEvent::CONTACT, null, ['via' => $via], $actorId);
+    }
+
     /** @param  array<string, mixed>  $meta */
     public function event(PanelPerson $person, string $type, ?string $body = null, array $meta = [], ?int $actorId = null): PanelEvent
     {
