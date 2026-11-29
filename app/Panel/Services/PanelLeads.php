@@ -111,6 +111,17 @@ final class PanelLeads
         $this->event($person, PanelEvent::STAGE, null, ['from' => $from, 'to' => $stage, 'reason' => $person->lost_reason], $actorId);
     }
 
+    /** The appointment day passed and the person did not come: back to "Ulaşıldı" to be called again, the miss stays in the history. */
+    public function noShow(PanelPerson $person, ?int $actorId = null): void
+    {
+        $at = $person->appointment_at;
+        if ($person->stage === PanelStages::APPOINTMENT || $person->stage === PanelStages::NEW) {
+            $this->setStage($person, PanelStages::REACHED, null, $actorId);
+        }
+        $person->forceFill(['appointment_at' => null, 'last_activity_at' => now()])->save();
+        $this->event($person, PanelEvent::NO_SHOW, null, ['at' => $at?->toIso8601String()], $actorId);
+    }
+
     /** @param  array<string, mixed>  $meta */
     public function event(PanelPerson $person, string $type, ?string $body = null, array $meta = [], ?int $actorId = null): PanelEvent
     {

@@ -23,12 +23,16 @@ final class PanelPerformance
         $rows = $people->where('created_at', '>=', $from)->where('created_at', '<', $to)->where('stage', '!=', PanelStages::NOT_LEAD)
             ->orderByDesc('id')->limit(20000)->get(['id', 'stage', 'lost_reason', 'source', 'interest', 'assigned_user_id', 'created_at', 'import_id']);
         $rank = [];
+        $noShow = [];
         $firstAnswer = [];
         foreach ($rows->pluck('id')->chunk(1000) as $ids) {
-            $events = PanelEvent::query()->whereIn('person_id', $ids)->whereIn('type', [PanelEvent::STAGE, PanelEvent::NOTE, PanelEvent::CALL])->whereNotNull('panel_user_id')
+            $events = PanelEvent::query()->whereIn('person_id', $ids)->whereIn('type', [PanelEvent::STAGE, PanelEvent::NOTE, PanelEvent::CALL, PanelEvent::NO_SHOW])->whereNotNull('panel_user_id')
                 ->orderBy('occurred_at')->get(['person_id', 'type', 'meta', 'occurred_at']);
             foreach ($events as $event) {
                 $firstAnswer[$event->person_id] ??= $event->occurred_at;
+                if ($event->type === PanelEvent::NO_SHOW) {
+                    $noShow[$event->person_id] = true;
+                }
                 if ($event->type === PanelEvent::STAGE) {
                     foreach ([$event->meta['to'] ?? null, $event->meta['from'] ?? null] as $stage) {
                         $rank[$event->person_id] = max($rank[$event->person_id] ?? 0, self::RANK[$stage] ?? 0);
@@ -58,6 +62,7 @@ final class PanelPerformance
             'total' => $total,
             'appointments' => $count($rows, 2),
             'customers' => $count($rows, 4),
+            'no_shows' => count($noShow),
             'response' => $median($minutes),
             'unanswered' => $rows->filter(fn ($person): bool => $person->stage === PanelStages::NEW && ! isset($firstAnswer[$person->id]))->count(),
             'funnel' => $funnel,

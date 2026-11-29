@@ -29,6 +29,8 @@ class PanelEvent extends Model
 
     public const string EDITED = 'edited';
 
+    public const string NO_SHOW = 'no_show';
+
     protected $fillable = ['person_id', 'type', 'body', 'meta', 'panel_user_id', 'occurred_at'];
 
     protected function casts(): array

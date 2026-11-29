@@ -46,6 +46,9 @@
                         </li>
                     @endforeach
                 </ol>
+                @if ($data['no_shows'] > 0)
+                    <p class="mt-4 text-sm text-gray-600" data-panel-no-shows>Randevu verilen {{ $n($data['appointments']) }} adaydan {{ $n($data['no_shows']) }} kişi randevusuna gelmedi{{ $data['appointments'] > 0 ? ' (%'.round($data['no_shows'] * 100 / $data['appointments']).')' : '' }}. Randevudan bir gün önce hatırlatma araması bu sayıyı düşürür.</p>
+                @endif
             </section>
 
             <section data-panel-lost>

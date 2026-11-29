@@ -8,6 +8,7 @@ use App\Panel\Services\PanelWatch;
 use App\Panel\Support\PanelPage;
 use App\Panel\Support\PanelStages;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -18,6 +19,8 @@ use Livewire\Component;
 final class HomePage extends Component
 {
     use PanelPage;
+
+    private const int PENDING_DAYS = 30;
 
     protected function permission(): string
     {
@@ -30,6 +33,27 @@ final class HomePage extends Component
         $reminder = $this->reminders()->whereKey($reminderId)->firstOrFail();
         $reminder->forceFill(['done_at' => now()])->save();
         $this->notify('Hatırlatma kapandı.');
+    }
+
+    public function came(int $personId, PanelLeads $leads): void
+    {
+        abort_unless($this->may('leads.stage'), 403);
+        $leads->setStage($this->pending($leads)->whereKey($personId)->firstOrFail(), PanelStages::CAME, null, $this->panelUser()->id);
+        $this->notify('Aşama: Geldi');
+    }
+
+    public function missed(int $personId, PanelLeads $leads): void
+    {
+        abort_unless($this->may('leads.stage'), 403);
+        $leads->noShow($this->pending($leads)->whereKey($personId)->firstOrFail(), $this->panelUser()->id);
+        $this->notify('Gelmedi olarak işlendi. Aday yeniden aranacaklar arasında.');
+    }
+
+    /** People whose appointment time passed and nobody said what happened. */
+    private function pending(PanelLeads $leads): Builder
+    {
+        return $leads->visible()->whereIn('stage', [PanelStages::NEW, PanelStages::REACHED, PanelStages::APPOINTMENT])
+            ->where('appointment_at', '<', now())->where('appointment_at', '>=', now()->subDays(self::PENDING_DAYS));
     }
 
     private function reminders()
@@ -59,7 +83,9 @@ final class HomePage extends Component
             'stale' => PanelWatch::stale($leads->visible())->count(),
             'later' => $this->reminders()->where('due_at', '>', $todayEnd)->count(),
             'waiting' => $leads->visible()->where('stage', PanelStages::NEW)->orderByDesc('created_at')->limit(8)->get(),
-            'appointments' => $leads->visible()->whereNotNull('appointment_at')->where('appointment_at', '>=', now()->subHours(2))->whereIn('stage', PanelStages::open())->orderBy('appointment_at')->limit(8)->get(),
+            'appointments' => $leads->visible()->whereNotNull('appointment_at')->where('appointment_at', '>=', now())->whereIn('stage', PanelStages::open())->orderBy('appointment_at')->limit(12)->get(),
+            'pending' => $this->pending($leads)->orderByDesc('appointment_at')->limit(12)->get(),
+            'canStage' => $this->may('leads.stage'),
             'showPhone' => $this->may('leads.phone'),
             'canClose' => $this->may('reminders.write'),
             'canOpenLeads' => $this->may('menu.leads'),

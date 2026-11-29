@@ -31,6 +31,7 @@
             PanelEvent::FILE => 'Dosya yüklendi',
             PanelEvent::REMINDER => 'Hatırlatma kuruldu',
             PanelEvent::EDITED => 'Bilgiler güncellendi',
+            PanelEvent::NO_SHOW => 'Randevuya gelmedi'.(! empty($meta['at']) ? ' ('.\Illuminate\Support\Carbon::parse($meta['at'])->timezone($tz)->translatedFormat('j F, H:i').')' : ''),
             default => 'Kayıt',
         };
     };

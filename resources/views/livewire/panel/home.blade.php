@@ -1,6 +1,17 @@
 @php
     use App\Panel\Support\PhoneKey;
     $tz = 'Europe/Istanbul';
+    $day = function ($at) use ($tz) {
+        $at = $at->timezone($tz);
+        $today = now($tz)->startOfDay();
+
+        return match ((int) $today->diffInDays($at->copy()->startOfDay(), false)) {
+            0 => 'Bugün '.$at->format('H:i'),
+            1 => 'Yarın '.$at->format('H:i'),
+            -1 => 'Dün '.$at->format('H:i'),
+            default => $at->translatedFormat('j F, H:i'),
+        };
+    };
 @endphp
 <div class="space-y-8">
     <section class="metric-strip grid-cols-2 lg:grid-cols-4" data-panel-numbers>
@@ -70,13 +81,43 @@
         </section>
     </div>
 
+    @if ($pending->isNotEmpty())
+        <section data-panel-pending>
+            <div class="section-head">
+                <h2 class="section-title">Randevusu geçenler</h2>
+                <span class="section-count">{{ $pending->count() }}</span>
+                <span class="ml-auto hidden text-[13px] text-gray-500 sm:block">Geldi mi, gelmedi mi? Tek dokunuşla işleyin.</span>
+            </div>
+            <div class="card">
+                @foreach ($pending as $person)
+                    <div class="card-row flex-wrap" wire:key="pending-{{ $person->id }}">
+                        <a href="{{ route('panel.person', $person->id) }}" wire:navigate class="min-w-0 flex-1 basis-48">
+                            <span class="block truncate text-sm font-medium text-gray-900 hover:underline">{{ $person->name }}</span>
+                            <span class="block truncate text-[13px] text-gray-500">{{ collect([$day($person->appointment_at), $person->interest])->filter()->implode(', ') }}</span>
+                        </a>
+                        @if ($canStage)
+                            <span class="flex shrink-0 gap-2">
+                                <button type="button" wire:click="came({{ $person->id }})" class="btn-primary">Geldi</button>
+                                <button type="button" wire:click="missed({{ $person->id }})" class="btn">Gelmedi</button>
+                            </span>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        </section>
+    @endif
+
     @if ($appointments->isNotEmpty())
+        @php($tomorrow = $appointments->filter(fn ($person) => $person->appointment_at->timezone($tz)->isSameDay(now($tz)->addDay()))->count())
         <section data-panel-appointments>
-            <div class="section-head"><h2 class="section-title">Yaklaşan randevular</h2></div>
+            <div class="section-head">
+                <h2 class="section-title">Yaklaşan randevular</h2>
+                @if ($tomorrow > 0)<span class="ml-auto text-[13px] text-gray-500">Yarın {{ $tomorrow }} randevu var</span>@endif
+            </div>
             <div class="card">
                 @foreach ($appointments as $person)
                     <a href="{{ route('panel.person', $person->id) }}" wire:navigate class="card-row hover:bg-gray-50" wire:key="appointment-{{ $person->id }}">
-                        <span class="w-36 shrink-0 text-sm tabular-nums text-gray-900">{{ $person->appointment_at->timezone($tz)->translatedFormat('j F, H:i') }}</span>
+                        <span class="w-36 shrink-0 text-sm tabular-nums text-gray-900">{{ $day($person->appointment_at) }}</span>
                         <span class="min-w-0 flex-1 truncate text-sm font-medium text-gray-900">{{ $person->name }}</span>
                         <span class="hidden truncate text-[13px] text-gray-500 sm:block">{{ $person->interest }}</span>
                     </a>

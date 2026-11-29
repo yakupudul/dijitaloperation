@@ -1,0 +1,62 @@
+<?php
+
+namespace Tests\Feature\Panel;
+
+use App\Livewire\Panel\HomePage;
+use App\Panel\Models\PanelEvent;
+use App\Panel\Models\PanelPerson;
+use App\Panel\Services\PanelPerformance;
+use App\Panel\Support\PanelStages;
+use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
+
+final class PanelAppointmentOutcomeTest extends PanelTestCase
+{
+    private function person(int $brandId, string $name, string $stage, ?\DateTimeInterface $at): PanelPerson
+    {
+        $id = DB::table('panel_people')->insertGetId([
+            'brand_id' => $brandId, 'name' => $name, 'stage' => $stage, 'source' => 'manual',
+            'appointment_at' => $at, 'created_at' => now()->subDays(3), 'updated_at' => now()->subDays(3),
+        ]);
+
+        return PanelPerson::withoutGlobalScopes()->findOrFail($id);
+    }
+
+    public function test_home_lists_passed_appointments_and_marks_them_with_one_tap(): void
+    {
+        $came = $this->person($this->brandA->id, 'Gelen Gül', PanelStages::APPOINTMENT, now()->subDay());
+        $missed = $this->person($this->brandA->id, 'Gelmeyen Lale', PanelStages::APPOINTMENT, now()->subHours(3));
+        $this->person($this->brandA->id, 'Yarınki Nergis', PanelStages::APPOINTMENT, now('Europe/Istanbul')->addDay()->setTime(11, 0)->utc());
+        $this->person($this->brandA->id, 'Eski Zambak', PanelStages::APPOINTMENT, now()->subDays(45));
+        $other = $this->person($this->brandB->id, 'Yabancı Sümbül', PanelStages::APPOINTMENT, now()->subDay());
+        $this->enter($this->managerA, $this->brandA);
+
+        $page = Livewire::test(HomePage::class)
+            ->assertSee('Randevusu geçenler')->assertSee('Gelen Gül')->assertSee('Gelmeyen Lale')
+            ->assertSee('Yarın 1 randevu var')->assertSee('Yarın 11:00')
+            ->assertDontSee('Eski Zambak')->assertDontSee('Yabancı Sümbül');
+
+        $page->call('came', $came->id)->call('missed', $missed->id)->call('came', $other->id);
+
+        $this->assertSame(PanelStages::CAME, $came->fresh()->stage);
+        $this->assertSame(PanelStages::REACHED, $missed->fresh()->stage);
+        $this->assertNull($missed->fresh()->appointment_at);
+        $this->assertSame(1, PanelEvent::query()->where('person_id', $missed->id)->where('type', PanelEvent::NO_SHOW)->count());
+        $this->assertSame(PanelStages::APPOINTMENT, PanelPerson::withoutGlobalScopes()->find($other->id)->stage, 'another brand\'s person is untouched');
+        $page->assertDontSee('Randevusu geçenler');
+
+        $sales = app(PanelPerformance::class)->sales(PanelPerson::query(), now()->subDays(30), now()->addDay());
+        $this->assertSame(1, $sales['no_shows']);
+        $this->assertGreaterThanOrEqual(2, $sales['appointments'], 'a missed appointment still counts as an appointment given');
+    }
+
+    public function test_a_viewer_sees_the_list_but_cannot_mark(): void
+    {
+        $person = $this->person($this->brandA->id, 'Gelen Gül', PanelStages::APPOINTMENT, now()->subDay());
+        $viewer = $this->member($this->brandA, 'izleyici@example.test', role: 'İzleyici');
+        $this->enter($viewer, $this->brandA);
+
+        Livewire::test(HomePage::class)->assertSee('Gelen Gül')->assertDontSee('Gelmedi')->call('missed', $person->id)->assertForbidden();
+        $this->assertSame(PanelStages::APPOINTMENT, $person->fresh()->stage);
+    }
+}
