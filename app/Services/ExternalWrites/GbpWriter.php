@@ -93,16 +93,22 @@ final class GbpWriter
         } catch (RuntimeException $exception) {
             // "Internal error encountered" (HTTP 500): Google could not fetch the photo, or a passing fault. One more try,
             // without the photo when there is one, so an approved post still goes out.
-            if (! str_contains($exception->getMessage(), 'Internal error') && ! str_contains($exception->getMessage(), 'HTTP 5')) {
+            // "Request contains an invalid argument" with a photo (Demiderm, Avrupadent 2026-11-30): Google refuses a
+            // photo that is too small or too heavy the same way; the text is sent once more without it.
+            $photoRefused = isset($body['media']) && str_contains($exception->getMessage(), 'invalid argument');
+            if (! $photoRefused && ! str_contains($exception->getMessage(), 'Internal error') && ! str_contains($exception->getMessage(), 'HTTP 5')) {
                 throw $exception;
             }
             if (isset($body['media'])) {
                 unset($body['media']);
-                $note = 'Google görseli alamadı (iç hata); gönderi görselsiz yayımlandı.';
+                $note = $photoRefused ? 'Google görseli kabul etmedi (boyutu uygun değil); gönderi görselsiz yayımlandı.' : 'Google görseli alamadı (iç hata); gönderi görselsiz yayımlandı.';
             }
             try {
                 $created = $this->call($integration, 'post', $url, $body);
-            } catch (RuntimeException) {
+            } catch (RuntimeException $second) {
+                if ($photoRefused) {
+                    throw $second;
+                }
                 throw new RuntimeException('İşletme Profili: Google gönderiyi kabul ederken iç hata verdi (iki deneme). Genellikle geçicidir; birkaç dakika sonra yeniden deneyin.');
             }
         }

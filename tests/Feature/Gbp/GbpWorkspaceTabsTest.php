@@ -60,6 +60,9 @@ final class GbpWorkspaceTabsTest extends TestCase
     /** How many localPosts POSTs answer Google's "Internal error encountered." (HTTP 500) before one succeeds. */
     private int $postFailures = 0;
 
+    /** The same, answering "Request contains an invalid argument." (HTTP 400) to a post that carries a photo. */
+    private bool $photoRefused = false;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -95,6 +98,10 @@ final class GbpWorkspaceTabsTest extends TestCase
             }
             if (str_contains($request->url(), 'mybusinessbusinessinformation.googleapis.com/v1/accounts/')) {
                 return Http::response(['locations' => str_contains($request->url(), 'accounts/11/') ? [['name' => 'locations/22']] : [['name' => 'locations/5']]]);
+            }
+
+            if (str_contains($request->url(), 'localPosts') && $request->method() === 'POST' && $this->photoRefused && isset($request->data()['media'])) {
+                return Http::response(['error' => ['code' => 400, 'message' => 'Request contains an invalid argument.', 'status' => 'INVALID_ARGUMENT']], 400);
             }
 
             if (str_contains($request->url(), 'localPosts') && $request->method() === 'POST' && $this->postFailures > 0) {
@@ -219,6 +226,14 @@ final class GbpWorkspaceTabsTest extends TestCase
         $this->assertSame('https://atlas.test/wp-content/uploads/kapak.jpg', $posts[0][2]['media'][0]['sourceUrl']);
         $this->assertArrayNotHasKey('media', $posts[1][2]);
         $this->assertStringContainsString('görselsiz yayımlandı', (string) data_get($action->fresh()->result, 'note'));
+
+        // A photo Google refuses as an invalid argument (too small, too heavy): the text still goes out, without it.
+        $this->calls = [];
+        $this->photoRefused = true;
+        $refused = $writes->requestLocalPost($this->admin, $this->asset, ['summary' => 'Dolgu uygulaması muayene ile planlanır.', 'url' => 'https://atlas.test/dolgu/', 'image_url' => 'https://atlas.test/wp-content/uploads/kucuk.jpg']);
+        $this->photoRefused = false;
+        $this->assertSame('succeeded', $refused->fresh()->status);
+        $this->assertStringContainsString('kabul etmedi', (string) data_get($refused->fresh()->result, 'note'));
 
         // A WebP photo is never sent: Google takes only JPG / PNG.
         $this->calls = [];
