@@ -37,14 +37,15 @@
         @if ($isAdmin)
             <p class="mt-2 text-[13px] text-white/60" data-daily-auto="{{ $autoOn ? 'on' : 'off' }}">
                 @if ($autoOn)
-                    @if (($summary['repair_auto']['count'] ?? 0) > 0)
-                        {{ $n($summary['repair_auto']['count']) }} düşük riskli site onarımı sen dokunmazsan kendiliğinden gider{{ $summary['repair_auto']['at'] ? ' (ilki '.$summary['repair_auto']['at']->timezone('Europe/Istanbul')->locale('tr')->isoFormat('D MMMM HH:mm').')' : '' }}; hepsi Yapılanlar'da geri alınır.
+                    @php $autoRepair = (int) ($summary['repair_auto']['count'] ?? 0); $autoContent = (int) ($summary['content_auto'] ?? 0); @endphp
+                    @if ($autoRepair + $autoContent > 0)
+                        Sen dokunmazsan {{ collect([$autoRepair > 0 ? $n($autoRepair).' düşük riskli site onarımı' : null, $autoContent > 0 ? $n($autoContent).' yazı' : null])->filter()->implode(' ve ') }} kendiliğinden gider{{ ($summary['repair_auto']['at'] ?? null) ? ' (ilki '.$summary['repair_auto']['at']->timezone('Europe/Istanbul')->locale('tr')->isoFormat('D MMMM HH:mm').')' : '' }}; onarımlar Yapılanlar'da geri alınır.
                     @else
-                        Düşük riskli site onarımları kontrolden iki gün sonra kendiliğinden gider; hepsi Yapılanlar'da geri alınır.
+                        Düşük riskli site onarımları ve yazılarımızı zaten taşıyan sitelerin yazıları kontrolden iki gün sonra kendiliğinden gider. Yorum yanıtları hiçbir zaman kendiliğinden gitmez.
                     @endif
                     <button type="button" wire:click="autoSend(false)" class="ml-1 text-white underline underline-offset-2">Kapat</button>
                 @else
-                    Kendiliğinden gönderim kapalı: onarımlar yalnız senin tıkınla gider.
+                    Kendiliğinden gönderim kapalı: onarımlar ve yazılar yalnız senin tıkınla gider.
                     <button type="button" wire:click="autoSend(true)" class="ml-1 text-white underline underline-offset-2">Aç</button>
                 @endif
             </p>

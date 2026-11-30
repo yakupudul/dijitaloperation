@@ -40,9 +40,9 @@ final class DailySendStrip extends Component
     {
         abort_unless(auth()->user()?->hasRole(Roles::ADMIN), 403);
         $setting = AgencySetting::query()->first();
-        $setting?->forceFill(['repair_auto_send' => $on])->save();
-        $this->message = $on ? 'Düşük riskli site onarımları kontrolden geçtikten iki gün sonra kendiliğinden gider; hepsi Yapılanlar\'da geri alınabilir.'
-            : 'Kendiliğinden gönderim kapatıldı; onarımlar yalnız senin tıkınla gider.';
+        $setting?->forceFill(['repair_auto_send' => $on, 'content_auto_send' => $on])->save();
+        $this->message = $on ? 'Düşük riskli site onarımları ve yazılarımızı zaten taşıyan sitelerin yazıları kontrolden iki gün sonra kendiliğinden gider.'
+            : 'Kendiliğinden gönderim kapatıldı; onarımlar ve yazılar yalnız senin tıkınla gider.';
     }
 
     public function placeholder(): string

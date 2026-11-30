@@ -4,6 +4,7 @@ namespace App\Services\Work;
 
 use App\Ai\Agents\Site\ContentReviewAgent;
 use App\Jobs\Site\TopUpContentPoolJob;
+use App\Models\AgencySetting;
 use App\Models\Brand;
 use App\Models\ContentSiteState;
 use App\Models\CoreConnection;
@@ -17,6 +18,7 @@ use App\Services\Brand\BrandPack;
 use App\Services\Compliance\ForbiddenTerms;
 use App\Services\Epicrisis\Epicrisis;
 use App\Services\Epicrisis\EpicrisisClaims;
+use App\Services\Repair\RepairAutopilot;
 use App\Services\SeoTasks\QuestionMarks;
 use App\Services\Site\BrandlessSites;
 use App\Services\Site\ContentFormat;
@@ -33,6 +35,7 @@ use App\Support\Roles;
 use App\Support\SchemaState;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -1000,6 +1003,68 @@ final class ContentAutopilot
         $suggestion->forceFill(['action' => array_merge((array) $suggestion->action, ['autopilot' => $autopilot])])->save();
 
         return $day->setTime(self::POST_HOUR, 0);
+    }
+
+    /** Articles MoxDOP must already have on a site before its checked articles go by themselves (a new site goes by hand). */
+    public const int AUTO_TRUST_POSTS = 5;
+
+    /** Subjects that always wait for the operator's own click. */
+    private const string AUTO_SENSITIVE = '/gebe|hamile|kürtaj|düşük yap|kanser|komplikasyon|risk|ölüm/iu';
+
+    public static function autoOn(): bool
+    {
+        return SchemaState::hasColumn('agency_settings', 'content_auto_send') && (bool) (AgencySetting::query()->first()?->content_auto_send ?? true);
+    }
+
+    /**
+     * Güven basamağı: checked articles that would go with the daily click, of sites that already carry our articles,
+     * on a subject that is not sensitive, checked two days ago or earlier.
+     *
+     * @return Collection<int, Suggestion>
+     */
+    public function autoReady(): Collection
+    {
+        $paired = self::pairedSiteIds();
+        $due = now()->subHours(RepairAutopilot::AUTO_AFTER_HOURS);
+        $trusted = [];
+
+        return $this->ready()->filter(function (Suggestion $s) use ($paired, $due, &$trusted): bool {
+            $siteId = (int) data_get($s->action, 'site_id');
+            $at = data_get($s->action, 'autopilot.review.at');
+            if (! in_array($siteId, $paired, true) || ! is_string($at) || Carbon::parse($at)->gt($due) || preg_match(self::AUTO_SENSITIVE, (string) $s->title) === 1) {
+                return false;
+            }
+            $trusted[$siteId] ??= ($site = DigitalAsset::query()->find($siteId)) !== null && count(self::moxdopPostIds($site)) >= self::AUTO_TRUST_POSTS;
+
+            return $trusted[$siteId];
+        })->values();
+    }
+
+    /** @return array{sent: int, failed: list<string>} */
+    public function autoSend(): array
+    {
+        if (! self::autoOn() || now()->lt(Carbon::parse(RepairAutopilot::AUTO_FROM, 'Europe/Istanbul'))) {
+            return ['sent' => 0, 'failed' => []];
+        }
+        $planner = app(ContentPlanner::class);
+        $user = self::actor();
+        if ($user === null) {
+            return ['sent' => 0, 'failed' => []];
+        }
+        $sent = 0;
+        $failed = [];
+        $late = [];
+        foreach ($this->autoReady() as $suggestion) {
+            try {
+                $planner->sendDraft($suggestion, $user, $this->spread($suggestion, $late));
+                $suggestion->refresh()->forceFill(['action' => array_merge((array) $suggestion->action, ['auto_sent_at' => now()->toIso8601String()])])->save();
+                $sent++;
+            } catch (Throwable $exception) {
+                $failed[] = $suggestion->title.': '.mb_substr($exception->getMessage(), 0, 160);
+            }
+        }
+
+        return ['sent' => $sent, 'failed' => $failed];
     }
 
     /** Articles sendReady() would take now (paired sites, of the brand / site when given). */

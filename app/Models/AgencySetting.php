@@ -80,6 +80,7 @@ class AgencySetting extends Model
             'analytical_date_range' => 'string',
             'mail_enabled' => 'boolean',
             'repair_auto_send' => 'boolean',
+            'content_auto_send' => 'boolean',
             'away_until' => 'date',
             'mail_port' => 'integer',
             'mail_password' => 'encrypted',

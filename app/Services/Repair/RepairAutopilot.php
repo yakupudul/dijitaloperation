@@ -7,9 +7,9 @@ use App\Models\AgencySetting;
 use App\Models\Brand;
 use App\Models\Suggestion;
 use App\Models\User;
-use App\Services\BrandSetup\BrandAutofill;
 use App\Services\Compliance\ForbiddenTerms;
 use App\Services\Site\SiteAi;
+use App\Services\Work\ContentAutopilot;
 use App\Support\SchemaState;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -64,7 +64,7 @@ final class RepairAutopilot
 
     /**
      * Karar bekleme süresi: a low-risk site row that passed the check and waited AUTO_AFTER_HOURS without the operator
-     * touching it goes through the desk's own approval (logged, undoable under Yapılanlar) in the system's name.
+     * touching it goes through the desk's own approval (logged, undoable under Yapılanlar), marked as sent by itself.
      *
      * @return array{sent: int}
      */
@@ -76,12 +76,14 @@ final class RepairAutopilot
         $due = now()->subHours(self::AUTO_AFTER_HOURS);
         $ids = $this->checked('ok')->filter(fn (array $r): bool => self::goesByItself($r) && Carbon::parse((string) ($r['review']['at'] ?? 'now'))->lte($due))
             ->take(self::AUTO_PER_RUN)->pluck('id')->map(fn ($id): int => (int) $id)->all();
-        if ($ids === []) {
+        // External writes take an active Admin; the row itself keeps that it went by itself.
+        $actor = ContentAutopilot::actor();
+        if ($ids === [] || $actor === null) {
             return ['sent' => 0];
         }
         Suggestion::query()->whereIn('id', $ids)->get()->each(fn (Suggestion $s) => $s->forceFill(['action' => array_merge((array) $s->action, ['auto_sent_at' => now()->toIso8601String()])])->save());
 
-        return ['sent' => (int) $this->desk->queueApproval($ids, BrandAutofill::systemUser())['applied']];
+        return ['sent' => (int) $this->desk->queueApproval($ids, $actor)['applied']];
     }
 
     /** How many rows will go by themselves, and when the first one does (the daily strip says it). */

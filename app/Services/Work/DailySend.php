@@ -55,6 +55,7 @@ final class DailySend
         ];
 
         return ['content' => $content->count(), 'content_preparing' => $this->content->preparing(), 'posts' => $this->posts->ready()->count(), 'repair' => $repair['ok']->count(), 'repair_auto' => $this->repair->autoPending($repair['ok']),
+            'content_auto' => ContentAutopilot::autoOn() ? $this->content->autoReady()->count() : 0,
             'held' => array_slice($held, 0, 30), 'held_total' => count($held), 'no_connector' => $noConnector];
     }
 

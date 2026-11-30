@@ -1524,9 +1524,12 @@ Schedule::command('moxdop:repair:autopilot')
     ->when(fn (): bool => AiBudget::automaticAllowed(AiRouteKeys::REPAIR_REVIEW))
     ->name('repair-autopilot');
 
-// Karar bekleme süresi: low-risk site rows that passed the check two days ago and were not touched go by themselves.
-Schedule::call(fn () => app(RepairAutopilot::class)->autoSend())
-    ->dailyAt('07:40')->timezone('Europe/Istanbul')->name('repair-auto-send')->withoutOverlapping(30);
+// Karar bekleme süresi: low-risk site rows and the articles of sites that already carry ours, checked two days ago
+// and not touched since, go by themselves. Review replies never do.
+Schedule::call(function (): void {
+    app(RepairAutopilot::class)->autoSend();
+    app(ContentAutopilot::class)->autoSend();
+})->dailyAt('07:40')->timezone('Europe/Istanbul')->name('repair-auto-send')->withoutOverlapping(30);
 
 // Reklam hesabı harcama kuralı (yakup 2026-10-20 / 2026-11-07): dormant_days (30) without spend, or paused as the
 // customer's decision, and the account is Pasif: its open work goes quiet, nobody is asked; it opens again by itself

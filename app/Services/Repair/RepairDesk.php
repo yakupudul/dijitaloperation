@@ -9,7 +9,6 @@ use App\Models\ExternalWriteAction;
 use App\Models\Suggestion;
 use App\Models\User;
 use App\Services\Brand\BrandDataAudit;
-use App\Services\BrandSetup\BrandAutofill;
 use App\Services\ExternalWrites\ExternalWriteService;
 use App\Services\ExternalWrites\GoogleAdsChangeWriter;
 use App\Services\Gbp\Desk\ProfileFields;
@@ -575,13 +574,10 @@ final class RepairDesk
         $writes = ExternalWriteAction::query()->with('digitalAsset:id,name')->whereNotNull('suggestion_id')
             ->when($brandId !== null, fn (Builder $q): Builder => $q->where('brand_id', $brandId))
             ->where('created_at', '>=', now()->subDays($days))->latest('id')->limit(1000)->get();
-        $suggestions = Suggestion::query()->with('page:id,url')->whereIn('id', $writes->pluck('suggestion_id')->unique())->get(['id', 'title', 'page_id', 'status'])->keyBy('id');
-
-        // Writes that went by themselves (the automatic send) are said so on their line.
-        $auto = User::query()->where('email', BrandAutofill::SYSTEM_EMAIL)->value('id');
+        $suggestions = Suggestion::query()->with('page:id,url')->whereIn('id', $writes->pluck('suggestion_id')->unique())->get(['id', 'title', 'page_id', 'status', 'action'])->keyBy('id');
 
         return $writes->groupBy(fn (ExternalWriteAction $w): string => $w->created_at?->timezone('Europe/Istanbul')->format('Y-m-d').'|'.$w->digital_asset_id.'|'.$w->action)
-            ->map(function (Collection $group, string $key) use ($suggestions, $auto): array {
+            ->map(function (Collection $group, string $key) use ($suggestions): array {
                 $first = $group->first();
                 $done = [];
                 $missed = [];
@@ -627,7 +623,8 @@ final class RepairDesk
                 return ['key' => $key, 'at' => (string) $first->created_at?->timezone('Europe/Istanbul')->format('d.m H:i'), 'asset' => (string) ($first->digitalAsset?->name ?? ''),
                     'label' => $label, 'sentence' => $sentence !== '' ? $sentence : 'Yazılamadı', 'problems' => array_values(array_unique($problems)),
                     'ok' => (int) ($statuses['ok'] ?? 0), 'partial' => (int) ($statuses['partial'] ?? 0), 'failed' => (int) ($statuses['failed'] ?? 0), 'pending' => (int) ($statuses['pending'] ?? 0), 'returned' => $returned,
-                    'auto' => $auto !== null ? $group->where('requested_by', $auto)->count() : 0,
+                    // Writes that went by themselves (the automatic send) are said so on their line.
+                    'auto' => $group->filter(fn (ExternalWriteAction $w): bool => filled(data_get($suggestions[$w->suggestion_id] ?? null, 'action.auto_sent_at')))->count(),
                     'items' => $group->map(fn (ExternalWriteAction $w): array => ['id' => (int) $w->id, 'title' => (string) ($suggestions[$w->suggestion_id]?->title ?? $w->action),
                         'page' => (string) ($suggestions[$w->suggestion_id]?->page?->url ?? ''), 'lines' => self::writeLines($w),
                         'status' => $w->statusLabel(), 'error' => filled($w->error) && (array) data_get($w->request_payload, 'changes', []) === [] ? self::plainError((string) $w->error) : '',

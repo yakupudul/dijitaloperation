@@ -267,6 +267,31 @@ final class ContentAutopilotTest extends SiteTestCase
         $this->assertSame([GbpQueuedPost::DRAFT, GbpQueuedPost::DRAFT], [$held->fresh()->status, $unchecked->fresh()->status], 'held and unchecked drafts wait');
     }
 
+    public function test_checked_articles_go_by_themselves_only_on_a_site_that_already_carries_ours_and_never_on_a_sensitive_subject(): void
+    {
+        $this->travelTo('2026-12-10 09:00:00');
+        $plain = $this->idea('Diş taşı temizliği ne sıklıkla yapılmalı', ['article' => self::article('Diş taşı temizliği ne sıklıkla yapılmalı')], Suggestion::APPROVED);
+        $sensitive = $this->idea('Gebelikte diş çekimi yapılır mı', ['article' => self::article('Gebelikte diş çekimi yapılır mı')], Suggestion::APPROVED);
+        ContentReviewAgent::fake(fn (string $prompt): array => ['items' => [['id' => 0, 'verdict' => 'ok', 'reason' => 'Uygun.']]]);
+        $autopilot = app(ContentAutopilot::class);
+        $autopilot->review($this->site);
+        CoreConnection::factory()->create(['digital_asset_id' => $this->site->id, 'type' => 'wordpress_connector', 'enabled' => true,
+            'config' => ['pairing_state' => 'paired', 'snapshot_url' => 'https://panorama.com.tr/wp-json/moxdop/v1/snapshot', 'plugin_version' => '1.5.0']]);
+        $this->assertCount(2, $autopilot->ready());
+
+        $this->travel(50)->hours();
+        $this->assertSame([], $autopilot->autoReady()->all(), 'a site without our articles yet goes by hand');
+        foreach (range(1, ContentAutopilot::AUTO_TRUST_POSTS) as $n) {
+            ExternalWriteAction::query()->create(['brand_id' => $this->brand->id, 'digital_asset_id' => $this->site->id, 'channel' => ExternalWriteAction::CHANNEL_WORDPRESS,
+                'action' => ExternalWriteAction::ACTION_ARTICLE_DRAFTS, 'status' => 'succeeded', 'requested_by' => $this->admin->id, 'request_payload' => [], 'result' => ['post_id' => 900 + $n]]);
+        }
+        $this->assertSame([$plain->id], $autopilot->autoReady()->pluck('id')->all(), 'the sensitive subject waits for the operator');
+        $result = $autopilot->autoSend();
+        $this->assertSame(1, $result['sent'], implode(' ', $result['failed']));
+        $this->assertNotNull(data_get($plain->fresh()->action, 'auto_sent_at'));
+        $this->assertSame([$sensitive->id], $autopilot->ready()->pluck('id')->all());
+    }
+
     public function test_repair_check_skips_ads_and_seo_fields_without_traffic_and_the_click_queues_passed_rows(): void
     {
         Queue::fake();
