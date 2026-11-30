@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Panel;
 
+use App\Livewire\Panel\Bell;
 use App\Livewire\Panel\HomePage;
 use App\Livewire\Panel\LeadsPage;
 use App\Livewire\Panel\PersonPage;
@@ -247,5 +248,17 @@ final class PanelAppointmentOutcomeTest extends PanelTestCase
     public function test_every_panel_page_starts_with_a_skip_link_for_keyboard_users(): void
     {
         $this->asPanel($this->managerA)->get($this->url('/'))->assertOk()->assertSee('data-panel-skip', false)->assertSee('id="icerik"', false);
+    }
+
+    public function test_a_fresh_bell_line_is_handed_to_the_device_as_a_notification(): void
+    {
+        $this->enter($this->managerA, $this->brandA);
+        $bell = Livewire::test(Bell::class)->assertSeeHtml('data-panel-device-notice')->assertNotDispatched('panel-fresh');
+        app(PanelLeads::class)->record($this->brandA->id, ['name' => 'Yeni Yonca', 'phone' => '0536 000 22 33'], 'call');
+        $bell->call('$refresh')->assertDispatched('panel-fresh', title: 'Yeni talep: Yeni Yonca, Çağrı');
+        $bell->call('$refresh')->assertNotDispatched('panel-fresh');
+
+        $this->assertStringContainsString('notificationclick', (string) file_get_contents(public_path('panel-sw.js')));
+        $this->assertStringNotContainsString('MoxDOP', (string) file_get_contents(public_path('panel-sw.js')));
     }
 }

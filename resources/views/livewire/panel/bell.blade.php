@@ -25,6 +25,10 @@
                     <span class="block text-[13px] text-gray-500">{{ $row->created_at->timezone('Europe/Istanbul')->diffForHumans() }}</span>
                 </button>
             @endforeach
+            <div x-data="panelDeviceNotice()" x-show="state !== 'none'" x-cloak class="mx-1 mt-1 flex items-center gap-2 border-t border-gray-200 px-1.5 pb-1 pt-2.5 text-[13px] text-gray-600" wire:ignore data-panel-device-notice>
+                <span class="min-w-0 flex-1" x-text="state === 'granted' ? 'Bu cihazda bildirimler açık. Panel açıkken yeni aday ve mesajlar ekranınıza düşer.' : (state === 'denied' ? 'Bu cihazda bildirim izni kapalı. Tarayıcı ayarlarından site izinlerinde açabilirsiniz.' : 'Yeni aday ve mesaj geldiğinde bu cihaz haber versin mi?')"></span>
+                <button type="button" x-show="state === 'default'" @click="allow()" class="btn h-8! shrink-0 px-3!">Bildirimi aç</button>
+            </div>
             @if ($rows->isEmpty() && $due->isEmpty())
                 <p class="px-2.5 py-3 text-[13px] text-gray-500">Yeni bir şey yok.</p>
             @endif

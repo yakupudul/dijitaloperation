@@ -52,6 +52,10 @@ final class Bell extends Component
             if ($fresh->read_at === null && $this->side === 'left') {
                 $this->dispatch('operator-notice', message: (string) $fresh->title, tone: 'ok');
             }
+            if ($fresh->read_at === null) {
+                // The device shows it as a system notification when the user allowed that and looks elsewhere.
+                $this->dispatch('panel-fresh', id: (int) $fresh->id, title: (string) $fresh->title, url: (string) ($fresh->url ?: '/'));
+            }
         }
         $this->announced = $newest;
 

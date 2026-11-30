@@ -78,3 +78,37 @@
         };
     };
 </script>
+<script>
+    // System notifications for the bell: asked once per device from the bell, shown only while the user looks elsewhere.
+    window.panelDeviceNotice = () => ({
+        state: 'none',
+        init() {
+            this.state = ('Notification' in window && 'serviceWorker' in navigator) ? Notification.permission : 'none';
+        },
+        async allow() {
+            try {
+                this.state = await Notification.requestPermission();
+                if (this.state === 'granted') {
+                    await navigator.serviceWorker.register('/panel-sw.js');
+                }
+            } catch (error) {
+                this.state = 'none';
+            }
+        },
+    });
+    window.panelShown = window.panelShown || new Set();
+    window.addEventListener('panel-fresh', async (event) => {
+        const fresh = event.detail || {};
+        if (! ('Notification' in window) || Notification.permission !== 'granted' || ! document.hidden || window.panelShown.has(fresh.id)) {
+            return;
+        }
+        window.panelShown.add(fresh.id);
+        try {
+            await navigator.serviceWorker.register('/panel-sw.js');
+            const registration = await navigator.serviceWorker.ready;
+            await registration.showNotification(fresh.title, { tag: 'panel-' + fresh.id, icon: '/images/app/icon-192.png?v=2', data: { url: fresh.url } });
+        } catch (error) {
+            // No notification on this device: the line still waits under the bell.
+        }
+    });
+</script>
