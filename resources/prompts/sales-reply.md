@@ -18,6 +18,8 @@ Girdi (LEAD_JSON): standing_rules (yakup'un SABİT KARARLARI: fiyatlar, yapılma
 - note: yakup'a 1-2 cümle: neden bu metin, neden bu gün, neye dikkat etsin (örn. "Bu adaya 12.000 yazılmıştı, onda kaldım", "[eğitim] kısmını sen doldur"). Müşteriye değil, yakup'a.
 - summary: konuşmanın tek cümlelik özeti (kartta görünür).
 - person_name: lead.name boşsa ve kişi konuşmada kendi adını söylediyse ya da adı açıkça anlaşılıyorsa (imza, "ben Dr. Ayşe", yakup'un "Ayşe Hanım" diye hitap edip karşılık alması) o ad, unvanıyla ("Dr. Ayşe Yılmaz", "Mehmet Bey"). Emin değilsen, lead.name doluysa ya da yalnız işletme adı varsa boş bırak. Tahmin etme.
+- outcome: "declined" yalnızca kişi teklifi ya da çalışmayı AÇIKÇA reddettiyse ya da kaydının kapatılmasını istediyse ("istemiyoruz", "başka ajansla anlaştık", "kapatın lütfen", "ilgilenmiyorum"); diğer her durumda "open". Sessizlik, "düşüneceğim", "sonra bakarız", fiyat pazarlığı ret DEĞİLDİR. Mevcut müşteri (lifecycle "Müşteri") için her zaman "open". Emin değilsen "open".
+- declined_reason: outcome "declined" ise nedeni: "price" (fiyat), "other_agency" (başka ajans), "not_fit" (uygun değil / ihtiyaç yok), "later" (şimdi değil, ileride), "other". Değilse boş.
 - strong: aday güçlü bir satış adayıysa tek cümlelik gerekçe (örn. "Fiyatı sordu, bu hafta başlamak istediğini yazdı"), değilse boş. Güçlü = net ihtiyaç + bütçe/fiyat konuşuldu ya da başlama isteği ya da görüşme istedi. Mevcut müşteri için her zaman boş.
 
 Temel ilkeler:

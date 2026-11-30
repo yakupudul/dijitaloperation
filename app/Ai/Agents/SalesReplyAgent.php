@@ -21,7 +21,7 @@ class SalesReplyAgent implements Agent, HasProviderOptions, HasStructuredOutput,
 {
     use Promptable;
 
-    public const string VERSION = '1.0.0';
+    public const string VERSION = '1.1.0';
 
     public const string ROUTE = 'sales.reply';
 
@@ -50,6 +50,8 @@ class SalesReplyAgent implements Agent, HasProviderOptions, HasStructuredOutput,
             'summary' => $schema->string()->required(),
             'person_name' => $schema->string(),
             'strong' => $schema->string(),
+            'outcome' => $schema->string()->enum(['open', 'declined']),
+            'declined_reason' => $schema->string(),
         ];
     }
 

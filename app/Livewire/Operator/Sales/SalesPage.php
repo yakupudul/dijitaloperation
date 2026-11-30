@@ -272,6 +272,11 @@ final class SalesPage extends Component
     public function fiveSent(int $id, SalesLeads $leads): void
     {
         $lead = SalesLead::query()->findOrFail($id);
+        if (($spot = SalesLeads::unfilledSpot($lead->draft)) !== null) {
+            $this->say($lead->title().': metinde doldurulmamış bir yer var ('.$spot.'). Kartı açıp doldur, sonra gönder.');
+
+            return;
+        }
         $leads->markSent($lead, filled($lead->draft) ? (string) $lead->draft : null, auth()->user());
         $this->say($lead->title().': gönderildi olarak işlendi, cevap bekleniyor.');
     }

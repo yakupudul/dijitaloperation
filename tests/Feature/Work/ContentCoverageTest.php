@@ -11,6 +11,7 @@ use App\Models\BrandOffering;
 use App\Models\Cluster;
 use App\Models\ContentSiteState;
 use App\Models\ExternalWriteAction;
+use App\Models\Page;
 use App\Models\Query;
 use App\Models\Suggestion;
 use App\Services\Queries\QueryNormalizer;
@@ -477,5 +478,18 @@ final class ContentCoverageTest extends SiteTestCase
         $this->assertSame([Suggestion::DISMISSED, Suggestion::OPEN, Suggestion::OPEN, Suggestion::OPEN],
             [$english->fresh()->status, $written->fresh()->status, $turkish->fresh()->status, $plain->fresh()->status]);
         $this->assertStringContainsString('çevrilir', (string) $english->fresh()->operator_note);
+    }
+
+    public function test_a_turkish_title_on_a_site_written_in_another_language_is_closed(): void
+    {
+        $this->page('/rhinoplasty/', 'Rhinoplasty', ['category' => 'hizmet']);
+        Page::query()->where('website_asset_id', $this->site->id)->update(['language' => 'en']);
+        $turkish = $this->title('Saç ekiminden sonra donör bölge nasıl iyileşir?');
+        $english = $this->title('How long does rhinoplasty swelling last?');
+
+        $this->assertSame(1, ContentPlanner::retireOtherLanguageIdeas());
+        $this->assertSame([Suggestion::DISMISSED, Suggestion::OPEN], [$turkish->fresh()->status, $english->fresh()->status]);
+        $this->assertTrue(ContentPlanner::wrongLanguageTitle('Karın germe sonrası iyileşme nasıl ilerler?', 'en'));
+        $this->assertFalse(ContentPlanner::wrongLanguageTitle('Karın germe sonrası iyileşme nasıl ilerler?', 'tr'));
     }
 }

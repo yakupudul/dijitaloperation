@@ -288,6 +288,49 @@ class SalesLeadsTest extends TestCase
         $this->assertTrue((bool) $lead->events()->where('kind', 'message_out')->latest('id')->first()->meta['edited']);
     }
 
+    public function test_a_person_who_declines_in_so_many_words_closes_the_card_and_plans_no_follow_up(): void
+    {
+        Http::fake(['*' => Http::response('', 404)]);
+        config(['moxdop.anthropic.api_key' => 'sk-ant-test']);
+        CoreIntegration::factory()->anthropic()->create(['status' => CoreIntegration::STATUS_ACTIVE]);
+        SalesReplyAgent::fake([[
+            'action' => 'wait', 'reply' => 'Anlıyorum, kolay gelsin.', 'send_on' => '2026-12-05', 'note' => 'Reddetti.',
+            'summary' => 'Teklife olumsuz döndü, başka ajansla anlaşmış.', 'outcome' => 'declined', 'declined_reason' => 'other_agency',
+        ]]);
+        $this->actingAs($this->admin);
+        $lead = app(SalesLeads::class)->quickAdd(['name' => 'Selin Kaya', 'city' => 'Bursa', 'phone' => '0533 500 03 77'], $this->admin);
+        app(SalesLeads::class)->setOffer($lead, 14000, null, $this->admin);
+
+        $chat = "[10:00, 30.11.2026] Moximu Dijital Pazarlama ve Web Yazılım: Aylık 14.000 TL + KDV.\n[10:05, 30.11.2026] Selin Kaya: Başka bir ajansla anlaştık, kaydımı kapatın lütfen.";
+        Livewire::test(LeadCardPage::class, ['lead' => (string) $lead->id])->set('paste', $chat)->call('pasteChat')->assertHasNoErrors();
+
+        $lead = $lead->fresh();
+        $this->assertSame('lost', $lead->stage);
+        $this->assertSame('other_agency', $lead->lost_reason);
+        $this->assertNull($lead->next_step_at);
+        $this->assertNull($lead->draft);
+        $this->assertFalse($lead->isOpen());
+        $this->assertStringContainsString('olumsuz döndü', (string) $lead->events()->where('kind', 'stage')->latest('id')->value('body'));
+    }
+
+    public function test_a_text_with_an_unfilled_spot_cannot_be_marked_as_sent(): void
+    {
+        Http::fake(['*' => Http::response('', 404)]);
+        $this->actingAs($this->admin);
+        $lead = app(SalesLeads::class)->quickAdd(['name' => 'Kerem Ak', 'city' => 'Manisa', 'phone' => '0533 500 03 88'], $this->admin);
+        $lead->forceFill(['draft' => 'Kerem Bey merhaba, aylık [fiyat] + KDV.', 'draft_status' => 'ready'])->save();
+
+        Livewire::test(LeadCardPage::class, ['lead' => (string) $lead->id])->set('draft', 'Kerem Bey merhaba, *[görüşmede netleşen ilk konu]* için yazıyorum.')
+            ->call('markSent')->assertHasErrors('draft');
+        $this->assertSame(0, $lead->fresh()->events()->where('kind', 'message_out')->count());
+
+        Livewire::test(SalesPage::class)->call('fiveSent', $lead->id);
+        $this->assertSame(0, $lead->fresh()->events()->where('kind', 'message_out')->count());
+
+        Livewire::test(LeadCardPage::class, ['lead' => (string) $lead->id])->set('draft', 'Kerem Bey merhaba, aylık 14.000 TL + KDV.')->call('markSent')->assertHasNoErrors();
+        $this->assertSame(1, $lead->fresh()->events()->where('kind', 'message_out')->count());
+    }
+
     public function test_a_chat_pasted_on_the_card_is_read_and_claude_answers_at_once_or_says_to_wait(): void
     {
         Http::fake(['*' => Http::response('', 404)]);

@@ -96,6 +96,7 @@ final class SalesReplyWriter
             'action' => ['required', 'in:reply,wait'], 'reply' => ['required', 'string', 'min:5', 'max:4000'],
             'send_on' => ['nullable', 'string', 'max:20'], 'note' => ['nullable', 'string', 'max:2000'], 'summary' => ['nullable', 'string', 'max:2000'],
             'person_name' => ['nullable', 'string', 'max:255'], 'strong' => ['nullable', 'string', 'max:1000'],
+            'outcome' => ['nullable', 'string', 'max:20'], 'declined_reason' => ['nullable', 'string', 'max:20'],
         ]);
         if ($valid->fails()) {
             $this->fail($lead, 'Yapay zekâ geçersiz bir cevap döndürdü; "Yeniden yaz" ile tekrar dene.');
@@ -135,7 +136,32 @@ final class SalesReplyWriter
             $lead->next_step_at = $sendOn->setTime(10, 0);
         }
         $lead->save();
+        if ($this->declined($lead, $answer)) {
+            return true;
+        }
         $this->pushFirstAnswer($lead, $text);
+
+        return true;
+    }
+
+    /**
+     * The person said no in so many words (or asked for the record to be closed): the card closes by itself with the
+     * reason, so no follow-up is planned for somebody who declined and the offer leaves the pipeline (also when the
+     * operator already answered the "no" politely). If they write again the card reopens.
+     *
+     * @param  array<string, mixed>  $answer
+     */
+    private function declined(SalesLead $lead, array $answer): bool
+    {
+        if (($answer['outcome'] ?? null) !== 'declined' || ! $lead->isOpen() || $lead->isCustomer() || $lead->last_incoming_at === null) {
+            return false;
+        }
+        $reason = (string) ($answer['declined_reason'] ?? '');
+        $reason = in_array($reason, ['price', 'other_agency', 'not_fit', 'later', 'other'], true) ? $reason : 'other';
+        $summary = trim((string) ($answer['summary'] ?? ''));
+        app(SalesLeads::class)->setStage($lead, 'lost', $reason, null,
+            'Kişi olumsuz döndü, kart kendiliğinden kapandı'.($summary !== '' ? ': '.mb_substr($summary, 0, 300) : '.').' Yazarsa yeniden açılır.');
+        $lead->forceFill(['draft' => null, 'draft_ai' => null, 'draft_status' => null, 'strong_hint' => null])->save();
 
         return true;
     }

@@ -219,6 +219,9 @@ final class LeadCardPage extends Component
     {
         $lead = $this->lead();
         $text = trim($this->draft);
+        if (($spot = SalesLeads::unfilledSpot($text)) !== null) {
+            throw ValidationException::withMessages(['draft' => 'Metinde doldurulmamış bir yer var: '.$spot.'. Önce onu doldur, sonra "Gönderdim" de.']);
+        }
         $leads->markSent($lead, $text !== '' ? $text : null, auth()->user());
         $fresh = $lead->fresh();
         $this->draft = '';

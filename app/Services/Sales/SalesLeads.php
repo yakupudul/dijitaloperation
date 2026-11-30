@@ -699,6 +699,15 @@ final class SalesLeads
         return preg_match('/düşün(eyim|eceğim|ücem|cem|elim|üyorum|üp)|değerlendir(eyim|eceğim|ip)|haber ver(eceğim|irim|icem)|dönüş yap(acağım|arım)|size dön(eceğim|erim|cem)|ortağım(a|la)|eşim(e|le) (soray|danış|konuş)|konuşup dön|ay ?başı|bütçe(yi|mizi)? (bakıp|planlay)|şimdilik (bekle|düşün)|biraz (zaman|süre)/iu', $text) === 1;
     }
 
+    /**
+     * A spot the writer left for the operator to fill ("[fiyat]", "*[görüşmede netleşen ilk konu]*"): such a text must
+     * not be marked as sent before it is filled. Returns the first unfilled spot, or null.
+     */
+    public static function unfilledSpot(?string $text): ?string
+    {
+        return $text !== null && preg_match('/\[[^\[\]\n]{2,80}\]/u', $text, $m) === 1 ? $m[0] : null;
+    }
+
     /** "Gönderdim": the text went out from the phone; the next follow-up is scheduled. */
     public function markSent(SalesLead $lead, ?string $text, ?User $user = null): void
     {

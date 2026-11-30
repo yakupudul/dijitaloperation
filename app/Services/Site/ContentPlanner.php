@@ -198,7 +198,7 @@ final class ContentPlanner
                 $ids = $ideas->filter(function (Suggestion $s) use (&$mains): bool {
                     $action = (array) $s->action;
                     $language = strtolower((string) ($action['language'] ?? ''));
-                    if ($language === '' || is_array($action['article'] ?? null)) {
+                    if (is_array($action['article'] ?? null)) {
                         return false;
                     }
                     $siteId = (int) ($action['site_id'] ?? 0);
@@ -206,8 +206,12 @@ final class ContentPlanner
                         $site = DigitalAsset::query()->find($siteId);
                         $mains[$siteId] = $site !== null ? self::siteLanguages($site)[0] : null;
                     }
+                    if ($mains[$siteId] === null) {
+                        return false;
+                    }
 
-                    return $mains[$siteId] !== null && $language !== $mains[$siteId];
+                    // (A Turkish title on a site written in another language is such an idea whatever its mark says.)
+                    return ($language !== '' && $language !== $mains[$siteId]) || self::wrongLanguageTitle((string) $s->title, $mains[$siteId]);
                 })->pluck('id')->all();
                 if ($ids !== []) {
                     $closed += Suggestion::query()->whereIn('id', $ids)->update(['status' => Suggestion::DISMISSED, 'resolved_at' => now(),
@@ -216,6 +220,12 @@ final class ContentPlanner
             });
 
         return $closed;
+    }
+
+    /** A title that reads as Turkish for a site whose own language is not Turkish. */
+    public static function wrongLanguageTitle(string $title, string $siteLanguage): bool
+    {
+        return $siteLanguage !== 'tr' && TopicFit::turkish($title);
     }
 
     public const string OTHER_SUBJECT = 'güncellenecek sayfa başka konuda';
@@ -965,6 +975,10 @@ final class ContentPlanner
         $title = trim((string) ($item['title'] ?? ''));
         if (($style = self::styleProblem($title)) !== null) {
             return $style === 'çok uzun' ? 'başlık çok uzun' : 'kalıp başlık ('.$style.')';
+        }
+        // A site written in another language never gets a Turkish title (busranurozger.com is English only).
+        if (self::wrongLanguageTitle($title, $language ?? self::mainLanguage($site))) {
+            return 'başlık sitenin dilinde değil';
         }
         $row = $candidate['row'];
         $page = $candidate['page'];
