@@ -4,6 +4,7 @@ namespace App\Services\Advisor\GoogleAds;
 
 use App\Support\SchemaState;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -48,12 +49,17 @@ final class GoogleAdsRowScope
             return DB::table($table)->whereRaw('1 = 0');
         }
         $key = $table.'|'.$from.'|'.$to;
-        $this->central[$key] ??= DB::table($table)
+        // Once an account has central rows for a period it keeps them: the yes is remembered, a no is asked again.
+        $known = 'short:ads-central:'.$this->externalResourceId.':'.$this->customerId.':'.$key;
+        $this->central[$key] ??= (! app()->runningUnitTests() && Cache::get($known) === true) || DB::table($table)
             ->where('external_resource_id', $this->externalResourceId)
             ->where('customer_id', $this->customerId)
             ->whereNull('digital_asset_id')
             ->when($from !== null && $to !== null, fn (Builder $q) => $q->whereBetween('reporting_date', [$from, $to]))
             ->exists();
+        if ($this->central[$key] && ! app()->runningUnitTests()) {
+            Cache::put($known, true, 21600);
+        }
 
         $query = DB::table($table)->where('customer_id', $this->customerId);
 

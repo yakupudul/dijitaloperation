@@ -6,6 +6,7 @@ use App\Models\DigitalAsset;
 use App\Services\Brand\BrandScope;
 use App\Services\SeoTasks\SeoText;
 use App\Support\SchemaState;
+use App\Support\ShortCache;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -24,6 +25,16 @@ final class PageSearchStats
         if ($urls === [] || ! SchemaState::hasTable('gsc_page_daily')) {
             return [];
         }
+
+        return ShortCache::remember('page-search-stats:'.($site?->id ?? 0).':'.$days.':'.md5(implode('|', $urls)), 1800, fn (): array => self::read($urls, $days, $site));
+    }
+
+    /**
+     * @param  list<string>  $urls
+     * @return array<string, array{impressions: int, clicks: int, position: ?float}>
+     */
+    private static function read(array $urls, int $days, ?DigitalAsset $site): array
+    {
         $variants = collect($urls)->flatMap(fn (string $u): array => [$u, rtrim($u, '/'), rtrim($u, '/').'/'])->unique()->values()->all();
         $sums = [];
         foreach (array_chunk($variants, 500) as $chunk) {

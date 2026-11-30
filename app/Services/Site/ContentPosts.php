@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\ExternalWrites\ExternalWriteService;
 use App\Services\Integrations\WordPress\WordPressConnectorClient;
 use App\Services\Work\PageSearchStats;
+use App\Support\ShortCache;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -110,6 +111,17 @@ final class ContentPosts
         if ($urls === []) {
             return [];
         }
+
+        // Search Console numbers change once a day; /icerik asked them again for every site on every render.
+        return ShortCache::remember('content-posts.metrics:'.($site?->id ?? 0).':'.md5(implode('|', $urls)), 1800, fn (): array => $this->readMetrics($urls, $site));
+    }
+
+    /**
+     * @param  list<string>  $urls
+     * @return array<string, array{clicks30: int, impressions30: int, clicks90: int, impressions90: int}>
+     */
+    private function readMetrics(array $urls, ?DigitalAsset $site): array
+    {
         $variants = collect($urls)->flatMap(fn (string $url): array => [$url, rtrim($url, '/'), rtrim($url, '/').'/'])->unique()->values()->all();
         $since30 = now()->subDays(30)->toDateString();
         $rows = PageSearchStats::scope(DB::table('gsc_page_daily'), $site)->whereIn('page', $variants)->where('reporting_date', '>=', now()->subDays(90)->toDateString())
