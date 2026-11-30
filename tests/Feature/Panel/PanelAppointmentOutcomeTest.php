@@ -9,16 +9,19 @@ use App\Livewire\Panel\PersonPage;
 use App\Livewire\Panel\PresetsPage;
 use App\Livewire\Panel\UsersPage;
 use App\Models\DigitalAsset;
+use App\Panel\Jobs\SendPanelPush;
 use App\Panel\Models\AccessRole;
 use App\Panel\Models\PanelChannel;
 use App\Panel\Models\PanelEvent;
 use App\Panel\Models\PanelNotification;
 use App\Panel\Models\PanelPerson;
+use App\Panel\Models\PanelPushSubscription;
 use App\Panel\Models\PanelRequest;
 use App\Panel\Services\PanelLeads;
 use App\Panel\Services\PanelPerformance;
 use App\Panel\Support\PanelStages;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 
 final class PanelAppointmentOutcomeTest extends PanelTestCase
@@ -260,5 +263,26 @@ final class PanelAppointmentOutcomeTest extends PanelTestCase
 
         $this->assertStringContainsString('notificationclick', (string) file_get_contents(public_path('panel-sw.js')));
         $this->assertStringNotContainsString('MoxDOP', (string) file_get_contents(public_path('panel-sw.js')));
+    }
+
+    public function test_a_subscribed_device_is_woken_and_reads_only_its_own_users_lines(): void
+    {
+        Queue::fake();
+        $this->asPanel($this->managerA)->get($this->url('/bildirim/anahtar'))->assertOk()->assertJsonStructure(['key']);
+        app(PanelLeads::class)->record($this->brandA->id, ['name' => 'Sessiz Sümbül', 'phone' => '0536 000 44 55'], 'call');
+        Queue::assertNothingPushed();
+
+        $this->postJson($this->url('/bildirim/abone'), ['endpoint' => 'https://push.example.test/abc', 'keys' => ['p256dh' => 'k', 'auth' => 'a']])->assertOk();
+        $this->assertSame($this->managerA->id, PanelPushSubscription::query()->sole()->panel_user_id);
+        app(PanelLeads::class)->record($this->brandA->id, ['name' => 'Yeni Yonca', 'phone' => '0536 000 22 33'], 'call');
+        Queue::assertPushed(SendPanelPush::class, fn (SendPanelPush $job): bool => $job->panelUserId === $this->managerA->id);
+
+        $items = $this->getJson($this->url('/bildirim/son'))->assertOk()->json('items');
+        $this->assertSame(['Yeni talep: Sessiz Sümbül, Çağrı', 'Yeni talep: Yeni Yonca, Çağrı'], array_slice(array_column($items, 'title'), -2));
+        $this->assertSame([], $this->getJson($this->url('/bildirim/son?after='.end($items)['id']))->json('items'));
+
+        $this->asPanel($this->managerB)->getJson($this->url('/bildirim/son'))->assertOk()->assertJsonMissing(['title' => 'Yeni talep: Yeni Yonca, Çağrı']);
+        $this->postJson($this->url('/bildirim/abone-sil'), ['endpoint' => 'https://push.example.test/abc'])->assertOk();
+        $this->assertSame(1, PanelPushSubscription::query()->count(), 'another user cannot remove the device');
     }
 }

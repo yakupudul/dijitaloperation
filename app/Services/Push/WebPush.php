@@ -3,6 +3,7 @@
 namespace App\Services\Push;
 
 use App\Models\PushSubscription;
+use App\Panel\Models\PanelPushSubscription;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -29,7 +30,7 @@ final class WebPush
     }
 
     /** @return bool whether the push service accepted the push */
-    public function send(PushSubscription $subscription, string $urgency = 'high'): bool
+    public function send(PushSubscription|PanelPushSubscription $subscription, string $urgency = 'high'): bool
     {
         try {
             $response = Http::timeout(10)->withHeaders([

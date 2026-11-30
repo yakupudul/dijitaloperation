@@ -14,6 +14,7 @@ use App\Livewire\Panel\UsersPage;
 use App\Panel\Http\Controllers\PanelAuthController;
 use App\Panel\Http\Controllers\PanelDownloadController;
 use App\Panel\Http\Controllers\PanelImportController;
+use App\Panel\Http\Controllers\PanelPushController;
 use App\Panel\Http\Middleware\PanelAuthenticate;
 use Illuminate\Support\Facades\Route;
 
@@ -29,6 +30,10 @@ Route::domain((string) config('panel.domain'))->name('panel.')->group(function (
         Route::get('/sifre', [PanelAuthController::class, 'password'])->name('password');
         Route::post('/sifre', [PanelAuthController::class, 'updatePassword'])->name('password.store');
         Route::post('/marka', [PanelAuthController::class, 'brand'])->name('brand');
+        Route::get('/bildirim/anahtar', [PanelPushController::class, 'key'])->name('push.key');
+        Route::post('/bildirim/abone', [PanelPushController::class, 'subscribe'])->middleware('throttle:20,1')->name('push.subscribe');
+        Route::post('/bildirim/abone-sil', [PanelPushController::class, 'unsubscribe'])->name('push.unsubscribe');
+        Route::get('/bildirim/son', [PanelPushController::class, 'latest'])->name('push.latest');
         Route::get('/dosya/{file}', [PanelDownloadController::class, 'file'])->whereNumber('file')->middleware(PanelAuthenticate::class.':files.view')->name('file');
         Route::get('/disa-aktar/adaylar', [PanelDownloadController::class, 'export'])->middleware(PanelAuthenticate::class.':manager')->name('export.leads');
 

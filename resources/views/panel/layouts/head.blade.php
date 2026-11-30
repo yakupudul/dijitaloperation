@@ -84,15 +84,39 @@
         state: 'none',
         init() {
             this.state = ('Notification' in window && 'serviceWorker' in navigator) ? Notification.permission : 'none';
+            if (this.state === 'granted') {
+                this.subscribe().catch(() => {});
+            }
+        },
+        key(base64) {
+            const padded = (base64 + '='.repeat((4 - base64.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/');
+            return Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
+        },
+        // Registers this device for notifications that arrive while the panel is closed.
+        async subscribe() {
+            await navigator.serviceWorker.register('/panel-sw.js');
+            const registration = await navigator.serviceWorker.ready;
+            if (! ('PushManager' in window)) {
+                return;
+            }
+            let subscription = await registration.pushManager.getSubscription();
+            if (! subscription) {
+                const { key } = await (await fetch('/bildirim/anahtar', { credentials: 'same-origin', headers: { Accept: 'application/json' } })).json();
+                subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: this.key(key) });
+            }
+            await fetch('/bildirim/abone', {
+                method: 'POST', credentials: 'same-origin', body: JSON.stringify(subscription.toJSON()),
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content || '' },
+            });
         },
         async allow() {
             try {
                 this.state = await Notification.requestPermission();
                 if (this.state === 'granted') {
-                    await navigator.serviceWorker.register('/panel-sw.js');
+                    await this.subscribe();
                 }
             } catch (error) {
-                this.state = 'none';
+                this.state = 'Notification' in window ? Notification.permission : 'none';
             }
         },
     });

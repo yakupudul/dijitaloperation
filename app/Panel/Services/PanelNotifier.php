@@ -2,8 +2,10 @@
 
 namespace App\Panel\Services;
 
+use App\Panel\Jobs\SendPanelPush;
 use App\Panel\Models\PanelMembership;
 use App\Panel\Models\PanelNotification;
+use App\Panel\Models\PanelPushSubscription;
 use App\Panel\Support\PanelContext;
 
 /** Writes the lines under the bell. Works without a signed-in brand user (site form, the agency's reply). */
@@ -43,5 +45,9 @@ final class PanelNotifier
         $row = new PanelNotification;
         $row->brand_id = $brandId;
         $row->fill(['panel_user_id' => $panelUserId, 'type' => $type, 'title' => mb_substr($title, 0, 190), 'url' => $url])->save();
+        // The user's phone hears it too when they allowed notifications on a device.
+        if (PanelPushSubscription::query()->where('panel_user_id', $panelUserId)->where('failures', '<', PanelPushSubscription::MAX_FAILURES)->exists()) {
+            SendPanelPush::dispatch($panelUserId);
+        }
     }
 }
