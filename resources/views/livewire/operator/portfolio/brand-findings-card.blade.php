@@ -10,6 +10,7 @@
     $lastVowel = (string) (end($vowels[0]) ?: 'e');
     $in = (preg_match('/[çfhkpsştÇFHKPSŞT]$/u', (string) $short) === 1 ? 't' : 'd').(preg_match('/[aıouAIOU]/u', $lastVowel) === 1 ? 'a' : 'e');
     $day = fn ($at): string => $at ? $at->timezone('Europe/Istanbul')->locale('tr')->isoFormat('D MMMM') : '';
+    $languageNames = ['tr' => 'Türkçe', 'en' => 'İngilizce', 'de' => 'Almanca', 'ar' => 'Arapça', 'ru' => 'Rusça', 'fr' => 'Fransızca'];
 @endphp
 {{-- Bulgular (Marka Düzeni 2.1 / 2.2): the approved brand page prototype. Nothing is drawn until the brand has had its first look. --}}
 <div data-brand-findings>
@@ -209,6 +210,26 @@ Senden: {{ $job['needs'] }}@endif</span>
                     </div>
                 </div>
             @endif
+
+            {{-- Marka kuralları kapısı: what binds this brand and what the rules turned away. --}}
+            <div class="border-t border-gray-100 pt-5 text-[13px] text-gray-500 dark:border-gray-800 dark:text-gray-400" data-brand-rules x-data="{ open: false }">
+                <p>
+                    <span class="font-medium text-gray-900 dark:text-white">Bu markanın kuralları.</span>
+                    @if ($page['rules']['languages'] !== []) Site dili {{ implode(', ', array_map(fn ($l) => $languageNames[$l] ?? $l, $page['rules']['languages'])) }}. @endif
+                    {{ count($page['rules']['forbidden']) > 0 ? count($page['rules']['forbidden']).' yasak ifade var.' : 'Yasak ifade tanımlı değil.' }}
+                    Kurala uymayan bulgu, iş, rapor satırı ve yazı fikri sana gelmeden elenir.
+                    @if ($page['rules']['refused']['count'] > 0)
+                        <button type="button" class="font-medium text-gray-900 underline decoration-gray-300 underline-offset-2 dark:text-white" x-on:click="open = !open" data-brand-rules-refused>Son 30 günde {{ $page['rules']['refused']['count'] }} öneri elendi</button>
+                    @endif
+                </p>
+                @if ($page['rules']['refused']['count'] > 0)
+                    <ul x-show="open" x-cloak class="mt-3 space-y-2">
+                        @foreach ($page['rules']['refused']['rows'] as $r)
+                            <li><span class="text-gray-900 dark:text-white">{{ $r['place'] }}, {{ $r['at']->timezone('Europe/Istanbul')->translatedFormat('j F') }}:</span> {{ \Illuminate\Support\Str::limit($r['subject'], 120) }} <span class="block">{{ $r['reason'] }}</span></li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
 
             {{-- Marka Düzeni 2.5: the brand's switch between the old row-producing order and the new one (findings + monthly session). --}}
             <div class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-gray-100 pt-5 dark:border-gray-800" data-new-order="{{ $brand->new_order_at ? '1' : '0' }}">

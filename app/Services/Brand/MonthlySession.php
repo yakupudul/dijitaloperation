@@ -52,6 +52,20 @@ final class MonthlySession
         if (count($lines) > self::MAX_LINES) {
             $errors['report_lines'] = 'Rapor bir sayfadır: en çok '.self::MAX_LINES.' satır.';
         }
+        $rules = app(BrandRules::class);
+        foreach ($jobs as $i => $job) {
+            if ((string) ($job['area'] ?? '') !== 'Mevzuat' && ($why = $rules->breach($brand, trim((string) ($job['title'] ?? '')).'. '.trim((string) ($job['plan'] ?? '')))) !== null) {
+                $rules->refused($brand, 'Oturum işi', (string) ($job['title'] ?? ''), $why);
+                $errors['jobs.'.$i.'.rules'] = 'İş '.($i + 1).': '.$why;
+            }
+        }
+        // The customer reads the report: its lines and opening note follow the brand's rules too.
+        foreach ([...array_map(fn (array $line): string => trim((string) ($line['what'] ?? '').' '.(string) ($line['result'] ?? '')), $lines), trim((string) ($data['client_note'] ?? ''))] as $i => $text) {
+            if (($why = $rules->breach($brand, $text)) !== null) {
+                $rules->refused($brand, 'Müşteri raporu', $text, $why);
+                $errors['report.'.$i.'.rules'] = 'Rapor satırı: '.$why;
+            }
+        }
         foreach ($jobs as $i => $job) {
             if (trim((string) ($job['title'] ?? '')) === '' || trim((string) ($job['evidence'] ?? '')) === '') {
                 $errors['jobs.'.$i] = 'Her işin title ve evidence alanı dolu olmalı (kanıtsız iş yazılmaz).';

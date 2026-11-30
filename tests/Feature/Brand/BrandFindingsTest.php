@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Brand;
 
+use App\Enums\DigitalAssetStatus;
 use App\Livewire\Operator\Portfolio\BrandFindingsCard;
 use App\Livewire\Operator\Workspace\BrandScorecardTab;
 use App\Mcp\Tools\BrandFindings;
@@ -9,6 +10,8 @@ use App\Models\AgencySetting;
 use App\Models\Brand;
 use App\Models\BrandBaseline;
 use App\Models\BrandFinding;
+use App\Models\ComplianceRule;
+use App\Models\DigitalAsset;
 use App\Models\Suggestion;
 use App\Models\User;
 use App\Services\Brand\Findings;
@@ -155,5 +158,28 @@ class BrandFindingsTest extends TestCase
         MoxiTools::callMcp(BrandFindings::class, ['action' => 'save', 'brand_id' => $this->brand->id, 'id' => $page['costly']->id, 'area' => 'Google Ads',
             'title' => 'Reklam harcaması dönüşüm saymıyor', 'evidence' => 'Etiket düzeldi', 'monthly_cost' => 0]);
         $this->assertNull(app(Findings::class)->page($this->brand)['costly']);
+    }
+
+    public function test_a_proposal_that_breaks_a_rule_of_the_brand_is_turned_away_and_counted(): void
+    {
+        ComplianceRule::query()->create(['pack_id' => 'brand:'.$this->brand->id, 'rule_key' => 'brand_karin_germe', 'kind' => 'forbidden_phrase', 'label' => 'Karın germe yok',
+            'patterns' => ['karın germe'], 'message' => 'Bu markada karın germe yazılmaz.', 'severity' => 'high', 'active' => true, 'origin' => 'operator']);
+        DigitalAsset::factory()->create(['brand_id' => $this->brand->id, 'type' => 'website', 'domain' => 'demiderm.test', 'primary_url' => 'https://demiderm.test', 'status' => DigitalAssetStatus::Active, 'languages' => ['en']]);
+
+        $no = MoxiTools::callMcp(BrandFindings::class, ['action' => 'save', 'brand_id' => $this->brand->id, 'area' => 'İçerik', 'title' => 'Karın germe için yeni bir sayfa açılmalı', 'evidence' => 'Ayda 400 arama']);
+        $this->assertStringContainsString('yasak ifadesi', $no);
+        $other = MoxiTools::callMcp(BrandFindings::class, ['action' => 'save', 'brand_id' => $this->brand->id, 'area' => 'İçerik', 'title' => 'Burun estetiği için içerik eksik', 'evidence' => 'Ayda 900 arama', 'plan' => 'Türkçe bir sayfa yazarım.']);
+        $this->assertStringContainsString('Türkçe içerik önerilmez', $other);
+        $this->assertSame(0, BrandFinding::query()->count());
+
+        MoxiTools::callMcp(BrandFindings::class, ['action' => 'save', 'brand_id' => $this->brand->id, 'area' => 'Web sitesi', 'title' => 'Ana sayfada "karın germe" yazısı duruyor', 'evidence' => 'demiderm.test', 'plan' => 'Yazıyı kaldırırım.']);
+        MoxiTools::callMcp(BrandFindings::class, ['action' => 'save', 'brand_id' => $this->brand->id, 'area' => 'Mevzuat', 'title' => 'Sitede karın germe ifadesi geçiyor', 'evidence' => 'demiderm.test/hizmetler']);
+        $this->assertSame(2, BrandFinding::query()->count(), 'a finding that reports the phrase can name it');
+
+        $session = MoxiTools::callMcp(BrandFindings::class, ['action' => 'session', 'brand_id' => $this->brand->id, 'summary' => 'Ay iyi geçti, 120 tık.',
+            'jobs' => [['title' => 'Hizmet sayfalarını güncelle', 'evidence' => '4 sayfa']], 'report_lines' => [['what' => 'Karın germe sayfası hazırlandı', 'result' => 'Yayında']]]);
+        $this->assertStringContainsString('Rapor satırı', $session);
+
+        Livewire::test(BrandFindingsCard::class, ['brandId' => $this->brand->id])->assertSee('Site dili İngilizce')->assertSee('1 yasak ifade var')->assertSee('Son 30 günde 3 öneri elendi');
     }
 }

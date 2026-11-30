@@ -39,6 +39,17 @@ final class Findings
         if ($kind === 'finding' && trim((string) ($data['evidence'] ?? '')) === '') {
             $errors['evidence'] = 'Bulgu kanıtsız yazılmaz: evidence alanına sayıyı ya da adresi yaz.';
         }
+        // Marka kuralları kapısı: a proposal that breaks a rule of the brand is not written. "Mevzuat" findings report such
+        // things, so they pass.
+        $area = trim((string) ($data['area'] ?? ''));
+        if ($errors === [] && in_array($kind, ['finding', 'task'], true) && $area !== 'Mevzuat') {
+            $rules = app(BrandRules::class);
+            $why = $rules->breach($brand, $title.'. '.trim((string) ($data['plan'] ?? '')));
+            if ($why !== null) {
+                $rules->refused($brand, 'Bulgu', $title, $why);
+                $errors['rules'] = $why.' Öneriyi markanın kuralına uygun yaz.';
+            }
+        }
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
         }
@@ -105,7 +116,7 @@ final class Findings
     /**
      * The brand page's sections.
      *
-     * @return array{live: Collection<int, BrandFinding>, costly: ?BrandFinding, tasks: Collection<int, BrandFinding>, untouched: Collection<int, BrandFinding>, unseen: Collection<int, BrandFinding>, done: Collection<int, BrandFinding>, open: int, any: bool}
+     * @return array{live: Collection<int, BrandFinding>, costly: ?BrandFinding, tasks: Collection<int, BrandFinding>, untouched: Collection<int, BrandFinding>, unseen: Collection<int, BrandFinding>, done: Collection<int, BrandFinding>, open: int, any: bool, rules: array<string, mixed>}
      */
     public function page(Brand $brand): array
     {
@@ -123,6 +134,7 @@ final class Findings
             'done' => $rows->filter(fn (BrandFinding $r): bool => in_array($r->kind, ['finding', 'task'], true) && $r->status === 'done')->sortByDesc('resolved_at')->values(),
             'open' => $rows->filter(fn (BrandFinding $r): bool => $r->kind === 'finding' && $r->status === 'open')->count(),
             'any' => $rows->isNotEmpty(),
+            'rules' => app(BrandRules::class)->of($brand) + ['refused' => app(BrandRules::class)->refusals($brand)],
         ];
     }
 

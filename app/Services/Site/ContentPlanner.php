@@ -19,6 +19,7 @@ use App\Models\Query;
 use App\Models\Suggestion;
 use App\Models\User;
 use App\Services\Brand\BrandFacts;
+use App\Services\Brand\BrandRules;
 use App\Services\Compliance\BriefCompliance;
 use App\Services\Compliance\ForbiddenTerms;
 use App\Services\Epicrisis\Epicrisis;
@@ -227,6 +228,8 @@ final class ContentPlanner
     {
         return $siteLanguage !== 'tr' && TopicFit::turkish($title);
     }
+
+    public const string OTHER_LANGUAGE = 'başlık sitenin dilinde değil';
 
     public const string OTHER_SUBJECT = 'güncellenecek sayfa başka konuda';
 
@@ -459,6 +462,9 @@ final class ContentPlanner
                     $notes[$candidate['id']] = ['rejected_title' => (string) ($item['title'] ?? ''), 'why' => $reason];
 
                     continue;
+                }
+                if ($reason === self::OTHER_LANGUAGE) {
+                    app(BrandRules::class)->refused($brand, 'Yazı fikri', (string) ($item['title'] ?? ''), 'Başlık sitenin dilinde değil.');
                 }
                 $dropped[$reason] = ($dropped[$reason] ?? 0) + 1;
             }
@@ -978,7 +984,7 @@ final class ContentPlanner
         }
         // A site written in another language never gets a Turkish title (busranurozger.com is English only).
         if (self::wrongLanguageTitle($title, $language ?? self::mainLanguage($site))) {
-            return 'başlık sitenin dilinde değil';
+            return self::OTHER_LANGUAGE;
         }
         $row = $candidate['row'];
         $page = $candidate['page'];
