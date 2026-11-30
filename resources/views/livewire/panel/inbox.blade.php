@@ -259,11 +259,11 @@
                             <span class="min-w-0 flex-1">
                                 <span class="flex items-baseline gap-2">
                                     <span @class(['min-w-0 flex-1 truncate text-sm text-gray-900', 'font-semibold' => $row->handled_at === null, 'font-medium' => $row->handled_at !== null])>{{ $title }}</span>
-                                    <time class="shrink-0 text-xs tabular-nums text-gray-500">{{ $when($time) }}</time>
+                                    <time class="shrink-0 text-[13px] tabular-nums text-gray-500">{{ $when($time) }}</time>
                                 </span>
                                 <span class="mt-0.5 block truncate text-[13px] text-gray-500">{{ $preview }}</span>
                                 @if ($isChat)
-                                    <span class="mt-1 block text-xs text-gray-500">{{ $row->person_id ? 'Aday, '.PanelStages::label($row->person?->stage) : 'Eski sohbet' }}</span>
+                                    <span class="mt-1 block text-[13px] text-gray-500">{{ $row->person_id ? 'Aday, '.PanelStages::label($row->person?->stage) : 'Eski sohbet' }}</span>
                                 @endif
                             </span>
                         </button>
@@ -324,7 +324,7 @@
                                     @php($sent = $message->sent_at->timezone($tz))
                                     @if ($day !== $sent->format('Y-m-d'))
                                         @php($day = $sent->format('Y-m-d'))
-                                        <p class="py-2 text-center text-xs text-gray-500">{{ $sent->translatedFormat('j F Y') }}</p>
+                                        <p class="py-2 text-center text-[13px] text-gray-500">{{ $sent->translatedFormat('j F Y') }}</p>
                                     @endif
                                     <div @class(['flex', 'justify-end' => $message->outgoing]) wire:key="m-{{ $message->id }}">
                                         <p @class(['max-w-[82%] whitespace-pre-line break-words rounded-2xl px-3 py-2 text-sm leading-5', 'bg-white text-gray-900 ring-1 ring-gray-200' => ! $message->outgoing, 'bg-brand-100 text-gray-900' => $message->outgoing])>{{ $message->body }}<time class="ml-2 inline-block align-bottom text-[11px] tabular-nums text-gray-500">{{ $sent->format('H:i') }}</time></p>

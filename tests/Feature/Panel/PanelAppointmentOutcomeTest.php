@@ -345,4 +345,16 @@ final class PanelAppointmentOutcomeTest extends PanelTestCase
         $bell->call('togglePush', 'lead')->call('togglePush', 'nothing')->assertStatus(422);
         $this->assertNull($this->managerA->fresh()->push_muted);
     }
+
+    public function test_the_team_page_shows_what_each_user_carries(): void
+    {
+        $sales = $this->member($this->brandA, 'yuk@example.test', role: 'Satış');
+        $this->personA->forceFill(['assigned_user_id' => $sales->id])->save();
+        $this->person($this->brandA->id, 'Sahipsiz Sardunya', PanelStages::NEW, null);
+        PanelReminder::withoutGlobalScopes()->forceCreate(['brand_id' => $this->brandA->id, 'person_id' => $this->personA->id, 'panel_user_id' => $sales->id, 'created_by' => $sales->id, 'title' => 'Ara', 'due_at' => now()->subDay()]);
+        $this->enter($this->managerA, $this->brandA);
+
+        Livewire::test(UsersPage::class)->assertSee('1 açık aday')->assertSee('1 hatırlatma gecikti')->assertSee('Açık iş yok')
+            ->assertSee('1 açık adayın ilgileneni yok');
+    }
 }

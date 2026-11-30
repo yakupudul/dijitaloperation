@@ -98,15 +98,22 @@
         </form>
     @endif
 
+    @if ($unassigned > 0)
+        <p class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-gray-200 px-4 py-3 text-sm text-gray-800" data-panel-unassigned>
+            <span class="min-w-0 flex-1">{{ $unassigned }} açık adayın ilgileneni yok. Listeden seçip toplu olarak birine atayabilirsiniz.</span>
+            <a href="{{ route('panel.leads', ['kisi' => 'none']) }}" wire:navigate class="-my-2 py-2 font-medium text-gray-900 underline">Listeyi aç</a>
+        </p>
+    @endif
+
     <section class="card -mt-4 overflow-x-auto" data-panel-users>
         <table class="data-table table-stack">
-            <thead><tr><th>Ad</th><th>Rol</th><th>Durum</th><th>Son giriş</th><th></th></tr></thead>
+            <thead><tr><th>Ad</th><th>Rol</th><th>Üzerindeki işler</th><th>Durum</th><th>Son giriş</th><th></th></tr></thead>
             <tbody>
                 @foreach ($rows as $row)
                     <tr wire:key="member-{{ $row->id }}">
                         <td>
                             <span class="block font-medium text-gray-900">{{ $row->user->name }}</span>
-                            <span class="block text-xs text-gray-500">{{ $row->user->email }}</span>
+                            <span class="block text-[13px] text-gray-500">{{ $row->user->email }}</span>
                         </td>
                         <td data-label="Rol">
                             @if ($row->is_manager)
@@ -118,8 +125,16 @@
                                 </select>
                             @endif
                         </td>
+                        <td data-label="Üzerindeki işler" class="text-[13px] text-gray-700" data-panel-load>
+                            @php($mine = $load[$row->panel_user_id] ?? ['open' => 0, 'late' => 0])
+                            @if ($mine['open'] === 0 && $mine['late'] === 0)
+                                <span class="text-gray-500">Açık iş yok</span>
+                            @else
+                                <a href="{{ route('panel.leads', ['kisi' => $row->panel_user_id]) }}" wire:navigate class="font-medium text-gray-900 underline decoration-gray-300 underline-offset-2">{{ $mine['open'] }} açık aday</a>@if ($mine['late'] > 0)<span class="block text-error-600">{{ $mine['late'] }} hatırlatma gecikti</span>@endif
+                            @endif
+                        </td>
                         <td data-label="Durum"><x-ta.pill :tone="$row->is_active && $row->user->is_active ? 'ok' : 'info'">{{ $row->is_active && $row->user->is_active ? 'Girebilir' : 'Kapalı' }}</x-ta.pill></td>
-                        <td data-label="Son giriş" class="whitespace-nowrap text-xs tabular-nums text-gray-500">{{ $row->user->last_login_at?->timezone('Europe/Istanbul')->format('d.m.Y H:i') ?? 'Henüz girmedi' }}</td>
+                        <td data-label="Son giriş" class="whitespace-nowrap text-[13px] tabular-nums text-gray-500">{{ $row->user->last_login_at?->timezone('Europe/Istanbul')->format('d.m.Y H:i') ?? 'Henüz girmedi' }}</td>
                         <td>
                             <div class="flex justify-end gap-1.5">
                                 <button type="button" wire:click="renew({{ $row->id }})" wire:confirm="{{ $row->user->name }} için yeni bir geçici şifre verilsin mi? Eski şifresi çalışmaz olur." class="btn">Şifre ver</button>

@@ -218,12 +218,31 @@ final class UsersPage extends Component
             : "Merhaba {$first}, ".config('panel.name').' hesabınıza yeni bir marka eklendi. Aynı e-posta ve şifrenizle girebilirsiniz: '.route('panel.login');
     }
 
+    /**
+     * What each user carries right now: open leads in their name and reminders whose day has passed.
+     *
+     * @return array<int, array{open: int, late: int}>
+     */
+    private function load(): array
+    {
+        $open = PanelPerson::query()->whereNotNull('assigned_user_id')->whereIn('stage', PanelStages::open())->selectRaw('assigned_user_id, count(*) as n')->groupBy('assigned_user_id')->pluck('n', 'assigned_user_id');
+        $late = PanelReminder::query()->whereNull('done_at')->where('due_at', '<', now())->selectRaw('panel_user_id, count(*) as n')->groupBy('panel_user_id')->pluck('n', 'panel_user_id');
+        $load = [];
+        foreach ($open->keys()->merge($late->keys())->unique() as $userId) {
+            $load[(int) $userId] = ['open' => (int) ($open[$userId] ?? 0), 'late' => (int) ($late[$userId] ?? 0)];
+        }
+
+        return $load;
+    }
+
     public function render(): View
     {
         AccessRole::ensureDefaults();
 
         return view('livewire.panel.users', [
             'inviteText' => $this->inviteText(),
+            'load' => $this->load(),
+            'unassigned' => PanelPerson::query()->whereNull('assigned_user_id')->whereIn('stage', PanelStages::open())->count(),
             'rows' => PanelMembership::query()->with(['user', 'role:id,name'])->where('brand_id', $this->brandId())->orderByDesc('is_manager')->orderBy('id')->get(),
             'roles' => AccessRole::query()->where('scope', PanelPermissions::SCOPE_PANEL)->orderBy('id')->get()->filter(fn (AccessRole $role): bool => $this->mayGive($role))->values(),
             'me' => (int) $this->panelUser()->id,
