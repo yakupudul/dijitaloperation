@@ -9,6 +9,7 @@ use App\Models\BrandSession;
 use App\Models\GbpQueuedPost;
 use App\Models\Suggestion;
 use App\Services\Gbp\ReviewVoice;
+use App\Services\Marketing\AiReach;
 use App\Services\Site\SiteSuggestionTypes;
 use App\Support\SchemaState;
 use Carbon\CarbonImmutable;
@@ -76,6 +77,12 @@ final class ReportDraft
             ->whereBetween('publish_on', [$from->toDateString(), $to->toDateString()])->count() : 0;
         if ($posts > 0) {
             $lines[] = ['what' => 'İşletme profilinde '.$posts.' gönderi paylaşıldı', 'result' => ''];
+        }
+        // Counted for the 28 days that end with the reported month, so the line and the month say the same thing.
+        $reach = rescue(fn (): ?array => app(AiReach::class)->of($brand, $to->addDay()), null, false);
+        if (($reach['sessions'] ?? 0) > 0) {
+            $lines[] = ['what' => 'Yapay zekâ asistanlarından siteye '.$reach['sessions'].' ziyaret geldi', 'result' => implode(', ', array_map(fn (string $name, int $n): string => $name.' '.$n, array_keys($reach['by']), $reach['by']))
+                .($reach['previous'] > 0 ? '. Önceki dönem '.$reach['previous'].'.' : '')];
         }
         $numbers = [];
         foreach ((array) ($this->baseline->card($brand)['lines'] ?? []) as $line) {

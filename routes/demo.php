@@ -35,6 +35,7 @@ use App\Livewire\Demo\Portfolio\CustomersIndex;
 use App\Livewire\Demo\ProfilePage;
 use App\Livewire\Demo\SettingsPage;
 use App\Livewire\Operator\AiJobsPage;
+use App\Livewire\Operator\AiReach\AiReachPage;
 use App\Livewire\Operator\Assets\AnalyticsPage;
 use App\Livewire\Operator\Assets\SearchConsolePage;
 use App\Livewire\Operator\Calendar\CalendarPage;
@@ -136,6 +137,7 @@ Route::middleware(['web', 'auth', EnsureDemoAppAccess::class])
         Route::livewire('/cep', PocketPage::class)->name('operator.pocket');
         Route::livewire('/hedef', GoalPage::class)->name('operator.goal');
         Route::livewire('/teslim', DeliveryPage::class)->name('operator.delivery');
+        Route::livewire('/yapay-zeka-gorunurlugu', AiReachPage::class)->name('operator.ai-reach');
         Route::livewire('/bugun', Dashboard::class)->name('operator.today');
         Route::livewire('/portfoy', PortfolioPage::class)->name('operator.portfolio');
 

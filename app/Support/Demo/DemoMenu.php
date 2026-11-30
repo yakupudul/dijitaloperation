@@ -68,6 +68,7 @@ final class DemoMenu
                     $child($tr ? 'İşletme profilleri' : 'Business profiles', 'operator.gbp-desk', $tr ? 'Kanallar' : 'Channels'),
                     $child('Google Ads', 'operator.google-ads-desk', $tr ? 'Kanallar' : 'Channels'),
                     $child($tr ? 'Meta reklamları' : 'Meta ads', 'operator.meta-desk', $tr ? 'Kanallar' : 'Channels'),
+                    $child($tr ? 'Yapay zekâ görünürlüğü' : 'AI reach', 'operator.ai-reach', $tr ? 'Kanallar' : 'Channels'),
                 ], ['operator.brand', 'operator.customers', 'operator.customer', 'operator.customer.create', 'operator.customer.edit', 'operator.website', 'operator.work',
                     'operator.gbp-posts', 'operator.gbp-branch-pages', 'operator.gbp-profile-fields', 'operator.gbp-photos', 'operator.gbp-reviews', 'operator.gbp',
                     'operator.google-ads-terms', 'operator.google-ads-changes', 'operator.google-ads-ads', 'operator.google-ads-measurement', 'operator.google-ads-services', 'operator.google-ads.overview',
