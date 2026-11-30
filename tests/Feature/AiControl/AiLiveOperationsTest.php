@@ -162,6 +162,10 @@ final class AiLiveOperationsTest extends TestCase
         // No poll of its own: the top bar's one pulse refreshes it; idle work does not ask for the fast pulse.
         Livewire::test(AiLiveIndicator::class)->assertDontSee('AI ·')->assertSeeHtml('header-pulse')->assertDontSeeHtml('wire:poll')->assertNotDispatched('header-pulse-busy');
 
+        $background = $this->liveRow(['label' => 'Gece denetimi', 'user_id' => null]);
+        Livewire::test(AiLiveIndicator::class)->assertSee('Gece denetimi')->assertNotDispatched('header-pulse-busy');
+        $background->delete();
+
         $this->liveRow(['label' => 'AI ile planla · hizmetler', 'user_id' => $this->admin->id, 'subject' => 'Diş sağlığı']);
         $this->liveRow(['status' => AiLiveOperation::FAILED, 'label' => 'Rakip analizi', 'error' => 'Sağlayıcı yanıtı: HTTP 529', 'finished_at' => now(), 'duration_ms' => 4200]);
 

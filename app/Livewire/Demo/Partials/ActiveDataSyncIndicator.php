@@ -18,7 +18,8 @@ final class ActiveDataSyncIndicator extends Component
     {
         $query = CollectionRun::query()->select(['id', 'digital_asset_id', 'status', 'metadata', 'request_context', 'last_activity_at', 'requested_by_user_id'])->whereIn('status', ['queued', 'running', 'retrying', 'cancellation_requested']);
         $count = auth()->check() ? (clone $query)->count() : 0;
-        if ($count > 0) {
+        // Fast pulse only for a pull the operator asked for; scheduled pulls keep the calm pace.
+        if ($count > 0 && (clone $query)->where('requested_by_user_id', auth()->id())->exists()) {
             $this->dispatch('header-pulse-busy');
         }
         $runs = $count > 0 ? $query->with([

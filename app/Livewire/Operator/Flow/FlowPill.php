@@ -27,9 +27,6 @@ final class FlowPill extends Component
         } catch (Throwable $error) {
             report($error);
         }
-        if ($counts['run'] > 0) {
-            $this->dispatch('header-pulse-busy');
-        }
 
         return view('livewire.operator.flow.flow-pill', ['counts' => $counts]);
     }

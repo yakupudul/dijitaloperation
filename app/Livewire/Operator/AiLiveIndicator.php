@@ -39,7 +39,8 @@ final class AiLiveIndicator extends Component
     public function render(AiLiveOperations $live): View
     {
         $running = auth()->check() ? $live->running() : new EloquentCollection;
-        if ($running->isNotEmpty()) {
+        // The fast pulse is for work the operator started and is waiting on; the autopilot runs all day and keeps the calm pace.
+        if ($running->contains(fn (AiLiveOperation $row): bool => (int) $row->user_id === (int) auth()->id())) {
             $this->dispatch('header-pulse-busy');
         }
         $this->announceFinished($live, $running);
