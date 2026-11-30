@@ -72,6 +72,7 @@ use App\Livewire\Operator\Meta\CampaignPage as MetaCampaignPage;
 use App\Livewire\Operator\Meta\DeskPage as MetaDeskPage;
 use App\Livewire\Operator\Meta\OverviewPage as MetaOverviewPage;
 use App\Livewire\Operator\Meta\StrategyPage as MetaStrategyPage;
+use App\Livewire\Operator\Pocket\PocketPage;
 use App\Livewire\Operator\Portfolio\BrandSetupPage;
 use App\Livewire\Operator\Portfolio\BrandShow;
 use App\Livewire\Operator\Portfolio\PortfolioPage;
@@ -130,6 +131,7 @@ Route::middleware(['web', 'auth', EnsureDemoAppAccess::class])
         // Arayüz kararı (2026-11-17): the home screen is Bugün (brands by urgency); the decision box moved to /onay.
         Route::livewire('/', TodayPage::class)->name('operator.dashboard');
         Route::livewire('/onay', KomutaPage::class)->name('operator.komuta');
+        Route::livewire('/cep', PocketPage::class)->name('operator.pocket');
         Route::livewire('/bugun', Dashboard::class)->name('operator.today');
         Route::livewire('/portfoy', PortfolioPage::class)->name('operator.portfolio');
 

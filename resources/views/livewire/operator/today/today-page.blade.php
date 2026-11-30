@@ -21,6 +21,7 @@
             </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+            <a href="{{ route('operator.pocket') }}" wire:navigate class="btn-primary sm:hidden" data-today-pocket>Cep görünümü</a>
             <a href="{{ route('operator.komuta') }}" wire:navigate class="btn" title="Silme, giden mesaj, yorum yanıtı gibi onayını bekleyen işler">Onay kutusu</a>
             <a href="{{ route('operator.calendar') }}" wire:navigate class="btn">Yapılacaklar</a>
         </div>
