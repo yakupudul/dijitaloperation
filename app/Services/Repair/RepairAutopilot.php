@@ -3,11 +3,15 @@
 namespace App\Services\Repair;
 
 use App\Ai\Agents\Site\RepairReviewAgent;
+use App\Models\AgencySetting;
 use App\Models\Brand;
 use App\Models\Suggestion;
 use App\Models\User;
+use App\Services\BrandSetup\BrandAutofill;
 use App\Services\Compliance\ForbiddenTerms;
 use App\Services\Site\SiteAi;
+use App\Support\SchemaState;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -32,7 +36,62 @@ final class RepairAutopilot
     /** Rows one nightly job reads at most. */
     public const int PER_RUN = 75;
 
+    /** Kinds that go by themselves: site-only, logged and undoable. Profile, ads, redirects and page text never do. */
+    public const array AUTO_KINDS = [RepairDesk::SITE_FIELDS, RepairDesk::IMAGE_ALT, RepairDesk::WEB_FIX];
+
+    /** Hours a low-risk row that passed the check waits for the operator before it goes by itself. */
+    public const int AUTO_AFTER_HOURS = 48;
+
+    /** Nothing goes by itself before this moment: the operator gets the same two days for the rows already waiting. */
+    public const string AUTO_FROM = '2026-12-03 07:00:00';
+
+    /** Rows one automatic send takes at most. */
+    public const int AUTO_PER_RUN = 150;
+
     public function __construct(private readonly RepairDesk $desk) {}
+
+    public static function autoOn(): bool
+    {
+        return SchemaState::hasColumn('agency_settings', 'repair_auto_send') && (bool) (AgencySetting::query()->first()?->repair_auto_send ?? true);
+    }
+
+    /** @param  array<string, mixed>  $row a checked row (with `review`) */
+    public static function goesByItself(array $row): bool
+    {
+        return ($row['risk'] ?? null) === RepairDesk::LOW && in_array($row['kind'] ?? null, self::AUTO_KINDS, true)
+            && ($row['review']['verdict'] ?? null) === 'ok';
+    }
+
+    /**
+     * Karar bekleme süresi: a low-risk site row that passed the check and waited AUTO_AFTER_HOURS without the operator
+     * touching it goes through the desk's own approval (logged, undoable under Yapılanlar) in the system's name.
+     *
+     * @return array{sent: int}
+     */
+    public function autoSend(): array
+    {
+        if (! self::autoOn() || now()->lt(Carbon::parse(self::AUTO_FROM, 'Europe/Istanbul'))) {
+            return ['sent' => 0];
+        }
+        $due = now()->subHours(self::AUTO_AFTER_HOURS);
+        $ids = $this->checked('ok')->filter(fn (array $r): bool => self::goesByItself($r) && Carbon::parse((string) ($r['review']['at'] ?? 'now'))->lte($due))
+            ->take(self::AUTO_PER_RUN)->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        if ($ids === []) {
+            return ['sent' => 0];
+        }
+        Suggestion::query()->whereIn('id', $ids)->get()->each(fn (Suggestion $s) => $s->forceFill(['action' => array_merge((array) $s->action, ['auto_sent_at' => now()->toIso8601String()])])->save());
+
+        return ['sent' => (int) $this->desk->queueApproval($ids, BrandAutofill::systemUser())['applied']];
+    }
+
+    /** How many rows will go by themselves, and when the first one does (the daily strip says it). */
+    public function autoPending(Collection $ok): array
+    {
+        $rows = $ok->filter(fn (array $r): bool => self::goesByItself($r));
+        $first = $rows->min(fn (array $r): string => (string) ($r['review']['at'] ?? ''));
+
+        return ['count' => self::autoOn() ? $rows->count() : 0, 'at' => $rows->isNotEmpty() && filled($first) ? Carbon::parse($first)->addHours(self::AUTO_AFTER_HOURS)->max(Carbon::parse(self::AUTO_FROM, 'Europe/Istanbul')) : null];
+    }
 
     /** @param  array<string, mixed>  $row */
     public static function eligible(array $row): bool

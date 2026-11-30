@@ -2,6 +2,8 @@
 
 namespace App\Livewire\Operator\Repair;
 
+use App\Models\AgencySetting;
+use App\Services\Repair\RepairAutopilot;
 use App\Services\Work\DailySend;
 use App\Support\Roles;
 use Illuminate\Contracts\View\View;
@@ -33,6 +35,16 @@ final class DailySendStrip extends Component
         $this->message = 'Gönderim başladı; birkaç dakika içinde biter. Bu haftanın yazıları gününe zamanlanmış olarak, geriye dönük yazılar tarihli taslak olarak, gönderiler gününde, onarımlar "Yapılanlar"a gider.';
     }
 
+    /** Düşük riskli site onarımlarının iki gün sonra kendiliğinden gitmesi: aç / kapat. */
+    public function autoSend(bool $on): void
+    {
+        abort_unless(auth()->user()?->hasRole(Roles::ADMIN), 403);
+        $setting = AgencySetting::query()->first();
+        $setting?->forceFill(['repair_auto_send' => $on])->save();
+        $this->message = $on ? 'Düşük riskli site onarımları kontrolden geçtikten iki gün sonra kendiliğinden gider; hepsi Yapılanlar\'da geri alınabilir.'
+            : 'Kendiliğinden gönderim kapatıldı; onarımlar yalnız senin tıkınla gider.';
+    }
+
     public function placeholder(): string
     {
         return '<div class="rounded-[20px] bg-hero p-6 text-sm text-white/60">Günlük gönderim hazırlanıyor…</div>';
@@ -47,6 +59,7 @@ final class DailySendStrip extends Component
             'running' => $running,
             'progress' => $running ? DailySend::currentProgress() : null,
             'last' => Cache::get(DailySend::LAST_KEY),
+            'autoOn' => RepairAutopilot::autoOn(),
             'isAdmin' => (bool) auth()->user()?->hasRole(Roles::ADMIN),
         ]);
     }

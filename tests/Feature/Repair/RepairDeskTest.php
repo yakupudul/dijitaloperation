@@ -10,12 +10,14 @@ use App\Livewire\Demo\Dashboard;
 use App\Livewire\Demo\Portfolio\BrandsIndex;
 use App\Livewire\Operator\Repair\RepairDeskPage;
 use App\Livewire\Operator\Work\WorkPage;
+use App\Models\AgencySetting;
 use App\Models\Brand;
 use App\Models\CoreConnection;
 use App\Models\DigitalAsset;
 use App\Models\ExternalWriteAction;
 use App\Models\Page;
 use App\Models\Suggestion;
+use App\Services\Repair\RepairAutopilot;
 use App\Services\Repair\RepairDesk;
 use App\Services\Repair\RepairPreparer;
 use App\Services\Repair\RepairVerifier;
@@ -98,6 +100,34 @@ final class RepairDeskTest extends SiteTestCase
 
         app(RepairDesk::class)->reject([$one->id], $this->admin);
         $this->assertSame(2, OperatorMenu::counters()['operator.repair'], 'a decision drops the cached count at once');
+    }
+
+    public function test_a_low_risk_site_row_that_passed_the_check_goes_by_itself_after_two_days_unless_switched_off(): void
+    {
+        Queue::fake();
+        $this->travelTo('2026-12-10 09:00:00');
+        $alts = $this->suggestion('Alt metin', 'image_alt', ['site_id' => $this->site->id, 'images' => [['image_id' => 7, 'file' => 'implant.jpg', 'alt' => 'İmplant tedavisi']]]);
+        $location = DigitalAsset::factory()->create(['brand_id' => $this->brand->id, 'type' => 'google_business_profile', 'name' => 'Panorama Çankaya']);
+        $profile = $this->suggestion('Açıklama', 'gbp_description', ['current' => 'Eski', 'proposed' => 'Yeni açıklama metni.'], ['channel' => 'maps', 'target_type' => 'gbp', 'target_id' => $location->id]);
+        $autopilot = app(RepairAutopilot::class);
+        $rows = $autopilot->rows()->keyBy('id');
+        $pass = fn ($suggestion, string $at) => $suggestion->forceFill(['action' => array_merge((array) $suggestion->action, [RepairAutopilot::KEY => [
+            'verdict' => 'ok', 'reason' => 'Uygun.', 'at' => $at, 'fingerprint' => RepairAutopilot::fingerprint($rows[$suggestion->id])]])])->save();
+        $pass($alts, now()->subHours(20)->toIso8601String());
+        $pass($profile, now()->subDays(5)->toIso8601String());
+
+        $this->assertSame(['sent' => 0], $autopilot->autoSend(), 'two days are the operator\'s; a profile row never goes by itself');
+        $this->assertSame(1, $autopilot->autoPending($autopilot->checked('ok'))['count']);
+
+        $this->travel(30)->hours();
+        $setting = AgencySetting::query()->firstOrCreate([], ['agency_name' => 'Moximu']);
+        $setting->forceFill(['repair_auto_send' => false])->save();
+        $this->assertSame(['sent' => 0], $autopilot->autoSend(), 'switched off');
+        $setting->forceFill(['repair_auto_send' => true])->save();
+        $this->assertSame(['sent' => 1], $autopilot->autoSend());
+        Queue::assertPushed(ApproveRepairRowsJob::class, fn (ApproveRepairRowsJob $job): bool => $job->ids === [$alts->id]);
+        $this->assertNotNull(data_get($alts->fresh()->action, 'auto_sent_at'));
+        $this->assertSame(['sent' => 0], $autopilot->autoSend(), 'a queued row is not sent twice');
     }
 
     public function test_page_filters_approves_and_lists_undoable_writes(): void

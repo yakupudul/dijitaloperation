@@ -79,6 +79,7 @@ class AgencySetting extends Model
             'week_starts_on' => 'string',
             'analytical_date_range' => 'string',
             'mail_enabled' => 'boolean',
+            'repair_auto_send' => 'boolean',
             'away_until' => 'date',
             'mail_port' => 'integer',
             'mail_password' => 'encrypted',

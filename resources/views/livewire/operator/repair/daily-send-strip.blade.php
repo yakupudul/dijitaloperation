@@ -34,6 +34,21 @@
         @if (($summary['content_preparing'] ?? 0) > 0)
             <p class="mt-2 text-[13px] text-white/60" data-daily-preparing>{{ $n($summary['content_preparing']) }} yazı daha yazılıyor ya da kontrol bekliyor (bütün markalar).</p>
         @endif
+        @if ($isAdmin)
+            <p class="mt-2 text-[13px] text-white/60" data-daily-auto="{{ $autoOn ? 'on' : 'off' }}">
+                @if ($autoOn)
+                    @if (($summary['repair_auto']['count'] ?? 0) > 0)
+                        {{ $n($summary['repair_auto']['count']) }} düşük riskli site onarımı sen dokunmazsan kendiliğinden gider{{ $summary['repair_auto']['at'] ? ' (ilki '.$summary['repair_auto']['at']->timezone('Europe/Istanbul')->locale('tr')->isoFormat('D MMMM HH:mm').')' : '' }}; hepsi Yapılanlar'da geri alınır.
+                    @else
+                        Düşük riskli site onarımları kontrolden iki gün sonra kendiliğinden gider; hepsi Yapılanlar'da geri alınır.
+                    @endif
+                    <button type="button" wire:click="autoSend(false)" class="ml-1 text-white underline underline-offset-2">Kapat</button>
+                @else
+                    Kendiliğinden gönderim kapalı: onarımlar yalnız senin tıkınla gider.
+                    <button type="button" wire:click="autoSend(true)" class="ml-1 text-white underline underline-offset-2">Aç</button>
+                @endif
+            </p>
+        @endif
         @if ($running && is_array($progress))
             @php $percent = $progress['total'] > 0 ? (int) min(100, round($progress['done'] * 100 / $progress['total'])) : 0; @endphp
             <div class="mt-4 space-y-1.5" data-daily-progress="{{ $progress['done'] }}/{{ $progress['total'] }}">

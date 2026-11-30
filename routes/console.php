@@ -100,6 +100,7 @@ use App\Services\Ownership\OwnershipIntegrity;
 use App\Services\Portfolio\BrandCandidateBuilder;
 use App\Services\Queries\QueryNotifier;
 use App\Services\Queries\QueryPoolScope;
+use App\Services\Repair\RepairAutopilot;
 use App\Services\Sales\LeadIntake;
 use App\Services\Sales\LeadResearcher;
 use App\Services\Sales\SalesBrain;
@@ -1522,6 +1523,10 @@ Schedule::command('moxdop:repair:autopilot')
     ->withoutOverlapping(30)
     ->when(fn (): bool => AiBudget::automaticAllowed(AiRouteKeys::REPAIR_REVIEW))
     ->name('repair-autopilot');
+
+// Karar bekleme süresi: low-risk site rows that passed the check two days ago and were not touched go by themselves.
+Schedule::call(fn () => app(RepairAutopilot::class)->autoSend())
+    ->dailyAt('07:40')->timezone('Europe/Istanbul')->name('repair-auto-send')->withoutOverlapping(30);
 
 // Reklam hesabı harcama kuralı (yakup 2026-10-20 / 2026-11-07): dormant_days (30) without spend, or paused as the
 // customer's decision, and the account is Pasif: its open work goes quiet, nobody is asked; it opens again by itself
