@@ -31,6 +31,7 @@
                 <x-ta.metric-card label="Sırada bekleyen" :value="$live['queued']->count()" />
                 <x-ta.metric-card label="Bugün biten" :value="$live['today']['done']" :delta="$live['today']['failed'] > 0 ? $live['today']['failed'].' hata' : null" tone="critical" />
                 <x-ta.metric-card label="Maliyet, bugün / bu ay" :value="$usd($live['today']['cost'])" :hint="'Bu ay '.$usd($monthSpend)" data-ai-remaining>
+                    @if ($ledger !== '')<p class="text-gray-500" data-ai-ledger>Bu kart yalnız ekranların kendi çağrılarıdır. {{ $ledger }}</p>@endif
                     <p @class(['text-error-600 dark:text-error-400' => $remaining <= 0, 'text-gray-500' => $remaining > 0])>Kalan bakiye: {{ $usd($remaining) }} (bütçe {{ $usd($monthlyBudget) }})</p>
                     <p @class(['mt-0.5', 'font-medium text-error-600 dark:text-error-400' => $capHit, 'text-gray-500' => ! $capHit]) data-ai-auto-budget>
                         Bugün tüm AI: {{ $usd($autoSpend) }} / {{ $autoBudget > 0 ? $usd($autoBudget) : 'sınırsız' }}@if ($capHit), tavan doldu, ücretli AI yarına kadar durdu (Claude işleri sürer) @endif

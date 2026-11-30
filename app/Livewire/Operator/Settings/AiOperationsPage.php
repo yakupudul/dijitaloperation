@@ -13,6 +13,7 @@ use App\Services\Ai\AiCredits;
 use App\Services\Ai\AiLiveOperations;
 use App\Services\Ai\AiRouteResolver;
 use App\Services\Ai\AiSchedule;
+use App\Services\Ai\AiSpendLedger;
 use App\Services\AiJobs\AiJobTracker;
 use App\Services\AiTasks\AiTaskQueue;
 use App\Services\Operator\AgencySettingService;
@@ -226,7 +227,7 @@ final class AiOperationsPage extends Component
 
         $liveRows = $detail === null ? $this->live($live) : null;
 
-        return view('livewire.operator.settings.ai-operations', ['rows' => $rows, 'detail' => $detail, 'live' => $liveRows, 'monthSpend' => $aiBudget->monthSpend(),
+        return view('livewire.operator.settings.ai-operations', ['rows' => $rows, 'detail' => $detail, 'live' => $liveRows, 'monthSpend' => $aiBudget->monthSpend(), 'ledger' => rescue(fn (): string => app(AiSpendLedger::class)->line(), '', true),
             'monthlyBudget' => $aiBudget->monthlyBudget(),
             'costs' => $detail === null ? $aiBudget->breakdown(in_array($this->costHours, [24, 168], true) ? $this->costHours : 24) : [],
             'autoSpend' => $aiBudget->dailySpend(), 'autoBudget' => $aiBudget->dailyBudget(), 'remaining' => max(0.0, $aiBudget->monthlyBudget() - $aiBudget->monthSpend()),

@@ -11,12 +11,14 @@ use App\Mcp\Tools\SubmitResults;
 use App\Models\AiTask;
 use App\Models\McpToken;
 use App\Services\Ai\AiCredits;
+use App\Services\Ai\AiSpendLedger;
 use App\Services\AiTasks\AiBackupDrill;
 use App\Services\AiTasks\AiWorkers;
 use App\Services\AiTasks\ApiQueueWorker;
 use App\Services\AiTasks\McpCaller;
 use App\Services\Mcp\McpKeys;
 use App\Services\Site\SiteOperations;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
@@ -224,5 +226,25 @@ final class AiWorkersTest extends SiteTestCase
         Livewire::test(AiWorkersPage::class)->assertSee('son denemede cevap vermedi');
 
         Livewire::test(AiWorkersPage::class)->call('drill')->assertSee('Çalışabilir yedek: Claude API')->assertSee('Cevap verdi');
+    }
+
+    public function test_one_ledger_adds_the_queue_and_the_screens_own_calls_and_counts_subscription_work_as_jobs(): void
+    {
+        $n = 0;
+        $task = function (string $by, ?float $cost) use (&$n): void {
+            $row = $this->task(++$n);
+            DB::table('ai_tasks')->where('id', $row->id)->update(['status' => AiTask::DONE, 'completed_at' => now(), 'done_by' => $by, 'cost_usd' => $cost]);
+        };
+        $task('claude_api:claude-sonnet', 2.0);
+        $task('claude_mcp', null);
+        $task('claude_mcp', null);
+        DB::table('ai_usage_records')->insert(['agent' => 'QueryAgent', 'provider' => 'anthropic', 'model' => 'm', 'cost_usd' => 0.5, 'status' => 'ok', 'created_at' => now()]);
+
+        $ledger = app(AiSpendLedger::class)->month();
+        $this->assertSame(round(2.0 * $ledger['usd_try'], 2), $ledger['queue_try']);
+        $this->assertSame(round(0.5 * $ledger['usd_try'], 2), $ledger['calls_try']);
+        $this->assertSame(round($ledger['queue_try'] + $ledger['calls_try'], 2), $ledger['total_try']);
+        $this->assertSame(2, $ledger['subscription_jobs']);
+        Livewire::test(AiWorkersPage::class)->assertSee('Bu ay ücretli AI toplamı')->assertSee('Abonelikle yapılan 2 işin ek maliyeti yok');
     }
 }

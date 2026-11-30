@@ -20,6 +20,7 @@
                 <p class="mt-1 text-[13px] text-gray-500">{{ $waiting }} iş sırada; aşağıdan bir sağlayıcı bağla ya da duraklatılanı devam ettir.</p>
             @endif
         </div>
+        @if ($ledger !== '')<p class="basis-full border-t border-gray-100 pt-3 text-sm text-gray-700 dark:border-gray-800 dark:text-gray-300" data-ai-ledger>{{ $ledger }}</p>@endif
         <div class="basis-full border-t border-gray-100 pt-3 sm:flex sm:items-center sm:gap-3 dark:border-gray-800" data-ai-backups>
             <div class="min-w-0 flex-1">
                 @if ($backups !== [] && ($drill === null || $drill['ok']))
