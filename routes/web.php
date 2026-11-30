@@ -55,6 +55,7 @@ Route::post('/logout', [OperatorLoginController::class, 'destroy'])
 Route::get('/erisim/{token}', [AccessLinkController::class, 'show'])->middleware('throttle:60,1')->name('access-link');
 Route::post('/erisim/{token}', [AccessLinkController::class, 'store'])->middleware('throttle:20,1')->name('access-link.store');
 Route::get('/rapor/{token}', [BrandReportController::class, 'show'])->middleware('throttle:60,1')->name('brand-report');
+Route::get('/rapor/{token}/3-ay', [BrandReportController::class, 'quarter'])->middleware('throttle:60,1')->name('brand-report.quarter');
 Route::get('/baglanti-kaynaklari/{token}', [LinkSurveyController::class, 'show'])->middleware('throttle:60,1')->name('link-survey');
 Route::post('/baglanti-kaynaklari/{token}', [LinkSurveyController::class, 'store'])->middleware('throttle:20,1')->name('link-survey.store');
 // Google yorum kartı, müşteriye gönderilen imzalı bağlantı (giriş yok); yakup 2026-11-19.

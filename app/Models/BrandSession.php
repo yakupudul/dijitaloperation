@@ -23,7 +23,7 @@ class BrandSession extends Model
     protected function casts(): array
     {
         return ['summary' => 'encrypted', 'jobs' => 'encrypted:array', 'client_note' => 'encrypted', 'report_lines' => 'encrypted:array',
-            'numbers' => 'array', 'approved_at' => 'datetime', 'panel_published_at' => 'datetime', 'panel_hidden_lines' => 'array', 'panel_read_at' => 'datetime'];
+            'numbers' => 'array', 'auto' => 'boolean', 'approved_at' => 'datetime', 'panel_published_at' => 'datetime', 'panel_hidden_lines' => 'array', 'panel_read_at' => 'datetime'];
     }
 
     /** @return BelongsTo<Brand, $this> */

@@ -39,12 +39,40 @@
             </div>
         </section>
     @endif
+    {{-- Yorum sesi: what the reviews talked about in the last three full months. Shown only when a low-star topic exists. --}}
+    @if (($voice ?? null) !== null && collect($voice['topics'])->contains(fn ($t) => array_sum($t['low']) > 0))
+        <section class="mb-10" data-review-voice>
+            <div class="section-head">
+                <h3 class="section-title">Yorumlarda konular</h3>
+                <span class="text-[13px] text-gray-500">son üç ay, {{ $voice['reviews'] }} yorum</span>
+            </div>
+            @foreach ($voice['warnings'] as $warning)
+                <p class="mb-3 border-l-4 border-l-red-600 pl-3 text-sm text-gray-900 dark:text-white" data-review-voice-warning>{{ $warning }}</p>
+            @endforeach
+            <div class="card overflow-x-auto">
+                <table class="data-table w-full">
+                    <thead><tr><th class="text-left">Konu</th>@foreach ($voice['months'] as $m)<th class="text-right">{{ \Carbon\CarbonImmutable::parse($m.'-01')->locale('tr')->isoFormat('MMMM') }}</th>@endforeach<th class="text-right">Diğer yorumlarda</th></tr></thead>
+                    <tbody>
+                        @foreach ($voice['topics'] as $t)
+                            <tr>
+                                <td class="{{ $t['rising'] ? 'font-medium text-gray-900 dark:text-white' : '' }}">{{ $t['topic'] }}</td>
+                                @foreach ($t['low'] as $n)<td class="text-right tabular-nums {{ $n > 0 ? 'text-gray-900 dark:text-white' : 'text-gray-400' }}">{{ $n }}</td>@endforeach
+                                <td class="text-right tabular-nums text-gray-500">{{ array_sum($t['rest']) }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <p class="mt-2 text-[13px] text-gray-500">Ay sütunları üç yıldız ve altındaki yorumları sayar.</p>
+        </section>
+    @endif
+
     {{-- Aylık oturum (Marka Düzeni 2.6): one summary, at most five jobs, one approval; then the customer's one page. --}}
     @if ($session !== null)
         @php($jobs = collect((array) $session->jobs))
         <section class="mb-10" data-brand-session="{{ $session->status }}">
             <div class="section-head">
-                <h3 class="section-title">{{ $session->monthLabel() }} oturumu</h3>
+                <h3 class="section-title">{{ $session->monthLabel() }} {{ $session->auto ? 'rapor taslağı' : 'oturumu' }}</h3>
                 @if ($session->isApproved())<span class="chip chip-flat">Onaylandı · {{ $day($session->approved_at) }}</span>@else<span class="chip chip-down">Tek onayını bekliyor</span>@endif
             </div>
             <div class="card">
@@ -73,6 +101,7 @@ Senden: {{ $job['needs'] }}@endif</span>
                         <p class="basis-full text-[13px] text-gray-500">Onaylayınca işler Claude'a gider; yayın ve yönlendirme isteyen iş yine sana sorulur. Rapor müşteriye kendiliğinden gitmez.</p>
                     @else
                         <a href="{{ route('brand-report', ['token' => $session->token]) }}" target="_blank" rel="noopener" class="btn" data-brand-session-report>Müşteri raporunu aç</a>
+                        @if ($quarterReady ?? false)<a href="{{ route('brand-report.quarter', ['token' => $session->token]) }}" target="_blank" rel="noopener" class="btn-quiet" data-brand-session-quarter>Son 3 ay sayfası</a>@endif
                         <button type="button" class="btn-quiet" x-on:click="navigator.clipboard.writeText(@js(route('brand-report', ['token' => $session->token]))).then(() => { copied = true; setTimeout(() => copied = false, 2000) })"><span x-show="!copied">Bağlantıyı kopyala</span><span x-show="copied" x-cloak>Kopyalandı</span></button>
                         @if ($reportSent)
                             <span class="text-[13px] text-gray-500">Müşteriye gönderildi · {{ $day($reportSent) }}</span>

@@ -66,6 +66,7 @@ use App\Services\Brand\BrandDossier;
 use App\Services\Brand\BrandFollowUp;
 use App\Services\Brand\BrandGaps;
 use App\Services\Brand\NewOrder;
+use App\Services\Brand\ReportDraft;
 use App\Services\BrandIntelligence\BrandIntelligenceContextWriteService;
 use App\Services\BrandSetup\BrandAutofill;
 use App\Services\Collection\Activity\ActivityTierService;
@@ -1536,6 +1537,10 @@ Schedule::call(function (): void {
 // as offline conversions, a day after they happen (a younger click is not known to Google yet).
 Schedule::call(fn () => app(AdFeedback::class)->send())
     ->dailyAt('06:50')->timezone('Europe/Istanbul')->name('ad-feedback-send')->withoutOverlapping(30);
+
+// Rapor taslağı: in the first week of a month every paying brand without a session gets last month's report as a draft.
+Schedule::call(fn () => app(ReportDraft::class)->run())
+    ->dailyAt('06:20')->timezone('Europe/Istanbul')->when(fn (): bool => now('Europe/Istanbul')->day <= 7)->name('report-draft')->withoutOverlapping(30);
 
 // Reklam hesabı harcama kuralı (yakup 2026-10-20 / 2026-11-07): dormant_days (30) without spend, or paused as the
 // customer's decision, and the account is Pasif: its open work goes quiet, nobody is asked; it opens again by itself

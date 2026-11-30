@@ -11,6 +11,7 @@ use App\Services\Brand\Findings;
 use App\Services\Brand\FirstMonth;
 use App\Services\Brand\MonthlySession;
 use App\Services\Brand\NewOrder;
+use App\Services\Gbp\ReviewVoice;
 use App\Services\Sales\CustomerSignals;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
@@ -98,7 +99,7 @@ final class BrandFindingsCard extends Component
         $session = $sessions->current($brand);
 
         return view('livewire.operator.portfolio.brand-findings-card', ['brand' => $brand, 'page' => $findings->page($brand), 'held' => $brand->new_order_at !== null ? NewOrder::heldCount((int) $brand->id) : 0,
-            'session' => $session, 'first' => rescue(fn (): ?array => app(FirstMonth::class)->of($brand), null, false), 'reportSent' => $session !== null ? $signals->report($brand, $session->month)?->sent_at : null,
+            'session' => $session, 'voice' => rescue(fn (): ?array => app(ReviewVoice::class)->of($brand), null, false), 'quarterReady' => $session !== null && $session->isApproved() && BrandSession::query()->where('brand_id', $brand->id)->where('status', 'approved')->where('month', '<=', $session->month)->count() >= 2, 'first' => rescue(fn (): ?array => app(FirstMonth::class)->of($brand), null, false), 'reportSent' => $session !== null ? $signals->report($brand, $session->month)?->sent_at : null,
             // Referans isteme anı (Satış Düzeni 4.5): the brand's first report has gone and this customer has not referred anyone yet.
             'referralAsk' => $session !== null && $session->isApproved() && ! BrandSession::query()->where('brand_id', $brand->id)->where('id', '<', $session->id)->where('status', 'approved')->exists()
                 && ($brand->customer_id === null || ! SalesLead::query()->where('referrer_customer_id', $brand->customer_id)->exists())]);

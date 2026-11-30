@@ -56,15 +56,20 @@ final class Deliveries
         $posts = SchemaState::hasTable('gbp_post_queue') ? GbpQueuedPost::query()->whereIn('brand_id', $ids)->where('status', '!=', GbpQueuedPost::SKIPPED)
             ->whereBetween('publish_on', [$from->toDateString(), $now->subDay()->toDateString()])->where('publish_on', '>=', $from->toDateString())
             ->selectRaw("brand_id, count(*) as due, sum(case when status = 'published' then 1 else 0 end) as done")->groupBy('brand_id')->get()->keyBy('brand_id') : collect();
-        $reviews = DB::table('gbp_reviews')->whereIn('digital_asset_id', $assets->pluck('id'))->whereNull('review_reply')->whereNotNull('comment')->where('comment', '!=', '')
-            ->whereBetween('create_time', [$now->subDays(self::REVIEW_WINDOW_DAYS)->utc(), $now->subDays(self::REVIEW_DAYS)->utc()])
-            ->selectRaw('digital_asset_id, count(*) as n')->groupBy('digital_asset_id')->pluck('n', 'digital_asset_id');
+        // Reviews are kept per bound profile, so they are counted through the brand's active bindings.
+        $owners = DB::table('core_asset_bindings as b')->join('digital_assets as a', 'a.id', '=', 'b.digital_asset_id')->whereIn('a.brand_id', $ids)->where('b.status', 'active')
+            ->pluck('a.brand_id', 'b.external_resource_id');
+        $reviews = [];
+        foreach (DB::table('gbp_reviews')->whereIn('external_resource_id', $owners->keys())->whereRaw("(review_reply is null or cast(review_reply as text) in ('', 'null', '[]'))")
+            ->whereNotNull('comment')->where('comment', '!=', '')->whereBetween('create_time', [$now->subDays(self::REVIEW_WINDOW_DAYS)->utc(), $now->subDays(self::REVIEW_DAYS)->utc()])
+            ->selectRaw('external_resource_id, count(*) as n')->groupBy('external_resource_id')->pluck('n', 'external_resource_id') as $resourceId => $n) {
+            $reviews[(int) $owners[$resourceId]] = ($reviews[(int) $owners[$resourceId]] ?? 0) + (int) $n;
+        }
         $last = $from->subMonthNoOverflow()->format('Y-m');
         $sent = SchemaState::hasTable('brand_reports') ? BrandReport::query()->whereIn('brand_id', $ids)->where('month', $last)->whereNotNull('sent_at')->pluck('brand_id')->flip() : collect();
 
         $rows = [];
         foreach ($brands as $brand) {
-            $mine = $assets->where('brand_id', $brand->id);
             $perWeek = (int) $sites->where('brand_id', $brand->id)->sum(fn (DigitalAsset $a): int => (int) ($rhythm[$a->id] ?? 0));
             $agreement = $agreements[$brand->id];
             $start = CarbonImmutable::parse(($agreement->starts_on ?? $agreement->created_at)->toDateString(), self::TZ);
@@ -73,7 +78,7 @@ final class Deliveries
             $due = $perWeek * $owedWeeks;
             $got = (int) ($articles[$brand->id] ?? 0);
             $post = $posts[$brand->id] ?? null;
-            $waiting = (int) $mine->sum(fn (DigitalAsset $a): int => (int) ($reviews[$a->id] ?? 0));
+            $waiting = (int) ($reviews[(int) $brand->id] ?? 0);
             $reportDue = $now->day > self::REPORT_DAY && $start->lt($from->subMonthNoOverflow()->endOfMonth()->subDays(14));
             $lines = [
                 'articles' => ['label' => 'Yazı', 'due' => $perWeek > 0 ? $due : null, 'got' => $got, 'short' => $perWeek > 0 && $got < $due,

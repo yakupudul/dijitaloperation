@@ -6,6 +6,8 @@
     $next = $session->isApproved() ? collect((array) $session->jobs) : collect();
     $num = fn ($v): string => number_format((float) $v, fmod((float) $v, 1.0) === 0.0 ? 0 : 1, ',', '.');
     $day = fn (?string $d): string => $d ? \Carbon\CarbonImmutable::parse($d)->locale('tr')->isoFormat('D MMMM') : '';
+    $months = $months ?? collect();
+    $quarter = $months->isNotEmpty();
     $label = fn (string $l): string => $l === 'Organik tık' ? 'Google aramasından siteye gelen ziyaret' : str_replace(' talebi', ' üzerinden gelen talep', $l);
 @endphp
 <!doctype html>
@@ -14,7 +16,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <title>{{ $session->brand?->name }} · {{ $session->monthLabel() }} raporu</title>
+    <title>{{ $session->brand?->name }} · {{ $quarter ? 'son '.$months->count().' ay' : $session->monthLabel().' raporu' }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap">
     <style>
@@ -48,9 +50,14 @@
 </head>
 <body>
 <main>
-    <p class="month">{{ $session->monthLabel() }} raporu</p>
-    <h1><span>{{ $session->brand?->name }}</span> için bu ay yapılanlar ve sonuçları</h1>
-    @if ($session->client_note)<p class="note">{{ $session->client_note }}</p>@endif
+    @if ($quarter)
+        <p class="month">{{ $months->first()->monthLabel() }} ile {{ $months->last()->monthLabel() }} arası</p>
+        <h1><span>{{ $session->brand?->name }}</span> için son {{ $months->count() }} ayda yapılanlar ve sonuçları</h1>
+    @else
+        <p class="month">{{ $session->monthLabel() }} raporu</p>
+        <h1><span>{{ $session->brand?->name }}</span> için bu ay yapılanlar ve sonuçları</h1>
+        @if ($session->client_note)<p class="note">{{ $session->client_note }}</p>@endif
+    @endif
 
     @if ($lines->isNotEmpty())
         <section data-report-numbers>
@@ -80,7 +87,20 @@
         </section>
     @endif
 
-    @if ($done->isNotEmpty())
+    @foreach ($months as $month)
+        @if (filled($month->report_lines))
+            <section data-report-month="{{ $month->month }}">
+                <h2>{{ $month->monthLabel() }}</h2>
+                <ul>
+                    @foreach ((array) $month->report_lines as $line)
+                        <li><strong>{{ $line['what'] }}</strong>@if (filled($line['result'] ?? null))<p>{{ $line['result'] }}</p>@endif</li>
+                    @endforeach
+                </ul>
+            </section>
+        @endif
+    @endforeach
+
+    @if (! $quarter && $done->isNotEmpty())
         <section data-report-done>
             <h2>Bu ay yapılanlar</h2>
             <ul>
@@ -93,7 +113,7 @@
 
     @if ($next->isNotEmpty())
         <section data-report-next>
-            <h2>Önümüzdeki ay</h2>
+            <h2>{{ $quarter ? 'Sırada ne var' : 'Önümüzdeki ay' }}</h2>
             <ul>
                 @foreach ($next as $job)
                     <li><strong>{{ $job['title'] }}</strong></li>

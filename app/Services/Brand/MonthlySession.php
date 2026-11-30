@@ -90,6 +90,7 @@ final class MonthlySession
         $session = $existing ?? new BrandSession(['brand_id' => $brand->id, 'month' => $month, 'token' => Str::random(48), 'status' => 'draft']);
         $session->fill([
             'summary' => mb_substr($summary, 0, 4000),
+            ...(SchemaState::hasColumn('brand_sessions', 'auto') ? ['auto' => (bool) ($data['auto'] ?? false)] : []),
             'jobs' => array_map(fn (array $job): array => [
                 'title' => mb_substr(trim((string) $job['title']), 0, 255), 'area' => mb_substr(trim((string) ($job['area'] ?? 'Diğer')) ?: 'Diğer', 0, 40),
                 'evidence' => mb_substr(trim((string) $job['evidence']), 0, 500), 'plan' => mb_substr(trim((string) ($job['plan'] ?? '')), 0, 4000),
@@ -152,7 +153,8 @@ final class MonthlySession
 
         return Brand::query()->whereNotNull('new_order_at')
             ->whereIn('id', BrandBaseline::query()->where('period_to', '<=', CarbonImmutable::now('Europe/Istanbul')->subDays(Baseline::DAYS)->toDateString())->select('brand_id'))
-            ->whereNotIn('id', BrandSession::query()->where('month', $month)->select('brand_id'))
+            // A draft the system prepared does not count as the month's session: it is still to be written.
+            ->whereNotIn('id', BrandSession::query()->where('month', $month)->when(SchemaState::hasColumn('brand_sessions', 'auto'), fn ($q) => $q->where(fn ($w) => $w->where('auto', false)->orWhere('status', 'approved')))->select('brand_id'))
             ->orderBy('name')->limit(20)->get(['id', 'name'])
             ->map(fn (Brand $brand): array => ['brand_id' => (int) $brand->id, 'brand' => (string) $brand->name])->all();
     }
