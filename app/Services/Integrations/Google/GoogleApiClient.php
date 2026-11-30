@@ -219,6 +219,47 @@ class GoogleApiClient
     }
 
     /**
+     * Reklama geri bildirim: creates UPLOAD_CLICKS conversion actions (ölçüm kurulumu). Only `create`, always secondary,
+     * so nothing that works is touched and bidding does not change. Callers: App\Services\Marketing\AdFeedback.
+     *
+     * @param  list<array<string, mixed>>  $actions
+     */
+    public function createAdsUploadConversionActions(CoreIntegration $integration, string $customerId, array $actions, ?string $loginCustomerId = null): Response
+    {
+        $customerId = preg_replace('/\D+/', '', $customerId) ?? '';
+        $valid = $customerId !== '' && $actions !== [] && count($actions) <= 4;
+        foreach ($actions as $action) {
+            $valid = $valid && is_array($action) && ($action['type'] ?? null) === 'UPLOAD_CLICKS' && ($action['primaryForGoal'] ?? null) === false && ! isset($action['resourceName']);
+        }
+        if (! $valid) {
+            throw new RuntimeException('Google Ads dönüşüm oluşturma isteği izinli değil.');
+        }
+
+        return $this->adsRequest($integration, 'post', 'customers/'.$customerId.'/conversionActions:mutate', ['operations' => array_map(fn (array $action): array => ['create' => $action], $actions)], $loginCustomerId ?? $customerId);
+    }
+
+    /**
+     * Uploads offline click conversions (a click id, a conversion action of this customer, a time). Partial failure is
+     * on, so one bad click does not stop the rest.
+     *
+     * @param  list<array{gclid: string, conversionAction: string, conversionDateTime: string}>  $conversions
+     */
+    public function uploadAdsClickConversions(CoreIntegration $integration, string $customerId, array $conversions, ?string $loginCustomerId = null): Response
+    {
+        $customerId = preg_replace('/\D+/', '', $customerId) ?? '';
+        $valid = $customerId !== '' && $conversions !== [] && count($conversions) <= 2000;
+        foreach ($conversions as $row) {
+            $valid = $valid && is_array($row) && array_keys($row) === ['gclid', 'conversionAction', 'conversionDateTime']
+                && preg_match('~^customers/'.$customerId.'/conversionActions/\d+$~', (string) $row['conversionAction']) === 1;
+        }
+        if (! $valid) {
+            throw new RuntimeException('Google Ads dönüşüm yükleme isteği izinli değil.');
+        }
+
+        return $this->adsRequest($integration, 'post', 'customers/'.$customerId.':uploadClickConversions', ['conversions' => array_values($conversions), 'partialFailure' => true], $loginCustomerId ?? $customerId);
+    }
+
+    /**
      * Sets primary_for_goal of existing conversion actions, and only that field (ölçüm kurulumu, yakup 2026-11-13 / 17:
      * conversion setup is the one Google Ads write allowed). Resource names must be conversion actions of this customer.
      *

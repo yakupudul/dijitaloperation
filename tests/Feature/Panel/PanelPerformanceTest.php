@@ -53,9 +53,9 @@ class PanelPerformanceTest extends PanelTestCase
         foreach (['401', '403'] as $code) {
             $html = view('errors.'.$code)->render();
             $this->assertStringNotContainsString('@endsection', $html);
-            $this->assertStringContainsString('Komuta', $html);
+            $this->assertStringContainsString('e dön<', $html);
         }
         $this->asPanel($this->managerA)->get($this->url('/adaylar/999999'))->assertNotFound()
-            ->assertSee('Ana sayfaya dön')->assertSee('Moximu Panel')->assertDontSee('Komuta')->assertDontSee('@endsection');
+            ->assertSee('Ana sayfaya dön')->assertSee('Moximu Panel')->assertDontSee('e dön<', false)->assertDontSee('@endsection');
     }
 }

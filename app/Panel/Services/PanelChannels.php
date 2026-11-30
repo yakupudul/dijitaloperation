@@ -449,6 +449,9 @@ final class PanelChannels
                 $out[$to] ??= mb_substr(trim((string) $referral[$from]), 0, 255);
             }
         }
+        if (is_scalar($referral['ctwa_clid'] ?? null) && trim((string) $referral['ctwa_clid']) !== '') {
+            $out['clid'] = mb_substr(trim((string) $referral['ctwa_clid']), 0, 255);
+        }
         $title = data_get($referral, 'ads_context_data.ad_title');
         if (is_string($title) && $title !== '') {
             $out['title'] ??= mb_substr($title, 0, 255);

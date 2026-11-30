@@ -9,6 +9,7 @@ use App\Panel\Support\PanelContext;
 use App\Panel\Support\PanelSources;
 use App\Panel\Support\PanelStages;
 use App\Panel\Support\PhoneKey;
+use App\Services\Marketing\AdFeedback;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -109,6 +110,11 @@ final class PanelLeads
         $person->last_activity_at = now();
         $person->save();
         $this->event($person, PanelEvent::STAGE, null, ['from' => $from, 'to' => $stage, 'reason' => $person->lost_reason], $actorId);
+        try {
+            app(AdFeedback::class)->record($person, $stage);
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     /** The appointment day passed and the person did not come: back to "Ulaşıldı" to be called again, the miss stays in the history. */

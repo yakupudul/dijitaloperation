@@ -30,6 +30,21 @@
                 </div>
                 <button type="button" class="btn shrink-0" x-on:click="navigator.clipboard.writeText($refs.invite.innerText); copied = true; setTimeout(() => copied = false, 2000)" x-text="copied ? 'Kopyalandı' : 'Kopyala'">Kopyala</button>
             </div>
+            <div class="card-row" data-ad-feedback>
+                <div class="min-w-0 flex-1">
+                    <p class="text-sm font-medium text-gray-900 dark:text-white">{{ $feedback['on'] ? 'Randevu alan ve gelen kişiler Google Ads\'e bildiriliyor' : 'Google Ads\'e bildirim kapalı' }}</p>
+                    <p class="mt-0.5 text-[13px] text-gray-500">
+                        Reklamdan gelen kişi panelde "Randevu verildi" ya da "Geldi" olunca yalnız tıklama kimliği ve saat gider; ad, telefon gitmez. Teklif ayarı değişmez.
+                        @if ($feedback['sent'] + $feedback['waiting'] + $feedback['failed'] + $feedback['meta'] > 0)
+                            {{ $feedback['sent'] }} bildirildi, {{ $feedback['waiting'] }} bekliyor{{ $feedback['failed'] > 0 ? ', '.$feedback['failed'].' kabul edilmedi' : '' }}{{ $feedback['meta'] > 0 ? ', '.$feedback['meta'].' Meta tıklaması kayıtta' : '' }}.
+                        @else
+                            Henüz reklamdan gelip randevu alan kişi yok.
+                        @endif
+                        @if ($feedback['last'])<span class="block text-error-600 dark:text-error-400">{{ $feedback['last'] }}</span>@endif
+                    </p>
+                </div>
+                <button type="button" wire:click="adFeedback({{ $feedback['on'] ? 'false' : 'true' }})" class="btn shrink-0">{{ $feedback['on'] ? 'Kapat' : 'Aç' }}</button>
+            </div>
             <div class="card-row">
                 <div class="min-w-0 flex-1">
                     <p class="text-sm font-medium text-gray-900 dark:text-white">Google Drive klasörü</p>

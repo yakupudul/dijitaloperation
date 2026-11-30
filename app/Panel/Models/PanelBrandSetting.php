@@ -21,11 +21,11 @@ class PanelBrandSetting extends Model
     /** Closed for everyone while a brand is read only (a brand that is leaving still sees and exports its records). */
     public const array WRITES = ['leads.create', 'leads.edit', 'leads.stage', 'leads.assign', 'notes.write', 'reminders.write', 'files.upload', 'import.leads'];
 
-    protected $fillable = ['brand_id', 'is_enabled', 'form_token', 'modules', 'is_read_only'];
+    protected $fillable = ['brand_id', 'is_enabled', 'form_token', 'modules', 'is_read_only', 'ad_feedback'];
 
     protected function casts(): array
     {
-        return ['is_enabled' => 'boolean', 'modules' => 'array', 'is_read_only' => 'boolean', 'leaving_at' => 'datetime'];
+        return ['is_enabled' => 'boolean', 'modules' => 'array', 'is_read_only' => 'boolean', 'ad_feedback' => 'boolean', 'leaving_at' => 'datetime'];
     }
 
     public function moduleOn(string $module): bool

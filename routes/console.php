@@ -90,6 +90,7 @@ use App\Services\Integrations\Bing\BingWebmasterSync;
 use App\Services\Integrations\Google\GoogleBusinessProfileRetentionService;
 use App\Services\Integrations\ResourceAutomationService;
 use App\Services\Integrations\WordPress\WordPressEventReconciliation;
+use App\Services\Marketing\AdFeedback;
 use App\Services\Marketing\MarketingFunnel;
 use App\Services\Observability\ErrorTriage;
 use App\Services\Observability\WorkerHeartbeatService;
@@ -1530,6 +1531,11 @@ Schedule::call(function (): void {
     app(RepairAutopilot::class)->autoSend();
     app(ContentAutopilot::class)->autoSend();
 })->dailyAt('07:40')->timezone('Europe/Istanbul')->name('repair-auto-send')->withoutOverlapping(30);
+
+// Reklama geri bildirim: appointments and arrivals of people who came from an ad go to the brand's Google Ads account
+// as offline conversions, a day after they happen (a younger click is not known to Google yet).
+Schedule::call(fn () => app(AdFeedback::class)->send())
+    ->dailyAt('06:50')->timezone('Europe/Istanbul')->name('ad-feedback-send')->withoutOverlapping(30);
 
 // Reklam hesabı harcama kuralı (yakup 2026-10-20 / 2026-11-07): dormant_days (30) without spend, or paused as the
 // customer's decision, and the account is Pasif: its open work goes quiet, nobody is asked; it opens again by itself

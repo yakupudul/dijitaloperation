@@ -22,6 +22,7 @@ use App\Panel\Support\PanelContext;
 use App\Panel\Support\RichText;
 use App\Services\Access\Departure;
 use App\Services\Finance\FinanceDocuments;
+use App\Services\Marketing\AdFeedback;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\UploadedFile;
@@ -174,6 +175,13 @@ final class BrandPanelTab extends Component
         $setting = PanelBrandSetting::forBrand($this->brandId);
         $setting->forceFill(['leaving_at' => now(), 'is_read_only' => true])->save();
         $this->say('Ayrılış başladı: panel yalnız okunur oldu. Açık bakiye varken dışa aktarma ve dosya indirme kapalı.');
+    }
+
+    /** Whether appointments and arrivals of this brand are told back to its Google Ads account. */
+    public function adFeedback(bool $on): void
+    {
+        PanelBrandSetting::forBrand($this->brandId)->forceFill(['ad_feedback' => $on])->save();
+        $this->say($on ? 'Randevu alan ve gelen kişiler Google Ads hesabına bildirilecek.' : 'Google Ads\'e bildirim bu marka için kapatıldı; bekleyenler gönderilmez.');
     }
 
     public function stopLeave(): void
@@ -333,6 +341,7 @@ final class BrandPanelTab extends Component
                 'meetings' => $panel->system(fn () => PanelMeeting::query()->where('brand_id', $this->brandId)->whereIn('status', [PanelMeeting::REQUESTED, PanelMeeting::PLANNED])->orderBy('id')->get()),
                 'debt' => $pay['debt'], 'late' => $pay['late'],
                 'leave' => $departure->plan($brand),
+                'feedback' => app(AdFeedback::class)->summary($this->brandId),
                 'invite' => "Merhaba, Moximu paneliniz hazır.\n\nAdres: https://".config('panel.domain')."\nGiriş: size ilettiğimiz e-posta adresi ve geçici şifre. İlk girişte kendi şifrenizi belirlersiniz.\n\nPanelde size ulaşan adayları, aylık raporunuzu, faturalarınızı ve bizden isteklerinizi tek yerde görürsünüz. Takıldığınız yerde buradan yazabilirsiniz.",
             ];
         } elseif ($this->view === 'talepler') {
