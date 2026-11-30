@@ -245,6 +245,15 @@ final class AiWorkersTest extends SiteTestCase
         $this->assertSame(round(0.5 * $ledger['usd_try'], 2), $ledger['calls_try']);
         $this->assertSame(round($ledger['queue_try'] + $ledger['calls_try'], 2), $ledger['total_try']);
         $this->assertSame(2, $ledger['subscription_jobs']);
+
+        $this->assertNull(app(AiSpendLedger::class)->plan(), 'no limit, no plan');
+        $workers = app(AiWorkers::class);
+        $workers->saveApi(AiWorkers::CLAUDE_API, true, 'claude-sonnet-5-5', 320, 20);
+        $this->assertSame(0.0, app(AiSpendLedger::class)->plan()['left_try']);
+        $this->assertStringContainsString('sınırı doldu. Yazılar, WhatsApp ve aday cevapları sınırdan etkilenmez', app(AiSpendLedger::class)->line());
+        $workers->saveApi(AiWorkers::CLAUDE_API, true, 'claude-sonnet-5-5', 320, 1000000);
+        $this->assertNull(app(AiSpendLedger::class)->plan()['fills_on']);
+        $this->assertStringContainsString('sınırına yetiyor', app(AiSpendLedger::class)->planLine());
         Livewire::test(AiWorkersPage::class)->assertSee('Bu ay ücretli AI toplamı')->assertSee('Abonelikle yapılan 2 işin ek maliyeti yok');
     }
 }
