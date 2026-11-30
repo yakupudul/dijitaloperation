@@ -16,6 +16,7 @@ use App\Panel\Models\PanelEvent;
 use App\Panel\Models\PanelNotification;
 use App\Panel\Models\PanelPerson;
 use App\Panel\Models\PanelPushSubscription;
+use App\Panel\Models\PanelReminder;
 use App\Panel\Models\PanelRequest;
 use App\Panel\Services\PanelLeads;
 use App\Panel\Services\PanelPerformance;
@@ -303,5 +304,26 @@ final class PanelAppointmentOutcomeTest extends PanelTestCase
         $viewer = $this->member($this->brandA, 'gormez2@example.test', role: 'İzleyici');
         $this->enter($viewer, $this->brandA);
         Livewire::test(HomePage::class)->assertDontSeeHtml('data-panel-nudge');
+    }
+
+    public function test_one_tap_after_a_call_writes_the_note_the_reminder_and_the_stage(): void
+    {
+        $this->enter($this->managerA, $this->brandA);
+        $page = Livewire::test(PersonPage::class, ['person' => (string) $this->personA->id])->assertSee('Ulaşılamadı, yarın ara');
+
+        $page->call('outcome', 'unreachable')->assertSee('Arandı, ulaşılamadı.');
+        $this->assertSame(PanelStages::NEW, $this->personA->fresh()->stage);
+        $reminder = PanelReminder::query()->where('person_id', $this->personA->id)->sole();
+        $this->assertSame(now('Europe/Istanbul')->addDay()->format('Y-m-d').' 10:00', $reminder->due_at->timezone('Europe/Istanbul')->format('Y-m-d H:i'));
+        $this->assertSame($this->managerA->id, $reminder->panel_user_id);
+
+        $page->call('outcome', 'informed');
+        $this->assertSame(PanelStages::REACHED, $this->personA->fresh()->stage);
+        $this->assertSame(1, PanelReminder::query()->where('person_id', $this->personA->id)->count());
+        $page->call('outcome', 'sold')->assertStatus(422);
+
+        $viewer = $this->member($this->brandA, 'gormez3@example.test', role: 'İzleyici');
+        $this->enter($viewer, $this->brandA);
+        Livewire::test(PersonPage::class, ['person' => (string) $this->personA->id])->assertDontSeeHtml('data-panel-outcomes');
     }
 }

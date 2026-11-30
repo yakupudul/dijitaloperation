@@ -121,6 +121,35 @@ final class PersonPage extends Component
         $this->notify($this->noteType === 'call' ? 'Arama kaydedildi.' : 'Not kaydedildi.');
     }
 
+    /** One tap after a call: the call note, the next reminder and the stage together. [note, reminder days or null, moves a new lead to "Ulaşıldı"] */
+    public const array OUTCOMES = [
+        'unreachable' => ['label' => 'Ulaşılamadı, yarın ara', 'note' => 'Arandı, ulaşılamadı.', 'days' => 1, 'reached' => false],
+        'thinking' => ['label' => 'Düşünecek, 3 gün sonra ara', 'note' => 'Arandı, görüşüldü. Düşünüp karar verecek.', 'days' => 3, 'reached' => true],
+        'informed' => ['label' => 'Bilgi verildi', 'note' => 'Arandı, bilgi verildi.', 'days' => null, 'reached' => true],
+    ];
+
+    public function outcome(string $key, PanelLeads $leads): void
+    {
+        abort_unless($this->may('notes.write'), 403);
+        abort_unless(isset(self::OUTCOMES[$key]), 422);
+        $outcome = self::OUTCOMES[$key];
+        $person = $this->person();
+        $leads->note($person, $outcome['note'], $this->actor(), PanelEvent::CALL);
+        if ($outcome['reached'] && $person->stage === PanelStages::NEW && $this->may('leads.stage')) {
+            $leads->setStage($person, PanelStages::REACHED, null, $this->actor());
+        }
+        if ($outcome['days'] !== null && $this->may('reminders.write')) {
+            $due = now('Europe/Istanbul')->addDays($outcome['days'])->setTime(10, 0);
+            $title = $person->name.' tekrar aranacak';
+            PanelReminder::query()->create(['person_id' => $person->id, 'panel_user_id' => $this->actor(), 'created_by' => $this->actor(), 'title' => $title, 'due_at' => $due->copy()->utc()]);
+            $leads->event($person, PanelEvent::REMINDER, $title, ['due' => $due->format('Y-m-d\TH:i')], $this->actor());
+            $this->notify('Kaydedildi. '.$due->translatedFormat('j F').' günü için hatırlatma kuruldu.');
+
+            return;
+        }
+        $this->notify('Arama kaydedildi.');
+    }
+
     /** Writes a saved template into the note box; the user finishes the sentence and saves. */
     public function useTemplate(string $id): void
     {

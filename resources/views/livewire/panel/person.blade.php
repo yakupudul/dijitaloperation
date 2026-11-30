@@ -107,6 +107,12 @@
 
             @if (in_array($tab, ['history', 'notes'], true))
                 @if ($can['note'])
+                    <div class="flex flex-wrap items-center gap-2" data-panel-outcomes>
+                        <span class="text-[13px] text-gray-500">Aradınız mı?</span>
+                        @foreach (\App\Livewire\Panel\PersonPage::OUTCOMES as $key => $outcome)
+                            <button type="button" wire:click="outcome('{{ $key }}')" wire:loading.attr="disabled" class="btn h-9! px-3!">{{ $outcome['label'] }}</button>
+                        @endforeach
+                    </div>
                     <form wire:submit="addNote" class="space-y-2" data-panel-note-form>
                         <textarea wire:model="note" rows="3" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-base text-gray-900 outline-none focus:border-gray-900 focus:ring-2 focus:ring-gray-900/10 sm:text-sm" placeholder="Ne konuşuldu, ne istedi, sırada ne var" aria-label="Not"></textarea>
                         @error('note')<span class="block text-[13px] text-error-600">{{ $message }}</span>@enderror
