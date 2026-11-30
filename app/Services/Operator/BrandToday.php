@@ -75,7 +75,17 @@ final class BrandToday
         }
         usort($rows, fn (array $a, array $b): int => [$b['score'], $a['name']] <=> [$a['score'], $b['name']]);
 
-        return ['rows' => $rows, 'loose' => $todos->whereNull('brand_id')->count(), 'calm' => count(array_filter($rows, fn (array $r): bool => $r['score'] === 0))];
+        return ['rows' => $rows, 'loose' => $this->loose(), 'calm' => count(array_filter($rows, fn (array $r): bool => $r['score'] === 0))];
+    }
+
+    /**
+     * The signed-in operator's own open jobs that belong to no brand, counted the way Takvim › Yapılacaklar lists them
+     * (undated, today's and late ones), so the number here and the list it opens agree.
+     */
+    private function loose(): int
+    {
+        return (int) ($this->safely(fn (): int => Reminder::query()->where('user_id', auth()->id())->where('kind', 'task')->whereNull('done_at')->whereNull('brand_id')
+            ->where(fn ($q) => $q->whereNull('remind_at')->orWhere('remind_at', '<=', now()->timezone('Europe/Istanbul')->endOfDay()->utc()))->count()) ?? 0);
     }
 
     /**

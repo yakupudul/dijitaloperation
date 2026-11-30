@@ -15,6 +15,7 @@ use App\Services\Calendar\QuickCapture;
 use App\Services\Integrations\Google\GoogleWorkspace;
 use App\Services\Sales\SalesLeads;
 use App\Services\Sales\SalesReplyWriter;
+use App\Services\Sales\TodayFive;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\ValidationException;
@@ -281,6 +282,7 @@ final class CalendarPage extends Component
         return view('livewire.operator.calendar.calendar-page', [
             'monthStart' => $month->startOfMonth(), 'days' => $days, 'agenda' => $agenda, 'open' => $open, 'monthReport' => $report,
             'today' => $now->toDateString(), 'failed' => $failed,
+            'deck' => (int) rescue(fn (): int => app(TodayFive::class)->deck()->count(), 0, true),
             'prev' => $month->subMonthNoOverflow()->format('Y-m'), 'next' => $month->addMonthNoOverflow()->format('Y-m'),
             'brands' => $this->adding ? Brand::query()->orderBy('name')->get(['id', 'name']) : collect(),
             'leads' => $this->adding ? SalesLead::query()->open()->orderByDesc('updated_at')->limit(200)->get() : collect(),

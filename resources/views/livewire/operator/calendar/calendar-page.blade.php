@@ -23,12 +23,16 @@
             <h1 class="page-title">Tak<span class="highlight">vim</span></h1>
             <p class="page-sub">Toplantıların, işlerin, yazacağın adaylar ve marka oturumların. Sistemin markalarda yaptığı işler günün köşesindeki noktanın arkasında; bir güne tıkla, o günün tamamı açılır.</p>
             @php
-                $load = ['meeting' => 0, 'task' => 0, 'session' => 0];
+                // Everything the cells below show counts here too: Google Calendar events and the people to write to.
+                $load = ['meeting' => 0, 'task' => 0, 'session' => 0, 'google' => 0, 'sales' => 0];
                 foreach ($agenda as $cell) {
                     foreach ($cell['own'] as $item) { if (! $item['done']) { $load[$item['kind'] === 'meeting' ? 'meeting' : 'task']++; } }
                     foreach ($cell['sessions'] as $item) { if (! $item['done']) { $load['session']++; } }
+                    $load['google'] += count($cell['google'] ?? []);
+                    $load['sales'] += count($cell['sales']);
                 }
-                $loadLine = implode(', ', array_filter([$load['meeting'] > 0 ? $load['meeting'].' toplantı' : null, $load['session'] > 0 ? $load['session'].' marka oturumu' : null, $load['task'] > 0 ? $load['task'].' iş' : null]));
+                $loadLine = implode(', ', array_filter([$load['meeting'] > 0 ? $load['meeting'].' toplantı' : null, $load['google'] > 0 ? $load['google'].' Google Takvim etkinliği' : null,
+                    $load['session'] > 0 ? $load['session'].' marka oturumu' : null, $load['task'] > 0 ? $load['task'].' iş' : null, $load['sales'] > 0 ? $load['sales'].' kişiye yazılacak' : null]));
             @endphp
             <p class="mt-1 text-sm text-gray-700 dark:text-gray-300" data-calendar-load>{{ $loadLine !== '' ? 'Önümüzdeki 7 gün: '.$loadLine.'.' : 'Önümüzdeki 7 gün boş.' }}</p>
         </div>
@@ -157,7 +161,8 @@
                                 @endforeach
                                 @if (count($cell['google'] ?? []) > 2)<p class="text-[11px] text-gray-500">+{{ count($cell['google']) - 2 }} Google</p>@endif
                                 @if ($cell['sales'] !== [])
-                                    <p class="truncate text-[12px] leading-snug text-gray-800 dark:text-gray-200">Satış: {{ count($cell['sales']) }} kişi</p>
+                                    {{-- Today's cell says the same number as Bugün and Onay kutusu (the day's people), then how many more wait in line. --}}
+                                    <p class="truncate text-[12px] leading-snug text-gray-800 dark:text-gray-200">@if ($date === $today && $deck > 0)Satış: bugün {{ $deck }} kişi{{ count($cell['sales']) > $deck ? ', sırada '.(count($cell['sales']) - $deck) : '' }}@else Satış: {{ count($cell['sales']) }} kişi @endif</p>
                                 @endif
                                 @foreach ($cell['sessions'] as $session)
                                     <p class="truncate text-[12px] leading-snug {{ $session['done'] ? 'text-gray-400 line-through' : 'text-gray-800 dark:text-gray-200' }}" data-calendar-session>Oturum: {{ $session['brand'] }}</p>
