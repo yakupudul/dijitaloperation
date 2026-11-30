@@ -194,6 +194,7 @@ Route::middleware(['web', 'auth', EnsureDemoAppAccess::class])
         Route::livewire('/google-ads/hizmetler', GoogleAdsDeskServicesPage::class)->name('operator.google-ads-services');
         Route::livewire('/meta/strateji', MetaStrategyPage::class)->name('operator.meta-strategy');
         Route::redirect('/stratejiler', '/brands');
+        Route::redirect('/markalar', '/brands'); // the Turkish name of the screen, typed by hand
         Route::livewire('/stratejiler/{strategyId}', StrategyDetailPage::class)->where('strategyId', '[0-9]{1,18}')->name('operator.strategy');
         Route::get('/stratejiler/{strategyId}/ads-editor.{format}', StrategyAdsEditorController::class)->where(['strategyId' => '[0-9]{1,18}', 'format' => 'csv|xlsx'])->name('operator.strategy.ads-editor');
         Route::livewire('/kutuphaneler', LibrariesPage::class)->name('operator.libraries');

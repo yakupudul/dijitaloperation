@@ -138,7 +138,9 @@ final class FinanceReader
         $taxes = array_values(array_unique(array_column($taxes[1] ?? [], 0)));
         $sellerTax = collect($taxes)->first(fn (string $t): bool => $t !== $buyerTax);
         $buyerTax ??= $taxes[1] ?? null;
-        $lines = array_values(array_filter(array_map('trim', preg_split('/\R/u', $text) ?: []), fn (string $l): bool => mb_strlen($l) > 2));
+        // (Page furniture is never a party: "Page 1 of 1", "Sayfa 1 / 2", a bare date or number.)
+        $lines = array_values(array_filter(array_map('trim', preg_split('/\R/u', $text) ?: []), fn (string $l): bool => mb_strlen($l) > 2
+            && preg_match('/^(page|sayfa)\s*:?\s*\d+\s*(of|\/|-)?\s*\d*$/iu', $l) !== 1 && preg_match('/^[\d\s.,:\/\-]+$/u', $l) !== 1));
         $buyer = null;
         $buyerAt = null;
         foreach ($lines as $i => $line) {

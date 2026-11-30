@@ -19,6 +19,9 @@ use Illuminate\Support\Collection;
  */
 final class FinanceBoard
 {
+    /** How old a dekont may be and still wait under "Gelen dekontlar". */
+    public const int RECEIPT_DAYS = 60;
+
     public const string TZ = Agreements::TZ;
 
     public function __construct(private readonly Agreements $agreements, private readonly FinanceSettings $settings) {}
@@ -81,7 +84,9 @@ final class FinanceBoard
             'month' => $from->startOfMonth(), 'from' => $from, 'to' => $to->startOfDay(), 'rows' => $rows,
             'late' => $late, 'totals' => $totals, 'spend' => $this->spend($from), 'checks' => $this->checks($stored, $today),
             'upcoming' => $isFuture ? [] : $this->upcoming($today, $active),
-            'receipts' => FinanceDocument::query()->with('agreement.brand:id,name', 'payment')->where('direction', FinanceDocument::RECEIPT)->where('status', 'new')->orderByDesc('id')->limit(20)->get(),
+            'receipts' => FinanceDocument::query()->with('agreement.brand:id,name', 'payment')->where('direction', FinanceDocument::RECEIPT)->where('status', 'new')
+                // Only papers that can still close an open row: a receipt dated years ago (an old phone backup) stays in Belgeler.
+                ->where(fn ($q) => $q->whereNull('doc_date')->orWhere('doc_date', '>=', now()->subDays(self::RECEIPT_DAYS)->toDateString()))->orderByDesc('id')->limit(20)->get(),
             'fresh' => FinanceDocument::query()->where('status', 'new')->where('direction', '!=', FinanceDocument::RECEIPT)->count(),
             'payers' => $this->payers($rows, $today), 'next' => $this->nextDay($rows, $today), 'flow' => $this->flow($rows, $from, $to->startOfDay(), $today),
             'goal' => $this->goal($from, $to), 'mrr' => $this->income($active), 'spent' => $this->spendBetween($from->toDateString(), $to->toDateString()),
@@ -162,6 +167,21 @@ final class FinanceBoard
         $cells = array_values($cells);
 
         return ['by' => $daily ? 'day' : 'month', 'cells' => $cells, 'max' => max(1, (int) collect($cells)->max(fn (array $c): int => max($c['in'], $c['due']))), 'came' => (int) $came->sum(fn (AgreementPayment $p): int => $p->received())];
+    }
+
+    /**
+     * The one answer to "kaç müşterimiz var?": payers with a running (not one-time) agreement, against the goal. Every
+     * screen and the assistant say this number; the count of brands in the menu is not it (the agency's own brand, a
+     * trial without an agreement and brands kept for their history are brands too).
+     *
+     * @return array{count: int, target: int, by: string}
+     */
+    public function customers(): array
+    {
+        $today = CarbonImmutable::now(self::TZ);
+        $goal = $this->goal($today->startOfMonth(), $today);
+
+        return ['count' => $goal['count'], 'target' => $goal['target'], 'by' => $goal['by']];
     }
 
     /**
@@ -295,7 +315,9 @@ final class FinanceBoard
                     'yıllık' => $days->last()->addYear(), '3 aylık' => $days->last()->addMonths(3), default => $days->last()->addMonth(),
                 };
                 $before = $docs->slice(0, -1)->reverse()->first(fn (FinanceDocument $d): bool => $d->currency === $last->currency && $d->amount !== null);
+                // (More than double is another purchase from the same shop, not the same subscription grown dearer.)
                 $up = $before !== null && $last->amount !== null && (float) $before->amount > 0 && (float) $last->amount > (float) $before->amount * 1.03
+                    && (float) $last->amount <= (float) $before->amount * 2
                     ? (int) round(((float) $last->amount - (float) $before->amount) * 100 / (float) $before->amount) : null;
                 // No paper for two steps: it has ended (or its mails stopped coming).
                 $stopped = $next->lt($today->subDays($every === 'aylık' ? 45 : 120));

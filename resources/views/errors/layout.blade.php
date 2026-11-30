@@ -31,7 +31,7 @@
         p { margin: 0 0 22px; color: var(--muted); }
         .actions { display: flex; gap: 10px; flex-wrap: wrap; }
         a { display: inline-flex; align-items: center; height: 38px; padding: 0 16px; border-radius: 999px; font-weight: 600; text-decoration: none; }
-        .main { background: var(--fg); color: var(--bg); }
+        .main { background: #115e59; color: #ffffff; }
         .quiet { color: var(--fg); border: 1px solid var(--line); }
         @if ($onPanel)
         :root { --bg: #f4f4f5; --fg: #18181b; --muted: #6b7280; --accent: #fdcf3c; --card: #ffffff; --line: #e5e7eb; color-scheme: light; }
@@ -45,7 +45,7 @@
         <h1>@if ($onPanel){!! $panelText[0] !!}@else @yield('heading') @endif</h1>
         <p>@if ($onPanel){{ $panelText[1] }}@else @yield('message') @endif</p>
         <div class="actions">
-            <a class="main" href="{{ url('/') }}">{{ $onPanel ? 'Ana sayfaya dön' : "Komuta'ya dön" }}</a>
+            <a class="main" href="{{ url('/') }}">{{ $onPanel ? 'Ana sayfaya dön' : "Bugün'e dön" }}</a>
             <a class="quiet" href="javascript:history.back()">Geri git</a>
         </div>
     </main>

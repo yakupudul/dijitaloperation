@@ -119,6 +119,18 @@ final class EpicrisisTest extends SiteTestCase
         $this->assertSame(0, BrandEpicrisisItem::query()->where('field', 'experience')->where('status', BrandEpicrisisItem::CONFLICT)->count());
     }
 
+    public function test_lines_that_are_all_true_at_once_are_not_asked_as_a_conflict(): void
+    {
+        $this->record('experience', 'Doç. Dr. Burçin Arıcan Alpay 2022\'de doçent oldu', 'site');
+        $this->record('experience', 'Uzm. Dt. Duygu Aslan Yetkin 2019-2021\'de üniversitede görev yaptı', 'site');
+        $this->record('price', 'Cinsi ve yaklaşık miktarı söylenirse telefonda fiyat veriyor', 'site');
+        $this->record('price', 'Fiyat o günün piyasasına göre veriliyor', 'gbp');
+        app(Epicrisis::class)->build($this->brand);
+
+        $this->assertSame(0, BrandEpicrisisItem::query()->where('status', BrandEpicrisisItem::CONFLICT)->count());
+        $this->assertNull(BrandEpicrisisItem::query()->where('layer', BrandEpicrisisItem::QUESTION)->get()->first(fn ($q): bool => data_get($q->detail, 'kind') === 'conflict'));
+    }
+
     public function test_a_line_with_a_forbidden_phrase_of_the_sector_is_kept_out_of_the_writers_input(): void
     {
         $this->record('warranty', 'İmplantta 10 yıl garanti', 'operator');

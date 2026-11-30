@@ -108,10 +108,53 @@ final class EpicrisisStore
 
                     return;
                 }
-                $distinct = $group->map(fn (BrandEpicrisisItem $i): string => self::norm($i->field, (string) $i->value))->unique()->count();
-                $group->each(fn (BrandEpicrisisItem $i) => $i->status !== ($distinct > 1 ? BrandEpicrisisItem::CONFLICT : BrandEpicrisisItem::ACTIVE)
-                    ? $i->forceFill(['status' => $distinct > 1 ? BrandEpicrisisItem::CONFLICT : BrandEpicrisisItem::ACTIVE])->save() : null);
+                $competing = self::competing($group);
+                $group->each(function (BrandEpicrisisItem $i) use ($competing): void {
+                    $status = isset($competing[$i->id]) ? BrandEpicrisisItem::CONFLICT : BrandEpicrisisItem::ACTIVE;
+                    if ($i->status !== $status) {
+                        $i->forceFill(['status' => $status])->save();
+                    }
+                });
             });
+    }
+
+    /** Sentence fields: two lines disagree only when they give different numbers for the same thing. */
+    private const array SENTENCE_FIELDS = ['experience', 'warranty', 'price', 'license'];
+
+    /**
+     * The lines of a one-value field that really compete (id => true). An address, hours or a site compete as soon as
+     * two values differ. A sentence field competes only on numbers: lines about different people ("Doç. Dr. X 2022'de
+     * doçent oldu" next to "Dt. Y sağlık turizminde çalıştı") or two sentences that complete each other ("telefonda fiyat
+     * verir" / "fiyat günün piyasasına göre") are all true at once and are never asked as "Doğrusu hangisi?".
+     *
+     * @param  Collection<int, BrandEpicrisisItem>  $group
+     * @return array<int, true>
+     */
+    public static function competing(Collection $group): array
+    {
+        $field = (string) $group->first()->field;
+        if (! in_array($field, self::SENTENCE_FIELDS, true)) {
+            $distinct = $group->map(fn (BrandEpicrisisItem $i): string => self::norm($i->field, (string) $i->value))->unique()->count();
+
+            return $distinct > 1 ? array_fill_keys($group->pluck('id')->map(fn ($id): int => (int) $id)->all(), true) : [];
+        }
+        $rows = $group->reject(fn (BrandEpicrisisItem $i): bool => preg_match('/(?<![\p{L}])(prof|doç|doc|dr|dt|uzm|op|yrd|öğr)\.?\s+\p{Lu}/iu', (string) $i->value) === 1)
+            ->map(function (BrandEpicrisisItem $i): array {
+                preg_match_all('/\d+(?:[.,]\d+)*/u', (string) $i->value, $m);
+
+                return ['id' => (int) $i->id, 'numbers' => array_values(array_unique(array_map(fn (string $n): string => preg_replace('/\D/', '', $n) ?? '', $m[0])))];
+            })->filter(fn (array $r): bool => $r['numbers'] !== [])->values();
+        $out = [];
+        foreach ($rows as $a) {
+            foreach ($rows as $b) {
+                if ($a['id'] < $b['id'] && array_intersect($a['numbers'], $b['numbers']) === []) {
+                    $out[$a['id']] = true;
+                    $out[$b['id']] = true;
+                }
+            }
+        }
+
+        return $out;
     }
 
     /**
