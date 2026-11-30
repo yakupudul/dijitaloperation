@@ -2,15 +2,20 @@
 
 namespace App\Services\Operator;
 
+use App\Models\AgreementPayment;
 use App\Models\BrandFinding;
 use App\Models\BrandSession;
 use App\Models\Reminder;
 use App\Models\SalesLead;
+use App\Models\User;
 use App\Services\Calendar\CalendarFeed;
 use App\Services\Calendar\PromiseBook;
+use App\Services\Finance\FinanceBoard;
+use App\Services\Finance\FinanceReminders;
 use App\Services\Sales\ClosingSteps;
 use App\Services\Sales\LeadIntake;
 use App\Services\Sales\TodayFive;
+use App\Support\Roles;
 use App\Support\SchemaState;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
@@ -38,7 +43,7 @@ final class Agenda
      */
     public function today(int $userId): array
     {
-        $rows = [...$this->part(fn (): array => $this->unanswered()), ...$this->part(fn (): array => $this->meetings($userId)), ...$this->part(fn (): array => $this->people()),
+        $rows = [...$this->part(fn (): array => $this->unanswered()), ...$this->part(fn (): array => $this->money($userId)), ...$this->part(fn (): array => $this->meetings($userId)), ...$this->part(fn (): array => $this->people()),
             ...$this->part(fn (): array => $this->brands()), ...$this->part(fn (): array => $this->promises($userId)), ...$this->part(fn (): array => $this->tasks($userId))];
 
         return ['rows' => array_slice($rows, 0, self::MAX), 'hidden' => max(0, count($rows) - self::MAX), 'total' => count($rows)];
@@ -80,6 +85,36 @@ final class Agenda
             'line' => ($waiting->count() === 1 ? '' : 'En eskisi '.$first->title().', ').$since.' bekliyor · hedef '.self::FIRST_ANSWER_MINUTES.' dakika',
             'url' => $waiting->count() === 1 ? $first->workUrl() : route('operator.sales'),
             'late' => $minutes >= self::FIRST_ANSWER_MINUTES && ! LeadIntake::quiet()]];
+    }
+
+    /**
+     * Para: what is late, who owes it and for how long, with the month's money so far. Only the owner sees it, and
+     * only while something is late (the month's own rows stay on Finans).
+     */
+    private function money(int $userId): array
+    {
+        if (! SchemaState::hasTable('agreement_payments') || ! (bool) User::query()->find($userId)?->hasRole(Roles::ADMIN)) {
+            return [];
+        }
+        $today = CarbonImmutable::now(self::TZ)->startOfDay();
+        $late = AgreementPayment::query()->with('agreement.brand:id,name')->whereNull('paid_on')->whereDate('due_on', '<=', $today->subDays(FinanceReminders::LATE_AFTER_DAYS)->toDateString())
+            ->whereHas('agreement', fn ($q) => $q->where('status', 'active')->orWhere('plan', 'schedule'))->orderBy('due_on')->get()
+            ->filter(fn (AgreementPayment $p): bool => $p->open() > 0)->values();
+        if ($late->isEmpty()) {
+            return [];
+        }
+        $tl = fn (int $v): string => number_format($v, 0, ',', '.').' ₺';
+        $byPayer = $late->groupBy(fn (AgreementPayment $p): string => (string) $p->agreement->payer())
+            ->map(fn ($rows, string $payer): array => ['payer' => $payer, 'open' => (int) $rows->sum(fn (AgreementPayment $p): int => $p->open()), 'days' => (int) $rows->max(fn (AgreementPayment $p): int => $p->daysLate())])
+            ->sortByDesc('days')->values();
+        $totals = app(FinanceBoard::class)->month($today)['totals'];
+        $worst = (int) $byPayer->first()['days'];
+
+        return [['key' => 'money', 'kind' => 'money', 'when' => null, 'title' => $tl((int) $late->sum(fn (AgreementPayment $p): int => $p->open())).' gecikti',
+            'line' => $byPayer->take(2)->map(fn (array $p): string => $p['payer'].' '.$tl($p['open']).' ('.$p['days'].' gün)')->implode(' · ')
+                .($byPayer->count() > 2 ? ' ve '.($byPayer->count() - 2).' kişi daha' : '').' · bu ay '.$tl((int) $totals['received']).' / '.$tl((int) $totals['expected']).' geldi'
+                .($worst >= 45 ? ' · 45 günü geçen var' : ''),
+            'url' => route('operator.finance'), 'late' => true]];
     }
 
     /** Today's meetings that are not over yet, by hour. */

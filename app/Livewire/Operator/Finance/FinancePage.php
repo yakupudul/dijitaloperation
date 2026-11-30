@@ -197,6 +197,18 @@ final class FinancePage extends Component
         $this->uploadAs = $panel === 'invoice' ? FinanceDocument::OUT : '';
     }
 
+    /** "Gönderdim" under a reminder: the row keeps how many reminders went and when, so the next text is one step plainer. */
+    public function nudged(int $paymentId): void
+    {
+        abort_unless((bool) auth()->user()?->hasRole(Roles::ADMIN), 403);
+        $payment = AgreementPayment::query()->find($paymentId);
+        if ($payment === null || $payment->open() <= 0) {
+            return;
+        }
+        $payment->forceFill(['nudges' => min(9, (int) $payment->nudges + 1), 'nudged_at' => now()])->save();
+        $this->closeRow();
+    }
+
     public function closeRow(): void
     {
         $this->openRow = 0;
@@ -562,7 +574,7 @@ final class FinancePage extends Component
     {
         try {
             return app(CertificateReader::class)->read((string) file_get_contents($file->getRealPath()), (string) $file->getMimeType());
-        } catch (\Throwable) {
+        } catch (Throwable) {
             return ['title' => null, 'tax_office' => null, 'tax_no' => null];
         }
     }
@@ -619,7 +631,8 @@ final class FinancePage extends Component
             $data['periodName'] = $this->periodName($from, $to);
             $data['openPayment'] = $this->openRow > 0 ? AgreementPayment::query()->with('agreement.brand')->find($this->openRow) : null;
             $data['reminder'] = $data['openPayment'] !== null && $this->rowPanel === 'remind'
-                ? ['text' => $board->reminderText($data['openPayment']), 'phone' => $board->phoneOf($data['openPayment']->agreement)] : null;
+                ? ['text' => $board->reminderText($data['openPayment']), 'phone' => $board->phoneOf($data['openPayment']->agreement), 'step' => $board->reminderStep($data['openPayment']),
+                    'sent' => (int) $data['openPayment']->nudges, 'last' => $data['openPayment']->nudged_at, 'late' => $data['openPayment']->daysLate()] : null;
             $data['invoiceSheet'] = $data['openPayment'] !== null && $this->rowPanel === 'invoice' ? app(BillingInfo::class)->invoiceSheet($data['openPayment']) : null;
         } elseif ($this->tab === 'bilgiler') {
             $profile = app(CompanyProfile::class);

@@ -16,7 +16,7 @@ class AgreementPayment extends Model
 
     protected function casts(): array
     {
-        return ['amount' => 'integer', 'due_on' => 'date', 'paid_on' => 'date', 'paid_amount' => 'integer', 'reminded_on' => 'date', 'late_reminded_on' => 'date'];
+        return ['amount' => 'integer', 'due_on' => 'date', 'paid_on' => 'date', 'paid_amount' => 'integer', 'reminded_on' => 'date', 'late_reminded_on' => 'date', 'nudges' => 'integer', 'nudged_at' => 'datetime'];
     }
 
     public function agreement(): BelongsTo

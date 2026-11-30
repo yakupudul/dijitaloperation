@@ -4,10 +4,12 @@ namespace App\Services\Finance;
 
 use App\Models\Agreement;
 use App\Models\AgreementPayment;
+use App\Models\BrandSession;
 use App\Models\FinanceDocument;
 use App\Models\SalesLead;
 use App\Services\AiTasks\AiWorkers;
 use App\Services\Sales\Agreements;
+use App\Support\SchemaState;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -345,11 +347,40 @@ final class FinanceBoard
         $bank = app(CompanyProfile::class)->all();
         $account = $bank['iban'] !== '' ? "\n\nHesap: ".($bank['holder'] !== '' ? $bank['holder'].' · ' : '').CompanyProfile::formatIban($bank['iban']) : '';
 
+        $step = $this->reminderStep($payment);
+        // Tahsilat değer kanıtıyla: the brand's last approved monthly report goes with the first two reminders.
+        $report = $step < 3 && $late >= 1 ? $this->reportLine($agreement) : '';
+
         return match (true) {
-            $late >= 10 => "Merhaba, {$what} ({$money}) {$late} gündür açık görünüyor. Bugün içinde tamamlayabilir misiniz? Bir aksaklık varsa birlikte çözelim.",
+            $step >= 3 => "Merhaba, {$what} ({$money}) {$late} gündür açık ve daha önce iki kez hatırlatmıştım. Bu hafta içinde tamamlanmazsa çalışmaları ödeme gelene kadar durdurmam gerekecek. Bir aksaklık varsa bugün konuşalım, birlikte çözelim.",
+            $step === 2 => "Merhaba, {$what} ({$money}) {$late} gündür açık görünüyor. Bugün içinde tamamlayabilir misiniz? Bir aksaklık varsa birlikte çözelim.",
             $late >= 1 => "Merhaba, {$what} ({$money}) için küçük bir hatırlatma yapmak istedim. Uygun olduğunuzda gönderebilir misiniz? Teşekkürler.",
             default => "Merhaba, {$what} ({$money}) ".($payment->due_on?->locale('tr')->isoFormat('D MMMM') ?? 'bu hafta').' tarihinde. Bilginize, iyi çalışmalar.',
-        }.$account;
+        }.$report.$account;
+    }
+
+    /**
+     * Which reminder this would be: 1 nazik, 2 net, 3 son (the one that says work will pause). Each "Gönderdim" moves
+     * it one step; a row ten days late starts at the second step even when nothing was recorded.
+     */
+    public function reminderStep(AgreementPayment $payment): int
+    {
+        $late = $payment->daysLate();
+        if ($late < 1) {
+            return 1;
+        }
+
+        return min(3, max((int) $payment->nudges + 1, $late >= 10 ? 2 : 1));
+    }
+
+    private function reportLine(?Agreement $agreement): string
+    {
+        if ($agreement?->brand_id === null || ! SchemaState::hasTable('brand_sessions')) {
+            return '';
+        }
+        $session = BrandSession::query()->where('brand_id', $agreement->brand_id)->where('status', 'approved')->orderByDesc('month')->first();
+
+        return $session !== null ? "\n\n".$session->monthLabel().' sonuç raporunuz: '.route('brand-report', ['token' => $session->token]) : '';
     }
 
     /** The WhatsApp number of the payer when one is known (the job's own, else the brand's sales record). */

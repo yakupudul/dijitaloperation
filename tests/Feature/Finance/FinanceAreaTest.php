@@ -9,6 +9,7 @@ use App\Models\AgencySetting;
 use App\Models\Agreement;
 use App\Models\AgreementPayment;
 use App\Models\Brand;
+use App\Models\BrandSession;
 use App\Models\CoreIntegration;
 use App\Models\CoreIntegrationCredential;
 use App\Models\FinanceDocument;
@@ -23,6 +24,7 @@ use App\Services\Finance\GmailInvoices;
 use App\Services\Integrations\Google\GoogleWorkspace;
 use App\Services\Moxi\MoxiActions;
 use App\Services\Moxi\MoxiTools;
+use App\Services\Operator\Agenda;
 use App\Services\Sales\Agreements;
 use App\Support\Roles;
 use Carbon\CarbonImmutable;
@@ -449,6 +451,32 @@ class FinanceAreaTest extends TestCase
         // Another seller with the same number is another invoice.
         $other = $documents->keep($this->invoiceXml('5554443332', 'Başka Satıcı', '11111111111', 'Moximu', '100.00', '20.00'), 'baska.xml', 'text/xml', ['source' => 'gmail', 'external_id' => 'm3:0'])[0];
         $this->assertNotSame('ignored', $other->status);
+    }
+
+    public function test_late_money_is_on_bugun_and_each_gonderdim_makes_the_next_reminder_plainer(): void
+    {
+        $job = app(Agreements::class)->start($this->brand, ['kind' => 'monthly', 'fee' => '15000', 'starts_on' => '2026-10-01', 'due_day' => 5], $this->admin);
+        $row = $job->payments()->orderBy('due_on')->firstOrFail();
+        $row->forceFill(['due_on' => '2026-11-06'])->save();
+        $board = app(FinanceBoard::class);
+        $this->assertSame(1, $board->reminderStep($row));
+        $this->assertStringContainsString('küçük bir hatırlatma', $board->reminderText($row));
+
+        BrandSession::query()->create(['brand_id' => $this->brand->id, 'month' => '2026-10', 'status' => 'approved', 'summary' => 'Ekim', 'jobs' => [], 'report_lines' => [], 'token' => 'rapor-token-1', 'approved_at' => now()]);
+        $this->assertStringContainsString('rapor-token-1', $board->reminderText($row), 'the result report goes with the reminder');
+
+        $money = collect(app(Agenda::class)->today($this->admin->id)['rows'])->firstWhere('key', 'money');
+        $this->assertNotNull($money);
+        $this->assertStringContainsString('Panorama', $money['line']);
+        $this->assertStringContainsString('(7 gün)', $money['line']);
+
+        $page = Livewire::test(FinancePage::class)->call('openPanel', $row->id, 'remind')->assertSee('Nazik hatırlatma')->assertSee('daha önce hatırlatılmadı');
+        $page->call('nudged', $row->id);
+        $this->assertSame(2, $board->reminderStep($row->fresh()));
+        $page->call('openPanel', $row->id, 'remind')->assertSee('Net hatırlatma')->assertSee('daha önce 1 kez');
+        $page->call('nudged', $row->id);
+        $this->assertStringContainsString('durdurmam gerekecek', $board->reminderText($row->fresh()));
+        $this->assertStringNotContainsString('rapor-token-1', $board->reminderText($row->fresh()));
     }
 
     private function invoiceXml(string $sellerTax, string $seller, string $buyerTax, string $buyer, string $payable, string $vat): string

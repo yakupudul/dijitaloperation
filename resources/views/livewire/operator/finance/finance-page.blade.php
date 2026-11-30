@@ -236,9 +236,16 @@
                                                     <div class="mt-2 flex flex-wrap gap-2">
                                                         <button type="button" class="btn" @click="navigator.clipboard.writeText($refs.text.innerText); copied = true; setTimeout(() => copied = false, 1500)"><span x-show="!copied">Metni kopyala</span><span x-show="copied" x-cloak>Kopyalandı</span></button>
                                                         @if ($reminder['phone'])<a class="btn" target="_blank" rel="noopener" href="https://wa.me/{{ $reminder['phone'] }}?text={{ rawurlencode($reminder['text']) }}">WhatsApp'ta aç</a>@endif
+                                                        @if ($reminder['late'] >= 1)<button type="button" wire:click="nudged({{ $openPayment->id }})" class="btn" data-finance-nudged>Gönderdim</button>@endif
                                                         <button type="button" wire:click="closeRow" class="btn-quiet">Kapat</button>
                                                     </div>
-                                                    <p class="mt-2 text-xs text-gray-500">Mesajı sen gönderirsin; sistem kendiliğinden kimseye yazmaz.</p>
+                                                    <p class="mt-2 text-xs text-gray-500" data-finance-reminder-step>
+                                                        @if ($reminder['late'] >= 1){{ ['', 'Nazik hatırlatma', 'Net hatırlatma', 'Son hatırlatma'][$reminder['step']] }} ·
+                                                            @if ($reminder['sent'] > 0) daha önce {{ $reminder['sent'] }} kez hatırlatıldı, sonuncusu {{ $reminder['last']?->timezone('Europe/Istanbul')->locale('tr')->isoFormat('D MMMM') }} · @else daha önce hatırlatılmadı · @endif
+                                                        @endif
+                                                        Mesajı sen gönderirsin; sistem kendiliğinden kimseye yazmaz.
+                                                        @if ($reminder['late'] >= 45) 45 günü geçti: çalışmayı durdurup durdurmamak senin kararın. @endif
+                                                    </p>
                                                 </div>
                                             @elseif ($rowPanel === 'invoice')
                                                 @if ($invoiceSheet !== null)
