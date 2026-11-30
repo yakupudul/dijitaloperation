@@ -4786,3 +4786,17 @@ Coded + tested (tests/Feature/Panel, 23 tests); UAT on the live host waits on th
 - **Panel: dönem karşılaştırması (2026-11-30).** Performans shows under Gelen aday, Randevu verilen and Müşteri olan how the period compares with the one of the same length just before it (for "Geçen ay": the month before), in words: "Önceki dönem 12, %25 arttı".
 
 - **Panel: kaynağa göre gelmeyenler (2026-11-30).** The source and topic tables on Performans have a "Gelmedi" column: people of that group with a no-show in their history (`PanelPerformance::sales` → `no_shows` per row).
+
+- **Satış: vazgeçen aday kendiliğinden kapanır (2026-12-01).** The reply writer returns `outcome` (open | declined) with `declined_reason`; a clear refusal or a request to close sets the card to Kaybedildi with the reason and clears the draft (`SalesReplyWriter::declined`). A later message from the person reopens the card as before.
+
+- **Satış: doldurulmamış yer kalan mesaj gönderildi sayılmaz (2026-12-01).** "Gönderdim" on the card and in the day's five refuses a draft that still has a `[…]` spot (`SalesLeads::unfilledSpot`).
+
+- **İçerik: başlık sitenin dilinde olmalı (2026-12-01).** A Turkish title on a site whose main language is not Turkish is refused at `ContentPlanner::storeCandidate`, and open ones without an article are closed (`retireOtherLanguageIdeas`).
+
+- **Finans: dekont kutusu ve zam uyarısı (2026-12-01).** Receipts older than `FinanceBoard::RECEIPT_DAYS` (60) leave the inbox; page furniture ("Page 1 of 1") is never read as the seller; a subscription "zam" is said only when the last amount is at most twice the one before (a shop purchase is not a price rise). `FinanceBoard::customers()` is the one customer count; Moxi reads it.
+
+- **Epikriz: yalnız gerçek çelişki sorulur (2026-12-01).** `EpicrisisStore::competing`: sentence fields (experience, warranty, price, license) conflict only when both lines carry numbers and none is shared; lines about a named person are left out.
+
+- **Bulgular: aylık para etkisi (2026-12-01).** `brand_findings.monthly_cost` (whole TL, MCP brand-findings save `monthly_cost`, 0 clears). The costliest live finding stands in a band above the list on the brand page and its brand line comes first on Bugün with the amount.
+
+- **AI: çalışabilir yedek ve tatbikat (2026-12-01).** `AiWorkers::backups()` lists the workers that could take over now. `AiBackupDrill` sends one tiny real request to the first API backup every Monday 09:20 (and on "Yedeği dene"), counts the backups every morning, and tells the operator when none could take over. Ayarlar › AI sağlayıcıları shows the line; system-health carries `ai_workers.backups` and `backup_drill`.
