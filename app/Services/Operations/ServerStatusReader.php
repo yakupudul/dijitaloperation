@@ -347,20 +347,48 @@ final class ServerStatusReader
 
     /**
      * Tables PostgreSQL reads by walking every row (seq scans) far more than through an index: where an index is missing.
+     * The counters run since the statistics were last reset, so a table fixed weeks ago still tops the list; `recent`
+     * is what was read since the day's first look (kept for two days), and the list is ordered by it once it is known.
      *
-     * @return list<array{table: string, seq_scans: int, seq_rows_read: int, index_scans: int, rows: int}>
+     * @return list<array{table: string, seq_scans: int, seq_rows_read: int, index_scans: int, rows: int, recent: ?array{since: string, seq_scans: int, seq_rows_read: int}}>
      */
     public function scanHotspots(int $limit = 15): array
     {
         if (DB::getDriverName() !== 'pgsql') {
             return [];
         }
+        $rows = DB::select('select relname, seq_scan, seq_tup_read, coalesce(idx_scan, 0) as idx_scan, n_live_tup from pg_stat_user_tables where n_live_tup > 5000');
 
-        return array_map(fn (object $r): array => [
+        return self::withRecent(array_map(fn (object $r): array => [
             'table' => (string) $r->relname, 'seq_scans' => (int) $r->seq_scan, 'seq_rows_read' => (int) $r->seq_tup_read,
             'index_scans' => (int) $r->idx_scan, 'rows' => (int) $r->n_live_tup,
-        ], DB::select('select relname, seq_scan, seq_tup_read, coalesce(idx_scan, 0) as idx_scan, n_live_tup from pg_stat_user_tables
-            where n_live_tup > 5000 order by seq_tup_read desc limit ?', [$limit]));
+        ], $rows), $limit);
+    }
+
+    /**
+     * @param  list<array{table: string, seq_scans: int, seq_rows_read: int, index_scans: int, rows: int}>  $rows
+     * @return list<array<string, mixed>>
+     */
+    public static function withRecent(array $rows, int $limit): array
+    {
+        $today = now('Europe/Istanbul')->toDateString();
+        $counters = collect($rows)->mapWithKeys(fn (array $r): array => [$r['table'] => [$r['seq_scans'], $r['seq_rows_read']]])->all();
+        Cache::add('scan-hotspots:'.$today, ['at' => now()->toIso8601String(), 'tables' => $counters], now()->addDays(2));
+        $base = Cache::get('scan-hotspots:'.now('Europe/Istanbul')->subDay()->toDateString()) ?? Cache::get('scan-hotspots:'.$today);
+        $rows = array_map(function (array $r) use ($base): array {
+            $was = $base['tables'][$r['table']] ?? null;
+            // Smaller than the baseline = the statistics were reset in between; nothing can be said.
+            $r['recent'] = $was !== null && $r['seq_rows_read'] >= $was[1] && ($base['at'] ?? null) !== null
+                ? ['since' => (string) $base['at'], 'seq_scans' => $r['seq_scans'] - $was[0], 'seq_rows_read' => $r['seq_rows_read'] - $was[1]] : null;
+
+            return $r;
+        }, $rows);
+        $recent = collect($rows)->sum(fn (array $r): int => (int) ($r['recent']['seq_rows_read'] ?? 0)) > 0;
+        usort($rows, fn (array $a, array $b): int => $recent
+            ? [(int) ($b['recent']['seq_rows_read'] ?? 0), $b['seq_rows_read']] <=> [(int) ($a['recent']['seq_rows_read'] ?? 0), $a['seq_rows_read']]
+            : $b['seq_rows_read'] <=> $a['seq_rows_read']);
+
+        return array_slice($rows, 0, $limit);
     }
 
     /**

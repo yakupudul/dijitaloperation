@@ -46,4 +46,18 @@ final class LargestTablesTest extends TestCase
         $this->assertArrayHasKey('memory_limit', $facts['php']);
         $this->assertArrayHasKey('opcache', $facts);
     }
+
+    public function test_scan_hotspots_are_ordered_by_what_was_read_since_yesterday(): void
+    {
+        $row = fn (string $table, int $scans, int $read): array => ['table' => $table, 'seq_scans' => $scans, 'seq_rows_read' => $read, 'index_scans' => 10, 'rows' => 9000];
+        $this->travelTo('2026-12-01 09:00:00');
+        $first = ServerStatusReader::withRecent([$row('fixed_long_ago', 900, 800000), $row('busy_now', 10, 5000)], 15);
+        $this->assertSame('fixed_long_ago', $first[0]['table'], 'without a baseline the lifetime counter decides');
+
+        $this->travelTo('2026-12-02 09:00:00');
+        $next = ServerStatusReader::withRecent([$row('fixed_long_ago', 900, 800000), $row('busy_now', 60, 95000)], 15);
+        $this->assertSame('busy_now', $next[0]['table']);
+        $this->assertSame(['seq_scans' => 50, 'seq_rows_read' => 90000], array_intersect_key($next[0]['recent'], ['seq_scans' => 1, 'seq_rows_read' => 1]));
+        $this->assertSame(0, $next[1]['recent']['seq_rows_read']);
+    }
 }
