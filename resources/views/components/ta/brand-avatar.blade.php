@@ -13,7 +13,7 @@
         'bg-[#eaf7ef] text-[#1d7a46]',
         'bg-[#f6ecff] text-[#7b3fc4]',
         'bg-[#fdeef3] text-[#b83266]',
-        'bg-[#e9f6f8] text-[#137b8a]',
+        'bg-[#e9f6f8] text-[#11727f]',
     ];
     $hue = $tints[crc32(mb_strtolower(trim((string) $name))) % count($tints)];
     $initial = mb_strtoupper(mb_substr(trim((string) $name), 0, 1)) ?: '·';

@@ -243,4 +243,9 @@ final class PanelAppointmentOutcomeTest extends PanelTestCase
         Livewire::test(PresetsPage::class)->assertDontSee('Yorum isteme mesajı');
         Livewire::test(HomePage::class)->assertDontSee('Google yorumu istenmedi');
     }
+
+    public function test_every_panel_page_starts_with_a_skip_link_for_keyboard_users(): void
+    {
+        $this->asPanel($this->managerA)->get($this->url('/'))->assertOk()->assertSee('data-panel-skip', false)->assertSee('id="icerik"', false);
+    }
 }

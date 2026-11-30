@@ -21,6 +21,7 @@
 </head>
 
 <body class="ui2 overflow-x-hidden bg-white">
+    <a href="#icerik" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100001] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-gray-900 focus:shadow-card focus:ring-2 focus:ring-gray-900" data-panel-skip>İçeriğe geç</a>
     @if ($viewer)
         <p class="relative z-[100000] bg-gray-900 px-4 py-1.5 text-center text-[13px] text-white" data-panel-viewer>{{ $viewer }}, bu ekranı {{ $panelUser?->name }} olarak görüyorsunuz. Bu bakış kayda geçti.</p>
     @endif
@@ -125,7 +126,7 @@
                     </div>
                 @endif
 
-                <main class="min-w-0 pt-[26px]">
+                <main id="icerik" tabindex="-1" class="min-w-0 pt-[26px] outline-none">
                     @if (session('status'))
                         <p class="mb-5 rounded-lg border border-line bg-soft px-3 py-2 text-sm text-gray-700" role="status">{{ session('status') }}</p>
                     @endif
