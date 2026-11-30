@@ -30,6 +30,8 @@ final class ContentBriefAgent extends SiteAgent
             'gaps' => $schema->array()->items($schema->string())->required(),
             'brand_element' => $schema->string()->required(),
             'outline' => $schema->array()->items($schema->string())->required(),
+            'offered' => $schema->boolean()->required(),
+            'offered_reason' => $schema->string()->required(),
         ];
     }
 }

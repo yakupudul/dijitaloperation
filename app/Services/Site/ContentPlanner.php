@@ -1413,6 +1413,19 @@ final class ContentPlanner
             if ($brief === 'queued') {
                 return ['status' => 'queued'];
             }
+            if (is_array($brief) && isset($brief['not_offered'])) {
+                // The search asks for something the business does not do ("damat dolgusu" at a clinic that only does
+                // face filler, 2026-11-30): the idea closes, nothing is written and its topic is not planned again.
+                $rest = (array) $suggestion->action;
+                unset($rest['autopilot']);
+                $suggestion->forceFill(['status' => Suggestion::DISMISSED, 'resolved_at' => now(), 'operator_note' => mb_substr('Marka bu hizmeti vermiyor: '.$brief['not_offered'], 0, 240),
+                    'action' => $rest + ['not_offered' => ['reason' => $brief['not_offered'], 'at' => now()->toIso8601String()]]])->save();
+                if (($topicId = (int) data_get($rest, 'topic_id')) > 0) {
+                    ContentTopic::query()->whereKey($topicId)->update(['status' => 'dropped']);
+                }
+
+                return ['status' => 'not_offered', 'message' => $brief['not_offered']];
+            }
             if (is_array($brief)) {
                 $action['brief'] = $brief;
                 $suggestion->forceFill(['action' => array_merge((array) $suggestion->action, ['brief' => $brief])])->save();
@@ -1623,7 +1636,7 @@ final class ContentPlanner
      * @param  array<string, mixed>  $input
      * @param  array<string, mixed>  $format
      * @param  array<string, mixed>  $map
-     * @return array<string, mixed>|string|null
+     * @return array<string, mixed>|string|null a brief, "queued", null, or `not_offered` (why) when the search is not a service of the brand
      */
     private function brief(Suggestion $suggestion, DigitalAsset $site, Brand $brand, array $input, ?string $focus, array $format, string $language, array $map, int $round): array|string|null
     {
@@ -1643,6 +1656,9 @@ final class ContentPlanner
         }
         $terms = ForbiddenTerms::forBrand($brand);
         $data = (array) $result['data'];
+        if (($data['offered'] ?? true) === false) {
+            return ['not_offered' => mb_substr(trim((string) ($data['offered_reason'] ?? '')) ?: 'Aranan işlem markanın hizmetleri arasında yok.', 0, 200)];
+        }
         $lines = fn (mixed $list, int $max): array => array_values(array_slice(array_filter(array_map(fn ($l): string => $terms->scrub(mb_substr(trim((string) $l), 0, 240)), (array) $list), fn (string $l): bool => $l !== ''), 0, $max));
         $brief = [
             'searched' => (bool) ($data['searched'] ?? false), 'intent' => $terms->scrub(mb_substr(trim((string) ($data['intent'] ?? '')), 0, 300)),

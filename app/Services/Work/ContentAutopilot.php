@@ -496,6 +496,13 @@ final class ContentAutopilot
         $waiting = 0;
         foreach (self::written($site) as $suggestion) {
             $action = (array) $suggestion->action;
+            // Hizmet kontrolü (2026-11-30): an unsent new article passed before the check asked whether the business
+            // does what its title names is read once more.
+            if (data_get($action, 'autopilot.review.verdict') === 'ok' && ($action['kind'] ?? 'new') !== 'update' && ! isset($action['autopilot']['service_check'])
+                && ! isset($action['article_write_id']) && $reviewed < self::REVIEWS_PER_RUN) {
+                $action['autopilot'] = array_diff_key((array) $action['autopilot'], ['review' => true]) + ['service_check' => now()->toIso8601String()];
+                $suggestion->forceFill(['action' => $action])->save();
+            }
             if (data_get($action, 'autopilot.review') !== null) {
                 continue;
             }
@@ -514,7 +521,7 @@ final class ContentAutopilot
                 return ['status' => 'queued', 'reviewed' => $reviewed, 'waiting' => $waiting + 1];
             }
             $fresh = $suggestion->fresh();
-            $fresh->forceFill(['action' => array_replace_recursive((array) $fresh->action, ['autopilot' => ['review' => $verdict]])])->save();
+            $fresh->forceFill(['action' => array_replace_recursive((array) $fresh->action, ['autopilot' => ['review' => $verdict, 'service_check' => now()->toIso8601String()]])])->save();
             $reviewed++;
             $this->fixAfterCheck($fresh->fresh(), $verdict);
         }
@@ -850,7 +857,7 @@ final class ContentAutopilot
             'checked_by_system' => ['internal_links', 'length', 'forbidden_phrases', 'phones_prices_guarantees', 'language', 'question_marks'],
             'items' => $items,
             // The call is named by the text it reads: a corrected article never gets the verdict of its earlier text back.
-        ] + Epicrisis::input($brand, 'content'), 240, 'autopilot-review-'.$suggestion->id.'-'.substr(sha1((string) json_encode($items)), 0, 12));
+        ] + Epicrisis::input($brand, 'content'), 240, 'autopilot-review-'.$suggestion->id.'-'.substr(sha1((string) json_encode($items)), 0, 12).(isset($action['autopilot']['service_check']) ? '-s' : ''));
         if ($result['status'] === 'queued') {
             return null;
         }

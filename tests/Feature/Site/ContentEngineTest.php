@@ -3,6 +3,7 @@
 namespace Tests\Feature\Site;
 
 use App\Ai\Agents\Site\ContentBriefAgent;
+use App\Ai\Agents\Site\ContentReviewAgent;
 use App\Ai\Agents\Site\WriteArticleAgent;
 use App\Jobs\Site\RunSiteOperationJob;
 use App\Livewire\Operator\Komuta\KomutaPage;
@@ -55,6 +56,56 @@ final class ContentEngineTest extends SiteTestCase
         $this->assertSame(['Sigara ve alkol ne zaman serbest', 'Ağrı kesici kullanımı', 'İmplanttan sonra kahve içilir mi?'], $thin['missing']);
         $this->assertStringContainsString('İçerik puanı 23/100', ArticleCoverage::reason($thin));
         $this->assertNull(ArticleCoverage::score('<p>x</p>', ['must_cover' => []]), 'no brief, no score');
+    }
+
+    public function test_a_search_for_something_the_brand_does_not_do_is_closed_and_never_written(): void
+    {
+        Queue::fake();
+        $this->enableAi();
+        $idea = $this->idea('Damat dolgusu nedir', ['query' => 'damat dolgusu', 'autopilot' => ['date' => '2026-10-19', 'week' => '2026-10-19']], Suggestion::APPROVED);
+        ContentBriefAgent::fake([self::BRIEF + ['top_results' => [], 'outline' => ['Damat dolgusu nedir'], 'offered' => false,
+            'offered_reason' => 'Arama genital bölge dolgusunu soruyor; marka yalnız yüz dolgusu yapıyor.']]);
+        $written = 0;
+        WriteArticleAgent::fake(function () use (&$written): array {
+            $written++;
+
+            return [];
+        });
+
+        $result = app(ContentPlanner::class)->writeArticle($idea->fresh());
+
+        $this->assertSame('not_offered', $result['status']);
+        $this->assertSame(0, $written, 'nothing is written');
+        $fresh = $idea->fresh();
+        $this->assertSame(Suggestion::DISMISSED, $fresh->status);
+        $this->assertStringContainsString('Marka bu hizmeti vermiyor', (string) $fresh->operator_note);
+        $this->assertArrayNotHasKey('autopilot', $fresh->action, 'it leaves the calendar');
+        $this->assertArrayNotHasKey('article', $fresh->action);
+        $this->assertStringContainsString('genital', $fresh->action['not_offered']['reason']);
+    }
+
+    public function test_an_unsent_article_passed_before_the_service_check_is_read_once_more(): void
+    {
+        Queue::fake();
+        $this->enableAi();
+        $article = ['title' => 'İmplant sonrası beslenme', 'html' => '<p>'.str_repeat('İlk 24 saat soğuk gıdalar yenir, yumuşak beslenme sürer. ', 60).'</p>', 'language' => 'tr'];
+        $idea = $this->idea('İmplant sonrası beslenme', ['article' => $article,
+            'autopilot' => ['date' => '2026-10-19', 'week' => '2026-10-19', 'review' => ['verdict' => 'ok', 'reason' => '', 'at' => '2026-10-18T10:00:00+00:00']]], Suggestion::APPROVED);
+        $calls = 0;
+        ContentReviewAgent::fake(function () use (&$calls): array {
+            $calls++;
+
+            return ['items' => [['id' => 0, 'verdict' => 'wrong', 'reason' => 'Başlıktaki işlem markanın hizmetleri arasında yok.']]];
+        });
+
+        app(ContentAutopilot::class)->review($this->site);
+        $action = $idea->fresh()->action;
+        $this->assertSame(1, $calls);
+        $this->assertArrayHasKey('service_check', $action['autopilot']);
+        $this->assertSame([], app(ContentAutopilot::class)->ready()->pluck('id')->all(), 'no longer sent by itself');
+
+        app(ContentAutopilot::class)->review($this->site);
+        $this->assertSame(1, $calls, 'only once');
     }
 
     public function test_an_article_under_seventy_is_corrected_from_its_own_text_and_held_after_the_second_time(): void

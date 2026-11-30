@@ -332,6 +332,7 @@ final class ContentTopics
                 $status = match (true) {
                     $sent && $links->livePage($idea, $site) !== null => 'live',
                     $sent => 'sent',
+                    $idea->status === Suggestion::DISMISSED && isset($idea->action['not_offered']) => 'dropped',
                     $idea->status === Suggestion::DISMISSED => ($ideas->get((int) $topic->id)->where('status', Suggestion::DISMISSED)->count() >= 2 ? 'dropped' : 'open'),
                     default => 'idea',
                 };
