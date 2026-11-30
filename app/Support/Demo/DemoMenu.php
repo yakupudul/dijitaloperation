@@ -53,6 +53,7 @@ final class DemoMenu
                 $item($tr ? 'Bugün' : 'Today', 'operator.dashboard', 'dashboard', [
                     $child($tr ? 'Onay kutusu' : 'Approvals', 'operator.komuta'),
                     $child($tr ? 'Takvim' : 'Calendar', 'operator.calendar'),
+                    $child($tr ? 'Hedef' : 'Goal', 'operator.goal'),
                     $child($tr ? 'Cep' : 'Pocket', 'operator.pocket'),
                 ], ['operator.today']),
                 $item(__('operator.nav.brands'), 'operator.brands', 'brands', [

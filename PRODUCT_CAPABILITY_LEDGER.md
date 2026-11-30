@@ -4810,6 +4810,7 @@ Coded + tested (tests/Feature/Panel, 23 tests); UAT on the live host waits on th
 - **Akış: hedefler (2026-12-01).** `OperatorTime::BRAND_WEEK_MINUTES` (20) and `WAIT_TARGET_SECONDS` (2 days); a brand over its budget is marked.
 
 - **Cep (2026-12-01).** `/cep` (`operator.pocket`): three tabs of large cards for the phone, Cevapla (people whose last word is theirs), Onayla (the daily send and findings that wait), Para (late payments with the reminder of their step). Linked from Bugün on phones and from the menu.
+- **Hedef (2026-12-01).** `/hedef` (`operator.goal`, admin): the customer goal read backwards by `GoalPath`. Missing customers, what a month has to bring, the applications and offers that takes at the rates of the last three full months against what really came, one sentence naming the weakest link, monthly income of running agreements, who left in 90 days, and the operator's week against the per-brand budget.
 
 - **Reklama geri bildirim (2026-12-01).** `AdFeedback`: when a panel person who came from an ad becomes "Randevu verildi" or "Geldi", a row is written to `conversion_feedbacks` for the click (gclid of the form, ctwa click id of the WhatsApp ad). Google rows are uploaded a day later (06:50) as offline click conversions to two secondary upload actions made on first need (`MoxDOP · Randevu (panelden)`, `MoxDOP · Gelen kişi (panelden)`); only the click id and the time leave. Meta rows are kept and not sent. Per brand switch on Marka › Müşteri paneli (`panel_brand_settings.ad_feedback`).
 

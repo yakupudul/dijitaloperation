@@ -46,6 +46,7 @@ use App\Livewire\Operator\Gbp\Desk\PhotosPage as GbpPhotosPage;
 use App\Livewire\Operator\Gbp\Desk\ProfileFieldsPage as GbpProfileFieldsPage;
 use App\Livewire\Operator\Gbp\Desk\ReviewsPage as GbpReviewsPage;
 use App\Livewire\Operator\Gbp\PostPlanPage as GbpPostPlanPage;
+use App\Livewire\Operator\Goal\GoalPage;
 use App\Livewire\Operator\GoogleAds\Desk\AdsPage as GoogleAdsDeskAdsPage;
 use App\Livewire\Operator\GoogleAds\Desk\ChangesPage as GoogleAdsDeskChangesPage;
 use App\Livewire\Operator\GoogleAds\Desk\DeskPage as GoogleAdsDeskPage;
@@ -132,6 +133,7 @@ Route::middleware(['web', 'auth', EnsureDemoAppAccess::class])
         Route::livewire('/', TodayPage::class)->name('operator.dashboard');
         Route::livewire('/onay', KomutaPage::class)->name('operator.komuta');
         Route::livewire('/cep', PocketPage::class)->name('operator.pocket');
+        Route::livewire('/hedef', GoalPage::class)->name('operator.goal');
         Route::livewire('/bugun', Dashboard::class)->name('operator.today');
         Route::livewire('/portfoy', PortfolioPage::class)->name('operator.portfolio');
 
