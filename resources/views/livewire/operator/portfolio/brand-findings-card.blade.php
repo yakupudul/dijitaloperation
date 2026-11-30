@@ -14,6 +14,31 @@
 @endphp
 {{-- Bulgular (Marka Düzeni 2.1 / 2.2): the approved brand page prototype. Nothing is drawn until the brand has had its first look. --}}
 <div data-brand-findings>
+    {{-- İlk 30 gün: the setup of a new customer as one dated list, read from what is recorded. Leaves the page by itself. --}}
+    @if (($first ?? null) !== null)
+        <section class="mb-10" id="ilk-30-gun" data-first-month>
+            <div class="section-head">
+                <h3 class="section-title">İlk 30 gün <span class="ml-1 font-normal tabular-nums text-gray-400">{{ $first['done'] }}/{{ $first['total'] }}</span></h3>
+                <span class="text-[13px] text-gray-500">{{ $first['day'] }}. gün{{ $first['late'] > 0 ? ', '.$first['late'].' adım gecikti' : '' }}</span>
+            </div>
+            <div class="card divide-y divide-gray-200 dark:divide-gray-800">
+                @foreach ($first['steps'] as $step)
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3" data-first-step="{{ $step['key'] }}" data-done="{{ $step['done'] ? '1' : '0' }}">
+                        <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border {{ $step['done'] ? 'border-primary bg-primary text-white' : 'border-gray-300 dark:border-gray-600' }}" aria-hidden="true">
+                            @if ($step['done'])<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" class="h-3 w-3"><path d="M5 10.5l3.2 3.2L15 7" stroke-linecap="round" stroke-linejoin="round"/></svg>@endif
+                        </span>
+                        <span class="min-w-0 flex-1 text-sm {{ $step['done'] ? 'text-gray-500' : 'font-medium text-gray-900 dark:text-white' }}">{{ $step['label'] }}
+                            @if ($step['note'] !== '')<span class="block text-[13px] font-normal text-gray-500">{{ $step['note'] }}</span>@endif
+                        </span>
+                        @unless ($step['done'])
+                            <span class="chip {{ $step['owner'] === 'operator' ? 'chip-accent' : 'chip-flat' }}">{{ $step['owner_label'] }}</span>
+                            <span class="w-24 text-right text-[13px] tabular-nums {{ $step['late'] ? 'font-medium text-red-700 dark:text-red-400' : 'text-gray-500' }}">{{ $step['due']->locale('tr')->isoFormat('D MMMM') }}{{ $step['late'] ? ', gecikti' : '' }}</span>
+                        @endunless
+                    </div>
+                @endforeach
+            </div>
+        </section>
+    @endif
     {{-- Aylık oturum (Marka Düzeni 2.6): one summary, at most five jobs, one approval; then the customer's one page. --}}
     @if ($session !== null)
         @php($jobs = collect((array) $session->jobs))

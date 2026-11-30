@@ -8,6 +8,7 @@ use App\Models\BrandSession;
 use App\Models\Reminder;
 use App\Models\SalesLead;
 use App\Models\User;
+use App\Services\Brand\FirstMonth;
 use App\Services\Calendar\CalendarFeed;
 use App\Services\Calendar\PromiseBook;
 use App\Services\Finance\FinanceBoard;
@@ -179,8 +180,11 @@ final class Agenda
                 'weight' => $cost * 1000000 + ($b['session'] ? 100000 : 0) + $b['waiting'] * 1000 + $b['open']];
         }
         usort($out, fn (array $a, array $b): int => [$b['weight'], $a['title']] <=> [$a['weight'], $b['title']]);
+        // A new customer whose first-month step is late comes before the standing brands (at most two lines).
+        $young = rescue(fn (): array => app(FirstMonth::class)->late()->take(2)->map(fn (array $row): array => ['key' => 'first:'.$row['brand']->id, 'kind' => 'brand', 'when' => null,
+            'title' => (string) $row['brand']->name, 'line' => $row['line'], 'url' => route('operator.brand', ['brand' => $row['brand']->id]).'#ilk-30-gun', 'late' => true])->all(), [], false);
 
-        return array_map(fn (array $row): array => array_diff_key($row, ['weight' => 0]), $out);
+        return [...$young, ...array_map(fn (array $row): array => array_diff_key($row, ['weight' => 0]), $out)];
     }
 
     /** Söz defteri (Günlük Düzen 4.2): promises caught in his own messages that wait for "işe ekle?", one line. */
