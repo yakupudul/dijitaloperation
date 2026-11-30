@@ -87,6 +87,11 @@ final class OperatorTime
         return $minutes >= 60 ? intdiv($minutes, 60).' sa'.($minutes % 60 > 0 ? ' '.($minutes % 60).' dk' : '') : $minutes.' dk';
     }
 
+    /** One operator, a hundred brands: the minutes a brand may take in a week, and how long a found job may wait for a decision. */
+    public const int BRAND_WEEK_MINUTES = 20;
+
+    public const int WAIT_TARGET_SECONDS = 2 * 86400;
+
     /** "2 gün" / "5 saat" / "12 dk". */
     public static function waitLabel(?int $seconds): string
     {

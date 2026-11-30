@@ -339,7 +339,7 @@
                                 <span aria-hidden="true" @class(['mt-2 h-1.5 w-1.5 shrink-0 rounded-full', 'bg-warning-500' => $group['failed'] > 0 || $group['partial'] > 0, 'bg-success-500' => $group['failed'] === 0 && $group['partial'] === 0])></span>
                                 <div class="min-w-0 flex-1">
                                     <p class="text-sm font-medium text-gray-900 dark:text-white">{{ $group['sentence'] }}@if ($group['failed'] > 0 && $group['ok'] + $group['partial'] > 0); {{ $n($group['failed']) }} iş yazılamadı@elseif ($group['failed'] > 1) ({{ $n($group['failed']) }} iş)@endif.</p>
-                                    <p class="text-[13px] text-gray-500">{{ $group['asset'] }}, {{ $group['label'] }}, {{ $group['at'] }}</p>
+                                    <p class="text-[13px] text-gray-500">{{ $group['asset'] }}, {{ $group['label'] }}, {{ $group['at'] }}@if (($group['auto'] ?? 0) > 0), {{ $group['auto'] === $group['ok'] + $group['partial'] + $group['failed'] + $group['pending'] ? 'kendiliğinden gitti' : $group['auto'].' tanesi kendiliğinden gitti' }}@endif</p>
                                     @foreach ($group['problems'] as $problem)
                                         <p class="text-[13px] text-warning-700 dark:text-warning-400">Yapılamayan: {{ $problem }}</p>
                                     @endforeach

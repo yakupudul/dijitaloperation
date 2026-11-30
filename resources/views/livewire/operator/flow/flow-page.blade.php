@@ -61,7 +61,7 @@
                 <div class="soft-card">
                     <span class="text-[13px] text-gray-500 dark:text-gray-400">Marka başına</span>
                     <span class="soft-number">{{ $time['per_brand'] !== null ? OperatorTime::minutesLabel($time['per_brand']) : '—' }}</span>
-                    <span class="text-xs text-gray-500">haftada, tüm markalara bölünce</span>
+                    <span class="text-xs {{ ($time['per_brand'] ?? 0) > OperatorTime::BRAND_WEEK_MINUTES ? 'text-error-600 dark:text-error-400' : 'text-gray-500' }}" data-flow-time-budget>haftada, tüm markalara bölünce · hedef {{ OperatorTime::BRAND_WEEK_MINUTES }} dk</span>
                 </div>
                 <div class="soft-card" data-flow-time-clicks>
                     <span class="text-[13px] text-gray-500 dark:text-gray-400">Tık</span>
@@ -71,7 +71,7 @@
                 <div class="soft-card" data-flow-time-wait>
                     <span class="text-[13px] text-gray-500 dark:text-gray-400">Kararın bekleme süresi</span>
                     <span class="soft-number">{{ OperatorTime::waitLabel($time['wait_seconds']) }}</span>
-                    <span class="text-xs text-gray-500">{{ $time['approvals'] > 0 ? $n($time['approvals']).' onayda, iş bulunduktan onaylanana kadar' : 'Bu hafta onay yok' }}</span>
+                    <span class="text-xs {{ ($time['wait_seconds'] ?? 0) > OperatorTime::WAIT_TARGET_SECONDS ? 'text-error-600 dark:text-error-400' : 'text-gray-500' }}" data-flow-time-wait-target>{{ $time['approvals'] > 0 ? $n($time['approvals']).' onayda, iş bulunduktan onaylanana kadar' : 'Bu hafta onay yok' }} · hedef 2 gün</span>
                 </div>
             </div>
             @if ($time['brands'] !== [])
@@ -80,6 +80,7 @@
                         <li class="card-row py-2.5 text-sm" data-flow-time-brand="{{ $brand['id'] }}">
                             <a href="{{ route('operator.brand', ['brand' => $brand['id']]) }}" wire:navigate class="min-w-0 flex-1 truncate font-medium text-gray-900 hover:underline dark:text-white">{{ $brand['name'] }}</a>
                             <span class="tabular-nums text-gray-500">{{ $n($brand['clicks']) }} tık</span>
+                            @if ($brand['minutes'] > OperatorTime::BRAND_WEEK_MINUTES)<span class="chip chip-down" title="Haftalık {{ OperatorTime::BRAND_WEEK_MINUTES }} dakikalık marka bütçesinin üstünde">bütçenin {{ (int) round($brand['minutes'] / OperatorTime::BRAND_WEEK_MINUTES) }} katı</span>@endif
                             <span class="w-20 text-right tabular-nums text-gray-900 dark:text-white">{{ OperatorTime::minutesLabel($brand['minutes']) }}</span>
                         </li>
                     @endforeach
