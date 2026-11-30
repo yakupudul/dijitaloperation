@@ -387,6 +387,8 @@
         <div class="mt-4 flex flex-wrap items-center gap-2">
             <button type="button" wire:click="$set('view', 'isler')" @class(['btn', '!border-gray-900' => $view === 'isler'])>İşler</button>
             <button type="button" wire:click="$set('view', 'zam')" @class(['btn', '!border-gray-900' => $view === 'zam']) data-finance-raises-tab>Zam görünümü</button>
+            <button type="button" wire:click="$set('view', 'kar')" @class(['btn', '!border-gray-900' => $view === 'kar']) data-finance-profit-tab>Kârlılık</button>
+            <button type="button" wire:click="$set('view', 'nakit')" @class(['btn', '!border-gray-900' => $view === 'nakit']) data-finance-cash-tab>90 gün nakit</button>
             @if ($view === 'isler')
                 <select wire:model.live="show" class="{{ $input }} !h-8 !w-auto" aria-label="Durum"><option value="active">Sürenler</option><option value="ended">Bitenler</option></select>
             @endif
@@ -467,6 +469,60 @@
                     </div>
                 @endif
             </section>
+        @elseif ($view === 'kar')
+            <section class="card mt-4" data-finance-profit>
+                <div class="px-4 pt-4">
+                    <h2 class="section-title">Marka başına ne kalıyor</h2>
+                    <p class="page-sub">Aylık ücret, son 30 günde o markanın işlerine giden ücretli AI ve son dört haftada sana mal olan süre. Saatine en az getiren üstte. Toplam {{ $tlf($profit['fee']) }} ücret, {{ $tlf($profit['ai']) }} AI, {{ \App\Services\Work\OperatorTime::minutesLabel($profit['minutes']) }}.</p>
+                </div>
+                <div class="mt-2 overflow-x-auto">
+                    <table class="data-table table-stack">
+                        <thead><tr><th>Marka</th><th class="text-right">Aylık ücret</th><th class="text-right">AI maliyeti</th><th class="text-right">Kalan</th><th class="text-right">Senin süren</th><th class="text-right">Saat başına</th></tr></thead>
+                        <tbody>
+                            @forelse ($profit['rows'] as $r)
+                                <tr wire:key="profit-{{ $r['brand_id'] }}" data-finance-profit-row="{{ $r['brand_id'] }}">
+                                    <td class="min-w-[12rem]"><a href="{{ route('operator.brand', ['brand' => $r['brand_id']]) }}" wire:navigate class="font-medium text-gray-900 hover:underline dark:text-white">{{ $r['brand'] }}</a></td>
+                                    <td data-label="Aylık ücret" class="whitespace-nowrap text-right tabular-nums">{{ $r['fee'] > 0 ? $tlf($r['fee']) : 'Ücretsiz' }}</td>
+                                    <td data-label="AI maliyeti" class="whitespace-nowrap text-right tabular-nums text-gray-600 dark:text-gray-300">{{ $tlf($r['ai']) }}<p class="text-xs text-gray-500">{{ $r['jobs'] }} iş</p></td>
+                                    <td data-label="Kalan" class="whitespace-nowrap text-right tabular-nums font-medium {{ $r['left'] < 0 ? 'text-error-600' : 'text-gray-900 dark:text-white' }}">{{ $tlf($r['left']) }}</td>
+                                    <td data-label="Senin süren" class="whitespace-nowrap text-right tabular-nums {{ $r['over_time'] ? 'text-error-600' : 'text-gray-600 dark:text-gray-300' }}">{{ \App\Services\Work\OperatorTime::minutesLabel($r['minutes']) }}@if ($r['over_time'])<p class="text-xs">hedef {{ \App\Services\Work\OperatorTime::minutesLabel($r['budget']) }}</p>@endif</td>
+                                    <td data-label="Saat başına" class="whitespace-nowrap text-right tabular-nums">@if ($r['per_hour'] !== null){{ $tlf($r['per_hour']) }}@else<span class="text-gray-400">Süre az</span>@endif</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="6" class="text-sm text-gray-500">Süren anlaşması olan marka yok.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        @elseif ($view === 'nakit')
+            <section class="card mt-4" data-finance-cash>
+                <div class="px-4 pt-4">
+                    <h2 class="section-title">Önümüzdeki üç ay</h2>
+                    <p class="page-sub">Açık ödemeler, ödeyenin geçmişte ortalama kaç gün geç ödediğine göre kaydırılır. Giderler, belgeleri düzenli gelen aboneliklerden okunur. Tutarlar KDV hariç.</p>
+                </div>
+                <div class="mt-2 overflow-x-auto">
+                    <table class="data-table table-stack">
+                        <thead><tr><th>Ay</th><th class="text-right">Vadesi gelen</th><th class="text-right">Gelmesi beklenen</th><th class="text-right">Bilinen gider</th><th class="text-right">Kalan</th></tr></thead>
+                        <tbody>
+                            @foreach ($cash['months'] as $m)
+                                <tr data-finance-cash-month="{{ $m['month']->format('Y-m') }}">
+                                    <td class="font-medium text-gray-900 dark:text-white">{{ $m['month']->locale('tr')->isoFormat('MMMM YYYY') }}</td>
+                                    <td data-label="Vadesi gelen" class="whitespace-nowrap text-right tabular-nums text-gray-600 dark:text-gray-300">{{ $tlf($m['due']) }}</td>
+                                    <td data-label="Gelmesi beklenen" class="whitespace-nowrap text-right tabular-nums text-gray-900 dark:text-white">{{ $tlf($m['expected']) }}@if ($m['moved_in'] > 0)<p class="text-xs text-gray-500">{{ $tlf($m['moved_in']) }} önceki aydan kayan</p>@endif</td>
+                                    <td data-label="Bilinen gider" class="whitespace-nowrap text-right tabular-nums text-gray-600 dark:text-gray-300">{{ $tlf($m['costs']) }}</td>
+                                    <td data-label="Kalan" class="whitespace-nowrap text-right tabular-nums font-medium {{ $m['net'] < 0 ? 'text-error-600' : 'text-gray-900 dark:text-white' }}">{{ $tlf($m['net']) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                <div class="space-y-1 px-4 pb-4 pt-3 text-[13px] text-gray-600 dark:text-gray-400">
+                    @if ($cash['late_now'] > 0)<p>Bugün itibarıyla {{ $tlf($cash['late_now']) }} gecikmiş alacak var; yukarıda geliş alışkanlığına göre yerleştirildi.</p>@endif
+                    @if ($cash['later'] > 0)<p>{{ $tlf($cash['later']) }} bu üç aydan sonraya kayıyor.</p>@endif
+                    @if ($cash['habits'] !== [])<p>Geç ödeme alışkanlığı: {{ collect($cash['habits'])->take(5)->map(fn ($h) => $h['name'].' ortalama '.$h['days'].' gün')->implode(', ') }}.</p>@endif
+                </div>
+            </section>
         @else
             <section class="card mt-4" data-finance-raises>
                 <div class="px-4 pt-4">
@@ -489,6 +545,23 @@
                                     <td data-label="Liste fiyatı" class="whitespace-nowrap text-right tabular-nums">@if ($r['list'])<span class="text-gray-900 dark:text-white">{{ $tlf($r['list']) }}</span>@if ($r['under_list'] > 0)<p class="text-xs text-error-600">{{ $tlf($r['under_list']) }} altında</p>@endif @else<span class="text-gray-400">—</span>@endif</td>
                                     <td class="text-right">@if ($r['due'])<span class="chip chip-accent">Zam zamanı</span>@endif <button type="button" wire:click="editJob({{ $r['agreement']->id }})" class="btn-quiet">Ücreti değiştir</button></td>
                                 </tr>
+                                @if ($r['text'] ?? null)
+                                    <tr wire:key="raise-text-{{ $r['agreement']->id }}" data-finance-raise-text>
+                                        <td colspan="7">
+                                            <div class="max-w-2xl" x-data="{ open: false, copied: false }">
+                                                <button type="button" class="btn-quiet" @click="open = !open" x-text="open ? 'Zam metnini kapat' : 'Zam metnini göster'">Zam metnini göster</button>
+                                                <div x-show="open" x-cloak class="mt-2">
+                                                    <p class="whitespace-pre-line rounded-lg border border-gray-200 bg-white p-3 text-sm text-gray-800 dark:border-gray-800 dark:bg-transparent dark:text-gray-200" x-ref="text">{{ $r['text'] }}</p>
+                                                    <div class="mt-2 flex flex-wrap gap-2">
+                                                        <button type="button" class="btn" @click="navigator.clipboard.writeText($refs.text.innerText); copied = true; setTimeout(() => copied = false, 1500)"><span x-show="!copied">Metni kopyala</span><span x-show="copied" x-cloak>Kopyalandı</span></button>
+                                                        @if ($r['phone'])<a class="btn" target="_blank" rel="noopener" href="https://wa.me/{{ $r['phone'] }}?text={{ rawurlencode($r['text']) }}">WhatsApp'ta aç</a>@endif
+                                                    </div>
+                                                    <p class="mt-2 text-xs text-gray-500">Mesajı sen gönderirsin. Kabul edilince "Ücreti değiştir" ile yeni ücreti gir.</p>
+                                                </div>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @endif
                             @empty
                                 <tr><td colspan="7" class="text-sm text-gray-500">Süren aylık, dönemlik ya da yıllık anlaşma yok.</td></tr>
                             @endforelse

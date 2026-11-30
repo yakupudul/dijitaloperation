@@ -15,6 +15,7 @@ use App\Services\Finance\CompanyProfile;
 use App\Services\Finance\CustomerMailGuard;
 use App\Services\Finance\FinanceBoard;
 use App\Services\Finance\FinanceDocuments;
+use App\Services\Finance\FinanceOutlook;
 use App\Services\Finance\FinanceSettings;
 use App\Services\Finance\GmailInvoices;
 use App\Services\Finance\MissingAgreements;
@@ -644,8 +645,14 @@ final class FinancePage extends Component
             $data['billingRequest'] = $askBrand !== null ? app(BillingInfo::class)->request($askBrand) + ['brand_id' => $askBrand->id] : null;
             $data['billingEditing'] = $this->billingBrand > 0 ? Brand::query()->with('customer')->find($this->billingBrand) : null;
         } elseif ($this->tab === 'anlasmalar') {
-            $data['jobs'] = $this->view === 'zam' ? collect() : $board->jobs($this->show);
+            $outlook = app(FinanceOutlook::class);
+            $data['jobs'] = $this->view === 'isler' ? $board->jobs($this->show) : collect();
+            $data['profit'] = $this->view === 'kar' ? $outlook->profit() : null;
+            $data['cash'] = $this->view === 'nakit' ? $outlook->cash() : null;
             $data['raises'] = $this->view === 'zam' ? $board->raises() : null;
+            if ($data['raises'] !== null) {
+                $data['raises']['rows'] = $data['raises']['rows']->map(fn (array $r): array => $r + ['text' => $r['due'] ? $outlook->raiseText($r) : null, 'phone' => $r['due'] ? $board->phoneOf($r['agreement']) : null]);
+            }
             $data['brands'] = $this->jobId !== 0 ? Brand::query()->orderBy('name')->get(['id', 'name']) : collect();
             $data['services'] = SalesLead::SERVICES;
         } else {
@@ -777,7 +784,7 @@ final class FinancePage extends Component
         if ($this->month !== '' && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $this->month) !== 1) {
             $this->month = '';
         }
-        $this->view = $this->view === 'zam' ? 'zam' : 'isler';
+        $this->view = in_array($this->view, ['zam', 'kar', 'nakit'], true) ? $this->view : 'isler';
         $this->show = $this->show === 'ended' ? 'ended' : 'active';
     }
 
