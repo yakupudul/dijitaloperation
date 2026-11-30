@@ -19,6 +19,7 @@ use App\Services\Sales\TodayFive;
 use App\Support\Roles;
 use App\Support\SchemaState;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -184,7 +185,14 @@ final class Agenda
         $young = rescue(fn (): array => app(FirstMonth::class)->late()->take(2)->map(fn (array $row): array => ['key' => 'first:'.$row['brand']->id, 'kind' => 'brand', 'when' => null,
             'title' => (string) $row['brand']->name, 'line' => $row['line'], 'url' => route('operator.brand', ['brand' => $row['brand']->id]).'#ilk-30-gun', 'late' => true])->all(), [], false);
 
-        return [...$young, ...array_map(fn (array $row): array => array_diff_key($row, ['weight' => 0]), $out)];
+        $behind = [];
+        $short = rescue(fn (): Collection => app(Deliveries::class)->short(), collect(), false);
+        if ($short->isNotEmpty()) {
+            $behind = [['key' => 'delivery', 'kind' => 'brand', 'when' => null, 'title' => $short->count().' markada bu ayın teslimi geride',
+                'line' => $short->take(3)->pluck('brand')->implode(', ').($short->count() > 3 ? ' ve '.($short->count() - 3).' marka daha' : ''), 'url' => route('operator.delivery'), 'late' => true]];
+        }
+
+        return [...$young, ...array_map(fn (array $row): array => array_diff_key($row, ['weight' => 0]), $out), ...$behind];
     }
 
     /** Söz defteri (Günlük Düzen 4.2): promises caught in his own messages that wait for "işe ekle?", one line. */
