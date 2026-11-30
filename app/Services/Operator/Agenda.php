@@ -5,9 +5,11 @@ namespace App\Services\Operator;
 use App\Models\BrandFinding;
 use App\Models\BrandSession;
 use App\Models\Reminder;
+use App\Models\SalesLead;
 use App\Services\Calendar\CalendarFeed;
 use App\Services\Calendar\PromiseBook;
 use App\Services\Sales\ClosingSteps;
+use App\Services\Sales\LeadIntake;
 use App\Services\Sales\TodayFive;
 use App\Support\SchemaState;
 use Carbon\CarbonImmutable;
@@ -24,6 +26,9 @@ final class Agenda
 {
     public const int MAX = 7;
 
+    /** How fast somebody who wrote first should get an answer in working hours. */
+    public const int FIRST_ANSWER_MINUTES = 15;
+
     private const string TZ = 'Europe/Istanbul';
 
     public function __construct(private readonly CalendarFeed $calendar, private readonly TodayFive $five, private readonly ClosingSteps $closing) {}
@@ -33,7 +38,7 @@ final class Agenda
      */
     public function today(int $userId): array
     {
-        $rows = [...$this->part(fn (): array => $this->meetings($userId)), ...$this->part(fn (): array => $this->people()),
+        $rows = [...$this->part(fn (): array => $this->unanswered()), ...$this->part(fn (): array => $this->meetings($userId)), ...$this->part(fn (): array => $this->people()),
             ...$this->part(fn (): array => $this->brands()), ...$this->part(fn (): array => $this->promises($userId)), ...$this->part(fn (): array => $this->tasks($userId))];
 
         return ['rows' => array_slice($rows, 0, self::MAX), 'hidden' => max(0, count($rows) - self::MAX), 'total' => count($rows)];
@@ -49,6 +54,32 @@ final class Agenda
 
             return [];
         }
+    }
+
+    /**
+     * Somebody new wrote and nobody has answered yet: the first line of the day, with how long the oldest has waited
+     * (red after FIRST_ANSWER_MINUTES in working hours). One person opens their ready answer, several open Satış.
+     */
+    private function unanswered(): array
+    {
+        if (! SchemaState::hasTable('sales_leads')) {
+            return [];
+        }
+        $waiting = SalesLead::query()->open()->relevant()->where('history_only', false)->whereNull('last_contact_at')->whereNotNull('last_incoming_at')
+            ->where('last_incoming_at', '>=', now()->subDays(7))->orderBy('last_incoming_at')->limit(20)->get()
+            ->filter(fn (SalesLead $lead): bool => ! $lead->isCustomer())->values();
+        if ($waiting->isEmpty()) {
+            return [];
+        }
+        $first = $waiting->first();
+        $minutes = (int) $first->last_incoming_at->diffInMinutes(now());
+        $since = $minutes < 60 ? $minutes.' dakikadır' : ($minutes < 2880 ? intdiv($minutes, 60).' saattir' : intdiv($minutes, 1440).' gündür');
+
+        return [['key' => 'unanswered', 'kind' => 'people', 'when' => null,
+            'title' => $waiting->count() === 1 ? $first->title().' cevap bekliyor' : $waiting->count().' kişi ilk cevabı bekliyor',
+            'line' => ($waiting->count() === 1 ? '' : 'En eskisi '.$first->title().', ').$since.' bekliyor · hedef '.self::FIRST_ANSWER_MINUTES.' dakika',
+            'url' => $waiting->count() === 1 ? $first->workUrl() : route('operator.sales'),
+            'late' => $minutes >= self::FIRST_ANSWER_MINUTES && ! LeadIntake::quiet()]];
     }
 
     /** Today's meetings that are not over yet, by hour. */

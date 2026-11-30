@@ -28,7 +28,7 @@ final class SalesMonthReport
     /**
      * @return array{month: string, opened: int, by_source: array<string, int>, by_heard: array<string, int>, funnel: array<string, int>,
      *     won: int, won_names: list<array{id: int, title: string, fee: ?float}>, revenue: float, days_to_win: ?float, lost: int,
-     *     lost_reasons: array<string, int>, meetings: int, meetings_done: int, reply_hours: ?float, replied: int, open_now: int}
+     *     lost_reasons: array<string, int>, meetings: int, meetings_done: int, reply_hours: ?float, replied: int, reply_waiting: int, open_now: int}
      */
     public function month(CarbonImmutable $month): array
     {
@@ -47,17 +47,31 @@ final class SalesMonthReport
         $lost = SalesLead::query()->relevant()->whereBetween('lost_at', $utc)->get(['id', 'lost_reason']);
         $meetings = Reminder::query()->where('kind', 'meeting')->whereNotNull('sales_lead_id')->whereBetween('remind_at', $utc)->get(['id', 'remind_at', 'outcome', 'done_at']);
 
-        // How fast the first message went out after a card was opened (messages imported from before the card are skipped).
-        $firstOut = SalesLeadEvent::query()->whereIn('lead_id', $opened->pluck('id')->all())->where('kind', 'message_out')
-            ->selectRaw('lead_id, min(happened_at) as first_at')->groupBy('lead_id')->pluck('first_at', 'lead_id');
+        // How fast somebody who wrote first got an answer: from their first message to the first one sent after it.
+        // A card the agency opened and wrote to first is outreach, not a reply, and is left out (it used to stretch
+        // this number to days).
+        $events = SalesLeadEvent::query()->whereIn('lead_id', $opened->pluck('id')->all())->whereIn('kind', ['message_in', 'message_out'])
+            ->orderBy('happened_at')->get(['lead_id', 'kind', 'happened_at'])->groupBy('lead_id');
         $hours = [];
+        $unanswered = 0;
         foreach ($opened as $lead) {
-            if (isset($firstOut[$lead->id])) {
-                $at = CarbonImmutable::parse((string) $firstOut[$lead->id], 'UTC');
-                if ($at->gte(CarbonImmutable::instance($lead->created_at)->subMinutes(1))) {
-                    $hours[] = max(0, CarbonImmutable::instance($lead->created_at)->diffInMinutes($at)) / 60;
-                }
+            $rows = $events->get($lead->id) ?? collect();
+            // A form is a question asked at the moment the card opened; elsewhere their own message has to come first.
+            $asked = match (true) {
+                $rows->isNotEmpty() && $rows->first()->kind === 'message_in' => CarbonImmutable::instance($rows->first()->happened_at),
+                in_array($lead->source, ['form', 'meta_form'], true) => CarbonImmutable::instance($lead->created_at),
+                default => null,
+            };
+            if ($asked === null) {
+                continue;
             }
+            $answer = $rows->first(fn (SalesLeadEvent $row): bool => $row->kind === 'message_out' && CarbonImmutable::instance($row->happened_at)->gte($asked->subMinute()));
+            if ($answer === null) {
+                $unanswered++;
+
+                continue;
+            }
+            $hours[] = max(0, $asked->diffInMinutes(CarbonImmutable::instance($answer->happened_at))) / 60;
         }
 
         return [
@@ -76,6 +90,7 @@ final class SalesMonthReport
             'meetings_done' => $meetings->filter(fn (Reminder $r): bool => $r->done_at !== null || filled($r->outcome))->count(),
             'reply_hours' => self::median($hours),
             'replied' => count($hours),
+            'reply_waiting' => $unanswered,
             'open_now' => SalesLead::query()->open()->count(),
         ];
     }

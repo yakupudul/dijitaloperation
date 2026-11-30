@@ -49,6 +49,7 @@ class SalesMonthReportTest extends TestCase
         $won = SalesLead::query()->create(['name' => 'Dr Ercan Akpınar', 'source' => 'whatsapp', 'heard_from' => 'google', 'stage' => 'priced', 'created_at' => '2026-11-02 08:00:00']);
         $won->forceFill(['customer_id' => $customer->id])->save();
         $leads->setStage($won, 'won', null, $this->admin);
+        SalesLeadEvent::query()->create(['lead_id' => $won->id, 'kind' => 'message_in', 'body' => 'Bilgi alabilir miyim', 'happened_at' => '2026-11-02 08:00:00']);
         SalesLeadEvent::query()->create(['lead_id' => $won->id, 'kind' => 'message_out', 'body' => 'Merhaba', 'happened_at' => '2026-11-02 10:00:00']);
 
         $lost = SalesLead::query()->create(['name' => 'Dt. Gözde Zeyrek', 'source' => 'form', 'stage' => 'meeting', 'created_at' => '2026-11-03 08:00:00']);
@@ -118,5 +119,19 @@ class SalesMonthReportTest extends TestCase
         $this->get(parse_url($url, PHP_URL_PATH))->assertNotFound();
         $this->get(parse_url($fresh, PHP_URL_PATH))->assertOk();
         $this->assertSame($this->admin->id, CalendarIcs::userFor(basename(parse_url($fresh, PHP_URL_PATH), '.ics'))?->id);
+    }
+
+    public function test_reply_time_counts_only_people_who_asked_first(): void
+    {
+        $reached = SalesLead::query()->create(['name' => 'Araştırılan Klinik', 'source' => 'link', 'stage' => 'contacted', 'created_at' => '2026-11-04 08:00:00']);
+        SalesLeadEvent::query()->create(['lead_id' => $reached->id, 'kind' => 'message_out', 'body' => 'Merhaba', 'happened_at' => '2026-11-12 08:00:00']);
+        $asked = SalesLead::query()->create(['name' => 'Yazan Klinik', 'source' => 'whatsapp', 'stage' => 'talking', 'created_at' => '2026-11-05 08:00:00']);
+        SalesLeadEvent::query()->create(['lead_id' => $asked->id, 'kind' => 'message_in', 'body' => 'Fiyat?', 'happened_at' => '2026-11-05 08:00:00']);
+        SalesLeadEvent::query()->create(['lead_id' => $asked->id, 'kind' => 'message_out', 'body' => 'Merhaba', 'happened_at' => '2026-11-05 08:30:00']);
+        SalesLead::query()->create(['name' => 'Form Klinik', 'source' => 'form', 'stage' => 'new', 'created_at' => '2026-11-06 08:00:00']);
+
+        $report = app(SalesMonthReport::class)->month(CarbonImmutable::parse('2026-11-01', 'Europe/Istanbul'));
+
+        $this->assertSame([0.5, 1, 1], [$report['reply_hours'], $report['replied'], $report['reply_waiting']], 'eight days of outreach are not a slow reply');
     }
 }

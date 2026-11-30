@@ -153,4 +153,18 @@ class ClosingStepsTest extends TestCase
         $lead->forceFill(['won_at' => now()->subDays(ClosingSteps::WINDOW_DAYS + 1)])->save();
         $this->assertCount(0, $closing->open());
     }
+
+    public function test_somebody_who_wrote_and_got_no_answer_is_the_first_line_of_the_day(): void
+    {
+        $this->travelTo(now('Europe/Istanbul')->setTime(11, 0));
+        $lead = SalesLead::query()->create(['name' => 'Ayşe Yılmaz', 'stage' => 'new', 'source' => 'whatsapp', 'phone' => '905550001122', 'last_incoming_at' => now()->subMinutes(42)]);
+        SalesLead::query()->create(['name' => 'Cevaplanan', 'stage' => 'talking', 'source' => 'whatsapp', 'last_incoming_at' => now()->subHours(3), 'last_contact_at' => now()->subHours(2)]);
+
+        $row = app(Agenda::class)->today($this->admin->id)['rows'][0];
+        $this->assertSame(['unanswered', 'Ayşe Yılmaz cevap bekliyor', true], [$row['key'], $row['title'], $row['late']]);
+        $this->assertStringContainsString('42 dakikadır', $row['line']);
+
+        $lead->forceFill(['last_contact_at' => now()])->save();
+        $this->assertNotSame('unanswered', app(Agenda::class)->today($this->admin->id)['rows'][0]['key'] ?? null);
+    }
 }

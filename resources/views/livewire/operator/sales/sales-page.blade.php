@@ -509,7 +509,7 @@
                     <div class="card p-3"><p class="text-2xl font-semibold tabular-nums text-success-600">{{ $n($report['won']) }}</p><p class="text-xs text-gray-500">kazanıldı{{ $report['revenue'] > 0 ? ' · +'.$n((int) $report['revenue']).' ₺/ay' : '' }}</p></div>
                     <div class="card p-3"><p class="text-2xl font-semibold tabular-nums text-gray-900 dark:text-white">{{ $n($report['lost']) }}</p><p class="text-xs text-gray-500">kaybedildi</p></div>
                     <div class="card p-3"><p class="text-2xl font-semibold tabular-nums text-gray-900 dark:text-white">{{ $n($report['meetings']) }}</p><p class="text-xs text-gray-500">görüşme{{ $report['meetings'] > 0 ? ' · '.$report['meetings_done'].' notlu' : '' }}</p></div>
-                    <div class="card p-3"><p class="text-2xl font-semibold tabular-nums text-gray-900 dark:text-white">{{ $speed }}</p><p class="text-xs text-gray-500">ilk mesaja kadar (ortanca)</p></div>
+                    <div class="card p-3"><p class="text-2xl font-semibold tabular-nums text-gray-900 dark:text-white">{{ $speed }}</p><p class="text-xs text-gray-500">yazana ilk cevap (ortanca{{ $report['replied'] > 0 ? ', '.$report['replied'].' kişi' : '' }}){{ ($report['reply_waiting'] ?? 0) > 0 ? ' · '.$report['reply_waiting'].' kişi cevapsız' : '' }}</p></div>
                 </div>
                 <div class="mt-3 grid gap-3 lg:grid-cols-[3fr_2fr]">
                     <div class="card p-4" data-sales-funnel>
