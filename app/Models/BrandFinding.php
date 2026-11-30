@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $title
  * @property string $status
  * @property string $approval
+ * @property int|null $monthly_cost
  */
 class BrandFinding extends Model
 {
@@ -52,6 +53,12 @@ class BrandFinding extends Model
     public function scopeLive(Builder $query): Builder
     {
         return $query->where('kind', 'finding')->whereIn('status', ['open', 'requested', 'waiting']);
+    }
+
+    /** "Ayda 58.681 TL" for a finding with a known money effect. */
+    public function costLabel(): ?string
+    {
+        return (int) $this->monthly_cost > 0 ? 'Ayda '.number_format((int) $this->monthly_cost, 0, ',', '.').' TL' : null;
     }
 
     public function approvalLabel(): string

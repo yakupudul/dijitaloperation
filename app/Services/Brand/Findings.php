@@ -47,7 +47,11 @@ final class Findings
             'kind' => $kind, 'area' => mb_substr(trim((string) ($data['area'] ?? 'Diğer')) ?: 'Diğer', 0, 40), 'title' => $title,
             'evidence' => self::text($data['evidence'] ?? null, 500), 'saw' => self::text($data['saw'] ?? null, 4000),
             'plan' => self::text($data['plan'] ?? null, 4000), 'needs' => self::text($data['needs'] ?? null, 2000), 'approval' => $approval,
-        ])->save();
+        ]);
+        if (array_key_exists('monthly_cost', $data)) {
+            $row->monthly_cost = (int) $data['monthly_cost'] > 0 ? (int) $data['monthly_cost'] : null;
+        }
+        $row->save();
 
         return $row;
     }
@@ -101,7 +105,7 @@ final class Findings
     /**
      * The brand page's sections.
      *
-     * @return array{live: Collection<int, BrandFinding>, tasks: Collection<int, BrandFinding>, untouched: Collection<int, BrandFinding>, unseen: Collection<int, BrandFinding>, done: Collection<int, BrandFinding>, open: int, any: bool}
+     * @return array{live: Collection<int, BrandFinding>, costly: ?BrandFinding, tasks: Collection<int, BrandFinding>, untouched: Collection<int, BrandFinding>, unseen: Collection<int, BrandFinding>, done: Collection<int, BrandFinding>, open: int, any: bool}
      */
     public function page(Brand $brand): array
     {
@@ -109,7 +113,10 @@ final class Findings
         $order = ['waiting' => 0, 'open' => 1, 'requested' => 2];
 
         return [
-            'live' => $rows->filter(fn (BrandFinding $r): bool => $r->kind === 'finding' && isset($order[$r->status]))->sortBy(fn (BrandFinding $r): int => $order[$r->status] * 100000 + $r->id)->values(),
+            'live' => $rows->filter(fn (BrandFinding $r): bool => $r->kind === 'finding' && isset($order[$r->status]))
+                // Within a status the finding that costs the most a month comes first.
+                ->sort(fn (BrandFinding $a, BrandFinding $b): int => [$order[$a->status], (int) $b->monthly_cost, $a->id] <=> [$order[$b->status], (int) $a->monthly_cost, $b->id])->values(),
+            'costly' => $rows->filter(fn (BrandFinding $r): bool => $r->kind === 'finding' && isset($order[$r->status]) && (int) $r->monthly_cost > 0)->sortByDesc('monthly_cost')->first(),
             'tasks' => $rows->filter(fn (BrandFinding $r): bool => $r->kind === 'task' && $r->status === 'open')->values(),
             'untouched' => $rows->where('kind', 'untouched')->values(),
             'unseen' => $rows->where('kind', 'unseen')->values(),

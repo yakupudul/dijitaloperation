@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\Brand\Findings;
 use App\Services\Brand\NewOrder;
 use App\Services\Moxi\MoxiTools;
+use App\Services\Operator\Agenda;
 use App\Support\Roles;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -135,5 +136,24 @@ class BrandFindingsTest extends TestCase
             ->assertSee('Başlangıç sayıları')->assertSee('Web sitesi talebi')->assertSee('Organik tık')->assertSee('Lazer epilasyon')->assertSee('200')
             ->assertDontSee('data-brand-baseline-take', false);
         Livewire::test(BrandScorecardTab::class, ['brandId' => Brand::factory()->create()->id])->assertSee('data-brand-baseline-take', false);
+    }
+
+    public function test_the_finding_that_burns_the_most_money_stands_first_on_the_brand_page_and_on_bugun(): void
+    {
+        MoxiTools::callMcp(BrandFindings::class, ['action' => 'save', 'brand_id' => $this->brand->id, 'area' => 'Web sitesi', 'title' => 'Üç sayfanın başlığı aynı', 'evidence' => '3 adres']);
+        MoxiTools::callMcp(BrandFindings::class, ['action' => 'save', 'brand_id' => $this->brand->id, 'area' => 'Google Ads', 'title' => 'Reklam harcaması dönüşüm saymıyor',
+            'evidence' => '58.681 TL harcandı, 0 dönüşüm', 'monthly_cost' => 58681]);
+
+        $page = app(Findings::class)->page($this->brand);
+        $this->assertSame('Reklam harcaması dönüşüm saymıyor', $page['live']->first()->title);
+        $this->assertSame('Ayda 58.681 TL', $page['costly']?->costLabel());
+        Livewire::test(BrandFindingsCard::class, ['brandId' => $this->brand->id])->assertSeeHtml('data-brand-finding-costly')->assertSee('Ayda 58.681 TL');
+
+        $line = collect(app(Agenda::class)->today((int) auth()->id())['rows'])->firstWhere('key', 'brand:'.$this->brand->id);
+        $this->assertStringContainsString('58.681 TL', (string) ($line['line'] ?? ''));
+
+        MoxiTools::callMcp(BrandFindings::class, ['action' => 'save', 'brand_id' => $this->brand->id, 'id' => $page['costly']->id, 'area' => 'Google Ads',
+            'title' => 'Reklam harcaması dönüşüm saymıyor', 'evidence' => 'Etiket düzeldi', 'monthly_cost' => 0]);
+        $this->assertNull(app(Findings::class)->page($this->brand)['costly']);
     }
 }

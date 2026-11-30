@@ -98,10 +98,20 @@ Senden: {{ $job['needs'] }}@endif</span>
                 <p role="status" class="-mt-4 text-[13px] text-gray-600 dark:text-gray-300" data-brand-findings-message>{{ $message }}</p>
             @endif
 
+            @if ($page['costly'] !== null)
+                <a href="#finding-{{ $page['costly']->id }}" class="card flex flex-col gap-x-4 gap-y-1 border-l-4 border-l-red-600 px-4 py-3.5 sm:flex-row sm:items-center" data-brand-finding-costly>
+                    <span class="min-w-0 flex-1">
+                        <span class="block text-[12px] font-medium text-red-700 dark:text-red-400">Para kaybettiren bulgu</span>
+                        <span class="block text-[15px] font-semibold text-gray-900 dark:text-white">{{ $page['costly']->title }}</span>
+                        @if ($page['costly']->evidence)<span class="mt-0.5 block text-[13px] text-gray-500">{{ $page['costly']->evidence }}</span>@endif
+                    </span>
+                    <span class="shrink-0 text-lg font-semibold tabular-nums text-red-700 dark:text-red-400">{{ $page['costly']->costLabel() }}</span>
+                </a>
+            @endif
             @if ($live->isNotEmpty())
                 <div class="card divide-y divide-gray-200 dark:divide-gray-800" data-brand-findings-list>
                     @foreach ($live as $row)
-                        <div wire:key="finding-{{ $row->id }}" x-data="{ open: false }" data-brand-finding="{{ $row->id }}" data-status="{{ $row->status }}">
+                        <div wire:key="finding-{{ $row->id }}" id="finding-{{ $row->id }}" x-data="{ open: false }" data-brand-finding="{{ $row->id }}" data-status="{{ $row->status }}">
                             <div class="flex flex-col gap-x-4 gap-y-2 px-4 py-3.5 sm:flex-row sm:items-center">
                                 <button type="button" x-on:click="open = !open" :aria-expanded="open" class="min-w-0 flex-1 text-left">
                                     <span class="block text-[12px] text-gray-500">{{ $row->area }}</span>
@@ -109,6 +119,7 @@ Senden: {{ $job['needs'] }}@endif</span>
                                     @if ($row->evidence)<span class="mt-0.5 block text-[13px] text-gray-500">{{ $row->evidence }}</span>@endif
                                 </button>
                                 <div class="flex shrink-0 flex-wrap items-center gap-2">
+                                    @if ($row->costLabel())<span class="chip chip-down" data-brand-finding-cost>{{ $row->costLabel() }}</span>@endif
                                     <span class="chip chip-flat" title="Bu iş canlıya çıkmadan önce senden ne ister">{{ $row->approvalLabel() }}</span>
                                     @if ($row->status === 'open')
                                         <button type="button" wire:click="solve({{ $row->id }})" wire:loading.attr="disabled" class="btn-dark h-8 px-3.5 text-[13px]" data-brand-finding-solve>Çöz</button>

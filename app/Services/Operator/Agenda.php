@@ -95,6 +95,7 @@ final class Agenda
             ->each(function (BrandFinding $row) use (&$byBrand): void {
                 $byBrand[$row->brand_id] ??= ['name' => (string) $row->brand?->name, 'open' => 0, 'waiting' => 0, 'session' => false];
                 $byBrand[$row->brand_id][$row->status]++;
+                $byBrand[$row->brand_id]['cost'] = max((int) ($byBrand[$row->brand_id]['cost'] ?? 0), (int) $row->monthly_cost);
             });
         if (SchemaState::hasTable('brand_sessions')) {
             BrandSession::query()->with('brand:id,name')->where('status', 'draft')->orderBy('id')->get()->each(function (BrandSession $session) use (&$byBrand): void {
@@ -104,11 +105,12 @@ final class Agenda
         }
         $out = [];
         foreach ($byBrand as $brandId => $b) {
-            $parts = array_filter([$b['session'] ? 'aylık oturum onayını bekliyor' : null, $b['waiting'] > 0 ? $b['waiting'].' iş onayını bekliyor' : null,
+            $cost = (int) ($b['cost'] ?? 0);
+            $parts = array_filter([$cost > 0 ? 'ayda '.number_format($cost, 0, ',', '.').' TL kaybettiren bulgu var' : null, $b['session'] ? 'aylık oturum onayını bekliyor' : null, $b['waiting'] > 0 ? $b['waiting'].' iş onayını bekliyor' : null,
                 $b['open'] > 0 ? $b['open'].' bulgu çözülmeyi bekliyor' : null]);
             $out[] = ['key' => 'brand:'.$brandId, 'kind' => 'brand', 'when' => null, 'title' => $b['name'], 'line' => ucfirst(implode(', ', $parts)),
-                'url' => route('operator.brand', ['brand' => $brandId]), 'late' => false,
-                'weight' => ($b['session'] ? 100000 : 0) + $b['waiting'] * 1000 + $b['open']];
+                'url' => route('operator.brand', ['brand' => $brandId]), 'late' => $cost > 0,
+                'weight' => $cost * 1000000 + ($b['session'] ? 100000 : 0) + $b['waiting'] * 1000 + $b['open']];
         }
         usort($out, fn (array $a, array $b): int => [$b['weight'], $a['title']] <=> [$a['weight'], $b['title']]);
 
