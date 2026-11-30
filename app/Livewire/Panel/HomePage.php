@@ -2,19 +2,23 @@
 
 namespace App\Livewire\Panel;
 
+use App\Models\Brand;
 use App\Panel\Models\PanelChannel;
 use App\Panel\Models\PanelConversation;
+use App\Panel\Models\PanelEvent;
 use App\Panel\Models\PanelMembership;
 use App\Panel\Models\PanelPerson;
 use App\Panel\Models\PanelReminder;
 use App\Panel\Models\PanelRequest;
 use App\Panel\Services\PanelLeads;
+use App\Panel\Services\PanelPresets;
 use App\Panel\Services\PanelReviewLink;
 use App\Panel\Services\PanelWatch;
 use App\Panel\Support\PanelPage;
 use App\Panel\Support\PanelStages;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -59,8 +63,43 @@ final class HomePage extends Component
     public function contacted(int $personId, string $via, PanelLeads $leads): void
     {
         abort_unless($this->may('leads.phone'), 403);
-        abort_unless(in_array($via, ['call', 'whatsapp'], true), 422);
+        abort_unless(in_array($via, ['call', 'whatsapp', 'remind'], true), 422);
         $leads->contacted($leads->visible()->whereKey($personId)->firstOrFail(), $via, (int) $this->panelUser()->id);
+    }
+
+    /**
+     * Ready WhatsApp reminders for the appointments of today and tomorrow; the clinic sends them, the panel sends nothing.
+     *
+     * @param  Collection<int, PanelPerson>  $appointments
+     * @return array<int, array{url: string, sent: bool}>
+     */
+    private function appointmentReminders(Collection $appointments): array
+    {
+        if (! $this->may('leads.phone')) {
+            return [];
+        }
+        $tz = 'Europe/Istanbul';
+        $soon = $appointments->filter(fn (PanelPerson $person): bool => $person->appointment_at->timezone($tz)->lte(now($tz)->addDay()->endOfDay()));
+        if ($soon->isEmpty()) {
+            return [];
+        }
+        $brand = (string) Brand::query()->whereKey((int) $this->panel()->brandId())->value('name');
+        $sent = PanelEvent::query()->whereIn('person_id', $soon->pluck('id'))->where('type', PanelEvent::CONTACT)->where('meta->via', 'remind')
+            ->where('occurred_at', '>=', now()->subDays(2))->pluck('person_id')->all();
+        $rows = [];
+        foreach ($soon as $person) {
+            $digits = (string) preg_replace('/\D+/', '', (string) $person->phone);
+            $wa = strlen($digits) === 11 && str_starts_with($digits, '0') ? '9'.$digits : (strlen($digits) === 10 ? '90'.$digits : $digits);
+            if ($wa === '') {
+                continue;
+            }
+            $at = $person->appointment_at->timezone($tz);
+            $text = PanelPresets::fill('Merhaba {ad}, ', (string) $person->name).($at->isSameDay(now($tz)) ? 'bugün' : 'yarın').' saat '.$at->format('H:i')
+                .' randevunuzu hatırlatmak isteriz. Gelemeyecekseniz lütfen bize haber verin.'.($brand !== '' ? "\n\n".$brand : '');
+            $rows[(int) $person->id] = ['url' => 'https://wa.me/'.$wa.'?text='.rawurlencode($text), 'sent' => in_array($person->id, $sent, false)];
+        }
+
+        return $rows;
     }
 
     /** People whose appointment time passed and nobody said what happened. */
@@ -156,6 +195,7 @@ final class HomePage extends Component
         $reminders = $this->reminders()->with(['person:id,name', 'user:id,name'])->where('due_at', '<=', $todayEnd)->orderBy('due_at')->limit(30)->get();
         $pending = $this->pending($leads)->orderByDesc('appointment_at')->limit(12)->get();
         $new = $leads->visible()->where('stage', PanelStages::NEW)->count();
+        $appointments = $leads->visible()->whereNotNull('appointment_at')->where('appointment_at', '>=', now())->whereIn('stage', PanelStages::open())->orderBy('appointment_at')->limit(12)->get();
 
         return view('livewire.panel.home', [
             'firstSteps' => $this->firstSteps(),
@@ -172,7 +212,8 @@ final class HomePage extends Component
             'unasked' => $this->may('leads.phone') && app(PanelReviewLink::class)->for((int) $this->panel()->brandId()) !== null ? PanelWatch::unasked($leads->visible())->count() : 0,
             'later' => $this->reminders()->where('due_at', '>', $todayEnd)->count(),
             'waiting' => $leads->visible()->where('stage', PanelStages::NEW)->orderByDesc('created_at')->limit(8)->get(),
-            'appointments' => $leads->visible()->whereNotNull('appointment_at')->where('appointment_at', '>=', now())->whereIn('stage', PanelStages::open())->orderBy('appointment_at')->limit(12)->get(),
+            'appointments' => $appointments,
+            'nudges' => $this->appointmentReminders($appointments),
             'pending' => $pending,
             'canStage' => $this->may('leads.stage'),
             'showPhone' => $this->may('leads.phone'),

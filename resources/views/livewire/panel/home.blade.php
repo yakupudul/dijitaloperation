@@ -204,11 +204,16 @@
             </div>
             <div class="card">
                 @foreach ($appointments as $person)
-                    <a href="{{ route('panel.person', $person->id) }}" wire:navigate class="card-row hover:bg-gray-50" wire:key="appointment-{{ $person->id }}">
-                        <span class="w-36 shrink-0 text-sm tabular-nums text-gray-900">{{ $day($person->appointment_at) }}</span>
-                        <span class="min-w-0 flex-1 truncate text-sm font-medium text-gray-900">{{ $person->name }}</span>
-                        <span class="hidden truncate text-[13px] text-gray-500 sm:block">{{ $person->interest }}</span>
-                    </a>
+                    <div class="card-row gap-3" wire:key="appointment-{{ $person->id }}">
+                        <a href="{{ route('panel.person', $person->id) }}" wire:navigate class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 hover:opacity-80">
+                            <span class="w-28 shrink-0 text-sm tabular-nums text-gray-900 sm:w-36">{{ $day($person->appointment_at) }}</span>
+                            <span class="min-w-0 flex-1 truncate text-sm font-medium text-gray-900">{{ $person->name }}</span>
+                            <span class="hidden truncate text-[13px] text-gray-500 sm:block">{{ $person->interest }}</span>
+                        </a>
+                        @isset($nudges[$person->id])
+                            <a href="{{ $nudges[$person->id]['url'] }}" target="_blank" rel="noopener" x-data @click="$wire.contacted({{ $person->id }}, 'remind')" class="btn h-9! shrink-0 px-3!" aria-label="{{ $person->name }} adlı kişiye randevusunu hatırlat" data-panel-nudge>{{ $nudges[$person->id]['sent'] ? 'Hatırlatıldı' : 'Hatırlat' }}</a>
+                        @endisset
+                    </div>
                 @endforeach
             </div>
         </section>

@@ -31,7 +31,7 @@
             PanelEvent::FILE => 'Dosya yüklendi',
             PanelEvent::REMINDER => 'Hatırlatma kuruldu',
             PanelEvent::EDITED => 'Bilgiler güncellendi',
-            PanelEvent::CONTACT => match ($meta['via'] ?? '') { 'whatsapp' => 'WhatsApp\'tan yazıldı', 'review' => 'Google yorumu istendi', default => 'Arandı' },
+            PanelEvent::CONTACT => match ($meta['via'] ?? '') { 'whatsapp' => 'WhatsApp\'tan yazıldı', 'review' => 'Google yorumu istendi', 'remind' => 'Randevusu hatırlatıldı', default => 'Arandı' },
             PanelEvent::NO_SHOW => 'Randevuya gelmedi'.(! empty($meta['at']) ? ' ('.\Illuminate\Support\Carbon::parse($meta['at'])->timezone($tz)->translatedFormat('j F, H:i').')' : ''),
             default => 'Kayıt',
         };

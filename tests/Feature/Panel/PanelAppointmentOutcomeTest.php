@@ -285,4 +285,23 @@ final class PanelAppointmentOutcomeTest extends PanelTestCase
         $this->postJson($this->url('/bildirim/abone-sil'), ['endpoint' => 'https://push.example.test/abc'])->assertOk();
         $this->assertSame(1, PanelPushSubscription::query()->count(), 'another user cannot remove the device');
     }
+
+    public function test_tomorrows_appointment_gets_a_ready_whatsapp_reminder_the_clinic_sends(): void
+    {
+        $at = now('Europe/Istanbul')->addDay()->setTime(14, 30);
+        $this->personA->forceFill(['stage' => PanelStages::APPOINTMENT, 'appointment_at' => $at->copy()->utc()])->save();
+        $far = $this->person($this->brandA->id, 'Uzak Ufuk', PanelStages::APPOINTMENT, now()->addDays(5));
+        $far->forceFill(['phone' => '0535 000 11 22'])->save();
+        $this->enter($this->managerA, $this->brandA);
+
+        $page = Livewire::test(HomePage::class)->assertSee('Hatırlat')->assertSee('wa.me/905321112233', false)
+            ->assertSee(rawurlencode('Merhaba Ayşe, yarın saat 14:30 randevunuzu hatırlatmak isteriz.'), false)
+            ->assertDontSee('wa.me/905350001122', false);
+        $page->call('contacted', $this->personA->id, 'remind')->assertSee('Hatırlatıldı');
+        Livewire::test(PersonPage::class, ['person' => (string) $this->personA->id])->assertSee('Randevusu hatırlatıldı');
+
+        $viewer = $this->member($this->brandA, 'gormez2@example.test', role: 'İzleyici');
+        $this->enter($viewer, $this->brandA);
+        Livewire::test(HomePage::class)->assertDontSeeHtml('data-panel-nudge');
+    }
 }
