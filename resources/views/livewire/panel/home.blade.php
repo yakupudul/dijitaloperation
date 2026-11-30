@@ -140,16 +140,21 @@
             </div>
             <div class="card">
                 @forelse ($waiting as $person)
-                    <a href="{{ route('panel.person', $person->id) }}" wire:navigate class="card-row hover:bg-gray-50" wire:key="waiting-{{ $person->id }}">
-                        <span class="min-w-0 flex-1">
-                            <span class="block truncate text-sm font-medium text-gray-900">{{ $person->name }}</span>
-                            <span class="block truncate text-[13px] text-gray-500">{{ collect([\App\Panel\Support\PanelSources::label($person->source), $person->interest])->filter()->implode(', ') }}</span>
-                        </span>
-                        <span class="shrink-0 text-right text-[13px] tabular-nums text-gray-500">
-                            <span class="block text-gray-900">{{ $showPhone ? $person->phone : PhoneKey::mask($person->phone) }}</span>
-                            {{ $person->created_at->timezone($tz)->diffForHumans() }}
-                        </span>
-                    </a>
+                    <div class="card-row gap-3" wire:key="waiting-{{ $person->id }}">
+                        <a href="{{ route('panel.person', $person->id) }}" wire:navigate class="flex min-w-0 flex-1 items-center gap-3 hover:opacity-80">
+                            <span class="min-w-0 flex-1">
+                                <span class="block truncate text-sm font-medium text-gray-900">{{ $person->name }}</span>
+                                <span class="block truncate text-[13px] text-gray-500">{{ collect([\App\Panel\Support\PanelSources::label($person->source), $person->interest])->filter()->implode(', ') }}</span>
+                            </span>
+                            <span class="shrink-0 text-right text-[13px] tabular-nums text-gray-500">
+                                <span class="block text-gray-900">{{ $showPhone ? $person->phone : PhoneKey::mask($person->phone) }}</span>
+                                {{ $person->created_at->timezone($tz)->diffForHumans() }}
+                            </span>
+                        </a>
+                        @if ($showPhone && $person->phone)
+                            <a href="tel:{{ $person->phone }}" x-data @click="$wire.contacted({{ $person->id }}, 'call')" class="btn-primary h-9! shrink-0 px-4!" aria-label="{{ $person->name }} adlı adayı ara" data-panel-call>Ara</a>
+                        @endif
+                    </div>
                 @empty
                     <x-ta.empty-state size="sm" title="Aranmayı bekleyen yok." />
                 @endforelse

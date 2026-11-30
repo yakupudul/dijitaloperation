@@ -174,6 +174,14 @@ final class InboxPage extends Component
         $this->notify('Aday olarak eklendi.');
     }
 
+    /** "Ara" and "WhatsApp'tan yaz" on the person's card: the same history line the person page writes. */
+    public function contacted(string $via, PanelLeads $leads): void
+    {
+        abort_unless($this->may('leads.phone'), 403);
+        abort_unless(in_array($via, ['call', 'whatsapp'], true), 422);
+        $leads->contacted($this->person(), $via, $this->actor());
+    }
+
     public function setStage(string $stage, PanelLeads $leads): void
     {
         abort_unless($this->may('leads.stage'), 403);

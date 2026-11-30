@@ -176,7 +176,11 @@
                             <article class="rounded-xl border border-gray-200 bg-white p-3 shadow-card" wire:key="lane-{{ $person->id }}">
                                 <a href="{{ route('panel.person', $person->id) }}" wire:navigate class="block truncate text-sm font-medium text-gray-900 hover:underline">{{ $person->name }}</a>
                                 <p class="mt-0.5 truncate text-[13px] text-gray-500">{{ collect([$person->interest, PanelSources::label($person->source)])->filter()->implode(', ') }}</p>
-                                <p class="mt-0.5 text-[13px] tabular-nums text-gray-700">{{ $showPhone ? $person->phone : PhoneKey::mask($person->phone) }}</p>
+                                @if ($showPhone && $person->phone)
+                                    <a href="tel:{{ $person->phone }}" x-data @click="$wire.contacted({{ $person->id }}, 'call')" class="mt-0.5 inline-flex min-h-9 items-center text-[13px] tabular-nums text-gray-900 underline decoration-gray-300 underline-offset-2 hover:decoration-gray-900" aria-label="{{ $person->name }} adlı adayı ara" data-panel-call>{{ $person->phone }}</a>
+                                @else
+                                    <p class="mt-0.5 text-[13px] tabular-nums text-gray-700">{{ PhoneKey::mask($person->phone) }}</p>
+                                @endif
                                 @if ($canMove)
                                     <select wire:change="move({{ $person->id }}, $event.target.value)" class="mt-2 h-8 w-full rounded-lg border border-gray-200 bg-white px-2 text-[13px] text-gray-700" aria-label="{{ $person->name }} aşaması">
                                         @foreach (PanelStages::labels() as $key => $label)<option value="{{ $key }}" @selected($key === $person->stage)>{{ $label }}</option>@endforeach
@@ -233,6 +237,8 @@
                                             <x-ta.pill :tone="PanelStages::tone($person->stage)">{{ PanelStages::label($person->stage) }}</x-ta.pill>
                                         @endif
                                     </td>
+                                @elseif ($column === 'phone' && $showPhone && $person->phone)
+                                    <td data-label="{{ LeadsPage::COLUMNS[$column] }}" class="whitespace-nowrap tabular-nums"><a href="tel:{{ $person->phone }}" x-data @click="$wire.contacted({{ $person->id }}, 'call')" class="text-gray-900 underline decoration-gray-300 underline-offset-2 hover:decoration-gray-900" aria-label="{{ $person->name }} adlı adayı ara" data-panel-call>{{ $person->phone }}</a></td>
                                 @else
                                     <td data-label="{{ LeadsPage::COLUMNS[$column] }}" @class(['text-gray-600', 'whitespace-nowrap tabular-nums' => in_array($column, ['phone', 'last_activity', 'appointment', 'created', 'age'], true)])>{{ $cell($person, $column) }}</td>
                                 @endif

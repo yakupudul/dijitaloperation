@@ -190,6 +190,14 @@ final class LeadsPage extends Component
         $this->notify($person->name.': '.PanelStages::label($stage));
     }
 
+    /** A tap on a phone number in the list or the board: the same history line the person page writes. */
+    public function contacted(int $personId, string $via, PanelLeads $leads): void
+    {
+        abort_unless($this->may('leads.phone'), 403);
+        abort_unless(in_array($via, ['call', 'whatsapp'], true), 422);
+        $leads->contacted($leads->visible()->whereKey($personId)->firstOrFail(), $via, (int) $this->panelUser()->id);
+    }
+
     /** The ticked people this user may see, at most 200 at a time. */
     private function ticked(PanelLeads $leads): Collection
     {

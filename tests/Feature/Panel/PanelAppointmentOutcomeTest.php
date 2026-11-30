@@ -199,4 +199,21 @@ final class PanelAppointmentOutcomeTest extends PanelTestCase
         $this->enter($sales, $this->brandA);
         Livewire::test(HomePage::class)->assertDontSee('Başlarken');
     }
+
+    public function test_a_call_tap_from_the_list_home_and_inbox_card_lands_in_the_history(): void
+    {
+        $this->enter($this->managerA, $this->brandA);
+
+        Livewire::test(HomePage::class)->assertSeeHtml('data-panel-call')->call('contacted', $this->personA->id, 'call');
+        Livewire::test(LeadsPage::class)->assertSeeHtml('data-panel-call')
+            ->call('contacted', $this->personA->id, 'call')
+            ->call('contacted', $this->personA->id, 'whatsapp')
+            ->call('contacted', $this->personB->id, 'call');
+        $this->assertSame(2, PanelEvent::query()->where('person_id', $this->personA->id)->where('type', PanelEvent::CONTACT)->count(), 'the same tap within ten minutes is one line');
+        $this->assertSame(0, PanelEvent::withoutGlobalScopes()->where('person_id', $this->personB->id)->where('type', PanelEvent::CONTACT)->count());
+
+        $viewer = $this->member($this->brandA, 'gormez@example.test', role: 'İzleyici');
+        $this->enter($viewer, $this->brandA);
+        Livewire::test(LeadsPage::class)->assertDontSeeHtml('data-panel-call')->call('contacted', $this->personA->id, 'call')->assertStatus(403);
+    }
 }

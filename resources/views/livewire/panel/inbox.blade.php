@@ -362,6 +362,9 @@
                                     <div class="flex gap-2"><dt class="w-20 shrink-0 text-gray-500">{{ $name }}</dt><dd class="min-w-0 truncate text-gray-900">{{ $value }}</dd></div>
                                 @endforeach
                             </dl>
+                            @if ($showPhone && $person->phone)
+                                <a href="tel:{{ $person->phone }}" x-data @click="$wire.contacted('call')" class="btn-primary mt-3 w-full" data-panel-call>Ara</a>
+                            @endif
                             <a href="{{ route('panel.person', $person->id) }}" wire:navigate class="mt-3 inline-block text-[13px] font-medium text-gray-900 underline">Kaydın tamamını aç</a>
                         </div>
                         @if ($can['stage'])

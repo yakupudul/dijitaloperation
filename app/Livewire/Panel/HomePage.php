@@ -54,6 +54,14 @@ final class HomePage extends Component
         $this->notify('Gelmedi olarak işlendi. Aday yeniden aranacaklar arasında.');
     }
 
+    /** A tap on "Ara" in the waiting list: the same history line the person page writes. */
+    public function contacted(int $personId, string $via, PanelLeads $leads): void
+    {
+        abort_unless($this->may('leads.phone'), 403);
+        abort_unless(in_array($via, ['call', 'whatsapp'], true), 422);
+        $leads->contacted($leads->visible()->whereKey($personId)->firstOrFail(), $via, (int) $this->panelUser()->id);
+    }
+
     /** People whose appointment time passed and nobody said what happened. */
     private function pending(PanelLeads $leads): Builder
     {
