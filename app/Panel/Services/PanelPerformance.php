@@ -51,6 +51,7 @@ final class PanelPerformance
         }
         $breakdown = fn (Collection $groups): array => $groups->map(fn (Collection $set, string $label): array => [
             'label' => $label, 'leads' => $set->count(), 'appointments' => $count($set, 2), 'customers' => $count($set, 4),
+            'no_shows' => $set->filter(fn ($person): bool => isset($noShow[$person->id]))->count(),
             'rate' => $set->count() > 0 ? (int) round($count($set, 4) * 100 / $set->count()) : 0,
         ])->sortByDesc('leads')->values()->all();
 

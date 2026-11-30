@@ -369,4 +369,14 @@ final class PanelAppointmentOutcomeTest extends PanelTestCase
 
         Livewire::test(PerformancePage::class)->set('period', '7')->assertSee('Önceki dönem 2, %50 azaldı');
     }
+
+    public function test_the_source_table_counts_who_did_not_come(): void
+    {
+        $this->enter($this->managerA, $this->brandA);
+        app(PanelLeads::class)->noShow($this->personA, $this->managerA->id);
+
+        $sales = app(PanelPerformance::class)->sales(PanelPerson::query(), now()->subDays(30), now()->addDay());
+        $this->assertSame(1, collect($sales['sources'])->sum('no_shows'));
+        Livewire::test(PerformancePage::class)->assertSee('Gelmedi');
+    }
 }

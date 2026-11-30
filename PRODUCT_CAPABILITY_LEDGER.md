@@ -4784,3 +4784,5 @@ Coded + tested (tests/Feature/Panel, 23 tests); UAT on the live host waits on th
 - **Panel: ekipte iş yükü (2026-11-30).** Ekip lists what each user carries (`UsersPage::load`): open leads in their name (linked to the filtered list) and reminders past their day; a line above the table counts open leads nobody is assigned to, linked to `?kisi=none`.
 
 - **Panel: dönem karşılaştırması (2026-11-30).** Performans shows under Gelen aday, Randevu verilen and Müşteri olan how the period compares with the one of the same length just before it (for "Geçen ay": the month before), in words: "Önceki dönem 12, %25 arttı".
+
+- **Panel: kaynağa göre gelmeyenler (2026-11-30).** The source and topic tables on Performans have a "Gelmedi" column: people of that group with a no-show in their history (`PanelPerformance::sales` → `no_shows` per row).

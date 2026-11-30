@@ -86,12 +86,13 @@
             <section>
                 <h2 class="mb-3 text-[15px] font-semibold text-gray-900">{{ $title }}</h2>
                 <div class="card overflow-x-auto">
-                    <table class="w-full min-w-[520px] text-sm">
+                    <table class="w-full min-w-[580px] text-sm">
                         <thead>
                             <tr class="border-b border-gray-200 text-left text-[13px] text-gray-500">
                                 <th class="px-4 py-2.5 font-medium">{{ $column }}</th>
                                 <th class="px-4 py-2.5 text-right font-medium">Aday</th>
                                 <th class="px-4 py-2.5 text-right font-medium">Randevu</th>
+                                <th class="px-4 py-2.5 text-right font-medium">Gelmedi</th>
                                 <th class="px-4 py-2.5 text-right font-medium">Müşteri</th>
                                 <th class="px-4 py-2.5 text-right font-medium">Müşteriye dönüş</th>
                             </tr>
@@ -102,6 +103,7 @@
                                     <td class="px-4 py-2.5 text-gray-900">{{ $row['label'] }}</td>
                                     <td class="px-4 py-2.5 text-right tabular-nums">{{ $n($row['leads']) }}</td>
                                     <td class="px-4 py-2.5 text-right tabular-nums">{{ $n($row['appointments']) }}</td>
+                                    <td class="px-4 py-2.5 text-right tabular-nums">{{ $n($row['no_shows']) }}</td>
                                     <td class="px-4 py-2.5 text-right tabular-nums">{{ $n($row['customers']) }}</td>
                                     <td class="px-4 py-2.5 text-right tabular-nums">%{{ $row['rate'] }}</td>
                                 </tr>
