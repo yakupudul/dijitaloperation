@@ -4800,3 +4800,15 @@ Coded + tested (tests/Feature/Panel, 23 tests); UAT on the live host waits on th
 - **Bulgular: aylık para etkisi (2026-12-01).** `brand_findings.monthly_cost` (whole TL, MCP brand-findings save `monthly_cost`, 0 clears). The costliest live finding stands in a band above the list on the brand page and its brand line comes first on Bugün with the amount.
 
 - **AI: çalışabilir yedek ve tatbikat (2026-12-01).** `AiWorkers::backups()` lists the workers that could take over now. `AiBackupDrill` sends one tiny real request to the first API backup every Monday 09:20 (and on "Yedeği dene"), counts the backups every morning, and tells the operator when none could take over. Ayarlar › AI sağlayıcıları shows the line; system-health carries `ai_workers.backups` and `backup_drill`.
+
+- **Satış: ilk cevap süresi ve Bugün'de cevap bekleyen (2026-12-01).** `SalesMonthReport` measures the first reply only for people who wrote first (first event `message_in`, or a form); cards the agency opened itself are out. `Agenda::today()` opens with "cevap bekliyor" (late after 15 minutes outside quiet hours) and, for the admin, with late money.
+
+- **Finans: üç basamaklı hatırlatma (2026-12-01).** `FinanceBoard::reminderStep` (1 nazik, 2 net, 3 son) from `agreement_payments.nudges` and the days late; "Gönderdim" on the reminder counts one. Steps 1–2 carry the link of the brand's latest approved report.
+
+- **Kendiliğinden gönderim (2026-12-01).** Low-risk site repairs (`RepairAutopilot::AUTO_KINDS`) and articles for sites that already carry 5+ of our posts go out by themselves 48 hours after they pass the check, daily 07:40, never before `RepairAutopilot::AUTO_FROM`. Sensitive topics wait for the operator. One switch on the daily strip (`agency_settings.repair_auto_send`, `content_auto_send`). Review replies never go by themselves.
+
+- **Akış: hedefler (2026-12-01).** `OperatorTime::BRAND_WEEK_MINUTES` (20) and `WAIT_TARGET_SECONDS` (2 days); a brand over its budget is marked.
+
+- **Cep (2026-12-01).** `/cep` (`operator.pocket`): three tabs of large cards for the phone, Cevapla (people whose last word is theirs), Onayla (the daily send and findings that wait), Para (late payments with the reminder of their step). Linked from Bugün on phones and from the menu.
+
+- **Reklama geri bildirim (2026-12-01).** `AdFeedback`: when a panel person who came from an ad becomes "Randevu verildi" or "Geldi", a row is written to `conversion_feedbacks` for the click (gclid of the form, ctwa click id of the WhatsApp ad). Google rows are uploaded a day later (06:50) as offline click conversions to two secondary upload actions made on first need (`MoxDOP · Randevu (panelden)`, `MoxDOP · Gelen kişi (panelden)`); only the click id and the time leave. Meta rows are kept and not sent. Per brand switch on Marka › Müşteri paneli (`panel_brand_settings.ad_feedback`).
