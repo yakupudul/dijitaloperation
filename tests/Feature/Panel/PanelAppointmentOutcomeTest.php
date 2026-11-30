@@ -5,6 +5,7 @@ namespace Tests\Feature\Panel;
 use App\Livewire\Panel\Bell;
 use App\Livewire\Panel\HomePage;
 use App\Livewire\Panel\LeadsPage;
+use App\Livewire\Panel\PerformancePage;
 use App\Livewire\Panel\PersonPage;
 use App\Livewire\Panel\PresetsPage;
 use App\Livewire\Panel\UsersPage;
@@ -356,5 +357,16 @@ final class PanelAppointmentOutcomeTest extends PanelTestCase
 
         Livewire::test(UsersPage::class)->assertSee('1 açık aday')->assertSee('1 hatırlatma gecikti')->assertSee('Açık iş yok')
             ->assertSee('1 açık adayın ilgileneni yok');
+    }
+
+    public function test_performance_says_how_the_period_compares_with_the_one_before(): void
+    {
+        foreach (['Eski Erguvan', 'Eski Erik'] as $name) {
+            $old = $this->person($this->brandA->id, $name, PanelStages::NEW, null);
+            DB::table('panel_people')->where('id', $old->id)->update(['created_at' => now()->subDays(10)]);
+        }
+        $this->enter($this->managerA, $this->brandA);
+
+        Livewire::test(PerformancePage::class)->set('period', '7')->assertSee('Önceki dönem 2, %50 azaldı');
     }
 }

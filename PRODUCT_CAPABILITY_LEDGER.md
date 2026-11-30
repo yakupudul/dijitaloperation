@@ -4782,3 +4782,5 @@ Coded + tested (tests/Feature/Panel, 23 tests); UAT on the live host waits on th
 - **Panel: bildirim tercihleri (2026-11-30).** In the bell menu a user with notifications allowed picks which kinds reach the device ("Hangileri haber versin?": Yeni aday, Yeni mesaj, Bana atananlar, Duyuru rapor ve diğerleri; `PanelUser::PUSH_GROUPS`, `push_muted`, `Bell::togglePush`). A muted kind sends no push and no in-tab system notification; the line still appears under the bell.
 
 - **Panel: ekipte iş yükü (2026-11-30).** Ekip lists what each user carries (`UsersPage::load`): open leads in their name (linked to the filtered list) and reminders past their day; a line above the table counts open leads nobody is assigned to, linked to `?kisi=none`.
+
+- **Panel: dönem karşılaştırması (2026-11-30).** Performans shows under Gelen aday, Randevu verilen and Müşteri olan how the period compares with the one of the same length just before it (for "Geçen ay": the month before), in words: "Önceki dönem 12, %25 arttı".

@@ -41,9 +41,15 @@ final class PerformancePage extends Component
             default => [$now->copy()->subDays((int) $this->period - 1)->startOfDay(), $now->copy()->addDay()->startOfDay()],
         };
         $team = $this->may('performance.team') && $this->may('leads.all');
+        // The period of the same length just before (for "Geçen ay": the month before it), to say whether things grow.
+        [$beforeFrom, $beforeTo] = $this->period === 'gecen'
+            ? [$from->copy()->subMonthNoOverflow()->startOfMonth(), $from->copy()]
+            : [$from->copy()->subSeconds((int) $from->diffInSeconds($to)), $from->copy()];
+        $before = $performance->sales($leads->visible(), $beforeFrom->copy()->utc(), $beforeTo->copy()->utc());
 
         return view('livewire.panel.performance', [
             'data' => $performance->sales($leads->visible(), $from->copy()->utc(), $to->copy()->utc()),
+            'before' => ['total' => $before['total'], 'appointments' => $before['appointments'], 'customers' => $before['customers']],
             'from' => $from,
             'to' => $to->copy()->subSecond(),
             'showTeam' => $team,

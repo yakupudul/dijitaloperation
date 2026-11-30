@@ -2,6 +2,18 @@
     use App\Livewire\Panel\PerformancePage;
     use App\Panel\Services\PanelPerformance;
     $n = fn ($value) => number_format((int) $value, 0, ',', '.');
+    // "Önceki dönem 12, %25 arttı": said in words, nothing when both periods are empty.
+    $versus = function (int $now, int $then) use ($n): ?string {
+        if ($now === 0 && $then === 0) {
+            return null;
+        }
+        if ($then === 0) {
+            return 'Önceki dönem 0';
+        }
+        $change = (int) round(($now - $then) * 100 / $then);
+
+        return 'Önceki dönem '.$n($then).($change === 0 ? ', aynı' : ', %'.abs($change).($change > 0 ? ' arttı' : ' azaldı'));
+    };
 @endphp
 <div class="space-y-6" data-panel-performance>
     <header>
@@ -16,15 +28,16 @@
 
     <section class="metric-strip grid-cols-2 lg:grid-cols-4" data-panel-performance-numbers>
         @foreach ([
-            ['Gelen aday', $n($data['total']), null],
-            ['Randevu verilen', $n($data['appointments']), $data['total'] ? 'Adayların %'.round($data['appointments'] * 100 / $data['total']).'\'i' : null],
-            ['Müşteri olan', $n($data['customers']), $data['total'] ? 'Adayların %'.round($data['customers'] * 100 / $data['total']).'\'i' : null],
-            ['İlk yanıt süresi', PanelPerformance::duration($data['response']), $data['unanswered'] ? $n($data['unanswered']).' aday hâlâ yanıt bekliyor' : ($data['response'] === null ? 'Ölçülecek arama henüz yok' : 'Adayların yarısı bu sürede arandı')],
-        ] as [$label, $value, $note])
+            ['Gelen aday', $n($data['total']), null, $versus($data['total'], $before['total'])],
+            ['Randevu verilen', $n($data['appointments']), $data['total'] ? 'Adayların %'.round($data['appointments'] * 100 / $data['total']).'\'i' : null, $versus($data['appointments'], $before['appointments'])],
+            ['Müşteri olan', $n($data['customers']), $data['total'] ? 'Adayların %'.round($data['customers'] * 100 / $data['total']).'\'i' : null, $versus($data['customers'], $before['customers'])],
+            ['İlk yanıt süresi', PanelPerformance::duration($data['response']), $data['unanswered'] ? $n($data['unanswered']).' aday hâlâ yanıt bekliyor' : ($data['response'] === null ? 'Ölçülecek arama henüz yok' : 'Adayların yarısı bu sürede arandı'), null],
+        ] as [$label, $value, $note, $then])
             <div class="bg-white px-5 py-4">
                 <span class="block text-[13px] text-gray-500">{{ $label }}</span>
                 <span class="mt-1.5 block text-[26px] leading-none font-semibold tracking-[-0.03em] tabular-nums text-gray-900">{{ $value }}</span>
                 @if ($note)<span class="mt-1.5 block text-[13px] text-gray-500">{{ $note }}</span>@endif
+                @if ($then)<span class="mt-1 block text-[13px] text-gray-500" data-panel-versus>{{ $then }}</span>@endif
             </div>
         @endforeach
     </section>
