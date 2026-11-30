@@ -209,6 +209,26 @@ final class ContentAutopilotTest extends SiteTestCase
         $board->sendAll($this->admin);
     }
 
+    public function test_articles_whose_day_passed_do_not_all_go_out_in_the_same_minute(): void
+    {
+        Queue::fake();
+        CoreConnection::factory()->create(['digital_asset_id' => $this->site->id, 'type' => 'wordpress_connector', 'enabled' => true,
+            'config' => ['pairing_state' => 'paired', 'snapshot_url' => 'https://panorama.com.tr/wp-json/moxdop/v1/snapshot', 'plugin_version' => '1.20.0']]);
+        $dated = fn (string $title, string $day, string $week): Suggestion => $this->idea($title, ['article' => self::article($title),
+            'autopilot' => ['date' => $day, 'week' => $week, 'review' => ['verdict' => 'ok']]], Suggestion::APPROVED);
+        $dated('Birinci geciken yazı', '2026-09-28', '2026-09-28');
+        $second = $dated('İkinci geciken yazı', '2026-09-30', '2026-09-28');
+        $dated('Üçüncü geciken yazı', '2026-10-02', '2026-09-28');
+        $dated('Bu haftanın yazısı', '2026-10-16', '2026-10-12');
+
+        $this->assertSame(4, app(ContentAutopilot::class)->sendReady($this->admin)['sent']);
+
+        $dates = ExternalWriteAction::query()->orderBy('id')->get()->mapWithKeys(fn (ExternalWriteAction $w): array => [(string) $w->request_payload['drafts'][0]['draft']['title'] => CarbonImmutable::parse((string) $w->request_payload['drafts'][0]['draft']['post_date'])->timezone('Europe/Istanbul')->format('Y-m-d H:i')])->all();
+        $this->assertSame(['Birinci geciken yazı' => '2026-10-14 09:15', 'İkinci geciken yazı' => '2026-10-18 10:00', 'Üçüncü geciken yazı' => '2026-10-20 10:00', 'Bu haftanın yazısı' => '2026-10-16 10:00'], $dates,
+            'one today, the rest on free days, never beside a planned day');
+        $this->assertSame(['2026-10-18', true, '2026-09-30'], [$second->fresh()->action['autopilot']['date'], $second->fresh()->action['autopilot']['backlog'], $second->fresh()->action['autopilot']['moved_from']]);
+    }
+
     public function test_business_profile_posts_are_checked_and_only_passed_ones_are_approved(): void
     {
         $location = DigitalAsset::factory()->create(['brand_id' => $this->brand->id, 'type' => 'google_business_profile', 'status' => 'active', 'name' => 'Panorama Çankaya']);

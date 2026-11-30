@@ -953,6 +953,48 @@ final class ContentAutopilot
      * @param  (callable(int, int): mixed)|null  $onProgress
      * @return array{sent: int, failed: list<string>}
      */
+    /**
+     * Bir günde yığılma olmaz (yakup, 2026-11-30: articles of earlier weeks that passed their check late all went out
+     * in the same minute, seven on one site). Of a site's articles whose day has already passed, one send publishes
+     * only the first; each next one takes the site's next free day, two days apart, and is sent scheduled for it.
+     *
+     * @param  array<int, list<string>>  $late  site id => days given in this send
+     */
+    private function spread(Suggestion $suggestion, array &$late): ?CarbonImmutable
+    {
+        $date = self::postDate($suggestion);
+        $planned = data_get($suggestion->action, 'autopilot.date');
+        if ($date === null || ! is_string($planned) || $planned > self::today()->toDateString()
+            || (data_get($suggestion->action, 'autopilot.week') === null && data_get($suggestion->action, 'autopilot.backlog') !== true)) {
+            return $date;
+        }
+        $siteId = (int) data_get($suggestion->action, 'site_id');
+        $site = DigitalAsset::query()->find($siteId);
+        $today = self::today()->toDateString();
+        $others = $site !== null ? self::planned($site)->reject(fn (Suggestion $s): bool => $s->is($suggestion)) : collect();
+        if (! isset($late[$siteId])) {
+            $late[$siteId] = [];
+            // Nothing of the site went out today yet: this one does, a quarter of an hour from now.
+            if (! $others->contains(fn (Suggestion $s): bool => isset($s->action['article_write_id'])
+                && in_array($today, [data_get($s->action, 'autopilot.date'), data_get($s->action, 'autopilot.sent_late')], true))) {
+                $late[$siteId][] = $today;
+                $suggestion->forceFill(['action' => array_merge((array) $suggestion->action, ['autopilot' => array_merge((array) data_get($suggestion->action, 'autopilot', []), ['sent_late' => $today])])])->save();
+
+                return $date;
+            }
+        }
+        $taken = array_flip([...$late[$siteId], ...$others->map(fn (Suggestion $s): string => (string) data_get($s->action, 'autopilot.date'))->all()]);
+        $day = self::today()->addDays(self::EVERY_DAYS);
+        while (isset($taken[$day->toDateString()]) || isset($taken[$day->subDay()->toDateString()])) {
+            $day = $day->addDay();
+        }
+        $late[$siteId][] = $day->toDateString();
+        $autopilot = array_merge((array) data_get($suggestion->action, 'autopilot', []), ['date' => $day->toDateString(), 'backlog' => true, 'moved_from' => $planned]);
+        $suggestion->forceFill(['action' => array_merge((array) $suggestion->action, ['autopilot' => $autopilot])])->save();
+
+        return $day->setTime(self::POST_HOUR, 0);
+    }
+
     /** Articles sendReady() would take now (paired sites, of the brand / site when given). */
     public function readyFor(?int $brandId = null, ?int $siteId = null): int
     {
@@ -974,9 +1016,10 @@ final class ContentAutopilot
         if ($onProgress !== null) {
             $onProgress(0, $total);
         }
+        $late = [];
         foreach ($ready as $suggestion) {
             try {
-                $planner->sendDraft($suggestion, $user, self::postDate($suggestion));
+                $planner->sendDraft($suggestion, $user, $this->spread($suggestion, $late));
                 $sent++;
             } catch (Throwable $exception) {
                 $failed[] = $suggestion->title.': '.mb_substr($exception->getMessage(), 0, 160);

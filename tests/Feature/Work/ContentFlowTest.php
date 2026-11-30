@@ -154,6 +154,20 @@ final class ContentFlowTest extends SiteTestCase
         $this->assertSame(['İmplant sonrası ilk hafta', 'ne yenir?', 'İlk gün?', 'Soğuk uygulama yapılır.'], [$words['title'], $words['title_rest'], $words['question'], $words['answer']]);
     }
 
+    public function test_one_shared_word_does_not_pick_an_image_that_names_another_subject(): void
+    {
+        $this->snapshot('attachment', '7', 'kalici dudak dolgusu 1170x700', 'https://panorama.com.tr/wp-content/uploads/kalici-dudak-dolgusu-1170x700.jpg', ['mime_type' => 'image/jpeg', 'width' => 1170, 'height' => 700, 'alt_text' => 'kalici dudak dolgusu 1170x700']);
+        $this->snapshot('attachment', '8', 'sac ekimi ankara', 'https://panorama.com.tr/wp-content/uploads/sac-ekimi-ankara.jpg', ['mime_type' => 'image/jpeg', 'width' => 1200, 'height' => 800, 'alt_text' => 'sac ekimi ankara']);
+        $picker = app(ArticleImagePicker::class);
+
+        $this->assertNull($picker->pick($this->written('Damat Dolgusu Nedir? Düğün Öncesi Yüz Dolgusu Planlaması'), $this->site), 'lip filler is another subject');
+        $this->assertNull($picker->pick($this->written('Yurt dışından gelenler saç mezoterapisini nasıl planlar?'), $this->site), 'hair transplant is another subject');
+        $this->assertSame(7, $picker->pick($this->written('Kalıcı dudak dolgusu ne kadar sürer?'), $this->site)['media_id']);
+
+        $this->snapshot('attachment', '9', 'dolgu', 'https://panorama.com.tr/wp-content/uploads/dolgu.jpg', ['mime_type' => 'image/jpeg', 'width' => 1200, 'height' => 800, 'alt_text' => 'Dolgu uygulaması']);
+        $this->assertSame(9, $picker->pick($this->written('Damat dolgusu nedir?'), $this->site)['media_id'], 'an image that names only the shared word fits');
+    }
+
     public function test_without_a_matching_image_the_nearest_page_image_is_offered(): void
     {
         $this->snapshot('page', '10', 'Diş İmplantı Tedavisi', 'https://panorama.com.tr/implant/', [], ['featured_media_id' => '3']);
