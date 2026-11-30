@@ -11,6 +11,7 @@ use App\Mcp\Tools\SubmitResults;
 use App\Models\AiTask;
 use App\Models\McpToken;
 use App\Services\Ai\AiCredits;
+use App\Services\AiTasks\AiBackupDrill;
 use App\Services\AiTasks\AiWorkers;
 use App\Services\AiTasks\ApiQueueWorker;
 use App\Services\AiTasks\McpCaller;
@@ -199,5 +200,29 @@ final class AiWorkersTest extends SiteTestCase
         return AiTask::query()->create(['operation' => 'queries.triage', 'resume_key' => hash('sha256', 'run'), 'sequence' => $sequence, 'input_hash' => 'h'.$sequence,
             'status' => AiTask::PENDING, 'instructions' => 'Talimat', 'input' => 'DATA_JSON {"n":'.$sequence.'}', 'output_schema' => self::SCHEMA,
             'resume' => serialize(new RunSiteOperationJob($this->site->id, SiteOperations::CLUSTER_PAGES, []))]);
+    }
+
+    public function test_a_backup_is_proven_by_a_real_request_and_the_page_says_when_none_could_take_over(): void
+    {
+        config(['moxdop.anthropic.api_key' => 'sk-test', 'services.anthropic.api_key' => 'sk-test']);
+        $workers = app(AiWorkers::class);
+        $drill = app(AiBackupDrill::class);
+
+        $workers->markSeen(AiWorkers::CLAUDE_MCP);
+        $this->assertFalse($drill->run()['ok'], 'no API backup is switched on');
+        $workers->saveApi(AiWorkers::CLAUDE_API, true, 'claude-haiku-5-5', 0, 0);
+        if (! $workers->connected(AiWorkers::CLAUDE_API)) {
+            $this->markTestSkipped('No Claude API key can be set in this environment.');
+        }
+        $this->assertContains(AiWorkers::CLAUDE_API, $workers->backups(), (string) $workers->downReason(AiWorkers::CLAUDE_MCP));
+
+        Http::fake(['api.anthropic.com/*' => Http::sequence()->push(['error' => ['message' => 'Your credit balance is too low']], 400)
+            ->push(['content' => [['type' => 'text', 'text' => 'tamam']]])]);
+        $failed = $drill->run();
+        $this->assertFalse($failed['ok']);
+        $this->assertStringContainsString('credit balance', $failed['message']);
+        Livewire::test(AiWorkersPage::class)->assertSee('son denemede cevap vermedi');
+
+        Livewire::test(AiWorkersPage::class)->call('drill')->assertSee('Çalışabilir yedek: Claude API')->assertSee('Cevap verdi');
     }
 }

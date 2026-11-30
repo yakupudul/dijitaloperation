@@ -20,6 +20,19 @@
                 <p class="mt-1 text-[13px] text-gray-500">{{ $waiting }} iş sırada; aşağıdan bir sağlayıcı bağla ya da duraklatılanı devam ettir.</p>
             @endif
         </div>
+        <div class="basis-full border-t border-gray-100 pt-3 sm:flex sm:items-center sm:gap-3 dark:border-gray-800" data-ai-backups>
+            <div class="min-w-0 flex-1">
+                @if ($backups !== [] && ($drill === null || $drill['ok']))
+                    <p class="text-[13px] text-gray-700 dark:text-gray-300">Çalışabilir yedek: {{ implode(', ', $backups) }}</p>
+                @elseif ($backups !== [])
+                    <p class="text-[13px] font-medium text-error-700 dark:text-error-400">Yedek listede duruyor ama son denemede cevap vermedi</p>
+                @else
+                    <p class="text-[13px] font-medium text-error-700 dark:text-error-400">Çalışabilir yedek yok: çalışan sağlayıcı bir tura gelmezse işler birikir</p>
+                @endif
+                <p class="mt-0.5 text-[13px] text-gray-500">@if ($drill) Son deneme {{ $at($drill['at']) }}: {{ $drill['message'] }} @else Yedek henüz denenmedi. @endif Her pazartesi kendiliğinden denenir.</p>
+            </div>
+            <button type="button" class="btn-quiet mt-2 w-full sm:mt-0 sm:w-auto" wire:click="drill" wire:loading.attr="disabled" data-ai-drill>Yedeği dene</button>
+        </div>
         @if ($active)
             <button type="button" class="btn w-full sm:w-auto" wire:click="switchToBackup" wire:confirm="{{ $active['label'] }} 24 saat duraklatılsın, sıradaki sağlayıcı devralsın mı?" data-switch-backup>Yedeğe geç</button>
         @endif

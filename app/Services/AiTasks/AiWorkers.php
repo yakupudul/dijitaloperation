@@ -422,6 +422,18 @@ final class AiWorkers
         return null;
     }
 
+    /**
+     * The workers that could take over now if the working one stopped: alive ones other than it, in order.
+     *
+     * @return list<string>
+     */
+    public function backups(): array
+    {
+        $active = $this->active();
+
+        return array_values(array_filter($this->order(), fn (string $worker): bool => $worker !== $active && $this->alive($worker)));
+    }
+
     /** Whether this worker may take work now: no worker before it in the order is alive. */
     public function mayWork(string $worker): bool
     {

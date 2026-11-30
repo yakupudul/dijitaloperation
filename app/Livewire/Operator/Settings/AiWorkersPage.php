@@ -5,6 +5,7 @@ namespace App\Livewire\Operator\Settings;
 use App\Models\AiTask;
 use App\Models\McpToken;
 use App\Services\Ai\AiCredits;
+use App\Services\AiTasks\AiBackupDrill;
 use App\Services\AiTasks\AiWorkers;
 use App\Services\Mcp\McpKeys;
 use App\Support\Roles;
@@ -75,6 +76,13 @@ final class AiWorkersPage extends Component
         if ($active !== null) {
             $workers->pause($active);
         }
+    }
+
+    /** "Yedeği dene": one tiny real request to the first API backup, so "yedekte bekliyor" is proven, not assumed. */
+    public function drill(): void
+    {
+        $this->authorizeAdmin();
+        app(AiBackupDrill::class)->run();
     }
 
     public function resume(string $worker): void
@@ -191,6 +199,8 @@ final class AiWorkersPage extends Component
             'serverUrl' => url((string) config('moxdop-mcp.path', 'mcp/moxdop')),
             'routines' => self::routines($workers->settings()['rounds']),
             'credits' => collect(AiWorkers::API_PROVIDERS)->map(fn (string $provider): array => app(AiCredits::class)->status($provider))->all(),
+            'backups' => array_map(fn (string $key): string => AiWorkers::LABELS[$key], $workers->backups()),
+            'drill' => app(AiBackupDrill::class)->last(),
             'removing' => $this->removeId !== null ? McpToken::query()->find($this->removeId) : null,
         ]);
     }

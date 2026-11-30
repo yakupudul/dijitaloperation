@@ -48,6 +48,7 @@ use App\Services\Ads\Winners;
 use App\Services\Ai\AiBudget;
 use App\Services\Ai\AiLiveOperations;
 use App\Services\Ai\ClaudeApiWindow;
+use App\Services\AiTasks\AiBackupDrill;
 use App\Services\AiTasks\AiTaskQueue;
 use App\Services\Alerts\AdBudgetWatch;
 use App\Services\Analyst\AnalystEngine;
@@ -1987,6 +1988,10 @@ Schedule::call(function (): void {
         mb_substr(implode(' ', array_slice($lines, 0, 3)), 0, 400), 'info', route('operator.marketing', ['ay' => $month->format('Y-m')]), 48, true,
     );
 })->monthlyOn(1, '09:00')->timezone('Europe/Istanbul')->name('marketing-month-summary')->withoutOverlapping(10);
+
+// Yedek AI: counted every morning, and proven with one tiny real request on Mondays.
+Schedule::call(fn () => now('Europe/Istanbul')->isMonday() ? app(AiBackupDrill::class)->run() : app(AiBackupDrill::class)->warn())
+    ->dailyAt('09:20')->timezone('Europe/Istanbul')->name('ai-backup-drill')->withoutOverlapping(10);
 
 // ADR-083: Sosyal medya — onaylı gönderiler saatinde Instagram ve Facebook'a gider; Instagram'ın işlediği videolar
 // bir sonraki turda yeniden yoklanır, LinkedIn "kopyala ve aç" olarak ekranda bekler.

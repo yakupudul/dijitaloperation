@@ -10,6 +10,7 @@ use App\Models\Query;
 use App\Models\ServiceCatalogItem;
 use App\Models\ServiceCategory;
 use App\Services\Ai\AiBudget;
+use App\Services\AiTasks\AiBackupDrill;
 use App\Services\AiTasks\AiWorkers;
 use App\Services\DataStatus\ConnectionHealth;
 use App\Services\Observability\ChannelPulse;
@@ -143,7 +144,7 @@ class SystemHealth extends Tool
                     'spend_today_try' => $row['spend_today'], 'spend_month_try' => $row['spend_month']];
             }, $workers->order());
 
-            return ['active' => $workers->active(), 'workers' => $rows, 'previous_error' => Cache::get('ai-worker-error-previous:'.AiWorkers::CLAUDE_API)];
+            return ['active' => $workers->active(), 'backups' => $workers->backups(), 'backup_drill' => app(AiBackupDrill::class)->last(), 'workers' => $rows, 'previous_error' => Cache::get('ai-worker-error-previous:'.AiWorkers::CLAUDE_API)];
         } catch (Throwable $exception) {
             report($exception);
 
