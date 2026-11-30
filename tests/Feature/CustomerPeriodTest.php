@@ -26,6 +26,7 @@ use App\Support\Roles;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
@@ -86,6 +87,12 @@ final class CustomerPeriodTest extends TestCase
         $raw = $signals->raw($brand);
         $this->assertSame(['odeme_gecikti', 'temas_yok', 'rapor_yok', 'talep_dustu'], array_column($raw, 'key'));
         $this->assertSame('2026-10', $raw[0]['period'], 'October is unpaid and its 15th is past; November is unpaid but its 15th is not');
+
+        // Contacts of this month are well above last month's same days: the fall is over, the page says one thing.
+        $key = 'brand-outcome.'.$brand->id.'.'.CarbonImmutable::now('Europe/Istanbul')->toDateString();
+        Cache::put($key, ['has_sources' => true, 'days' => 12, 'total' => ['now' => 131, 'prev' => 59, 'change_pct' => 122]], 600);
+        $this->assertNotContains('talep_dustu', array_column($signals->raw($brand), 'key'));
+        Cache::forget($key);
         $this->assertStringContainsString('Ekim 2026 · 18.000 ₺', $raw[0]['label']);
         $this->assertSame('40 gündür temas yok', $raw[1]['label']);
         $this->assertSame('2026-10', $raw[2]['period']);

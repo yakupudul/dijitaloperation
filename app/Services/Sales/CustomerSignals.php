@@ -13,6 +13,7 @@ use App\Models\DigitalAsset;
 use App\Models\SalesLead;
 use App\Models\User;
 use App\Models\WhatsAppConversation;
+use App\Services\Operator\BrandOutcome;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -103,7 +104,9 @@ final class CustomerSignals
         }
 
         $demand = $this->demand($brand);
-        if ($demand !== null && $demand['falling']) {
+        // One verdict: two falling months are not an alarm once this month's measured contacts are clearly above last
+        // month's same days. The page said "talep düşüyor" and "+%122 temas" side by side.
+        if ($demand !== null && $demand['falling'] && ! $this->recovering($brand)) {
             $out[] = ['key' => 'talep_dustu', 'period' => $demand['months'][2]['month'], 'label' => 'Talep iki aydır düşüyor',
                 'detail' => implode(' → ', array_map(fn (array $m): string => CarbonImmutable::parse($m['month'].'-01')->locale('tr')->isoFormat('MMM').' '.$this->n($m['total']), $demand['months'])).'. Sebebine bak (sezon, reklam bütçesi, sıralama); "Yapıldı" bir ay susturur.',
                 'done' => self::DONE['talep_dustu']];
@@ -316,6 +319,15 @@ final class CustomerSignals
         $falling = $rows[0]['total'] > 0 && $rows[1]['total'] < $rows[0]['total'] && $rows[2]['total'] < $rows[1]['total'];
 
         return ['months' => $rows, 'falling' => $falling];
+    }
+
+    /** This month's contacts, a week or more in, are at least a tenth above the same days of last month. */
+    private function recovering(Brand $brand): bool
+    {
+        $outcome = rescue(fn (): array => app(BrandOutcome::class)->for($brand), null, false);
+
+        return is_array($outcome) && ($outcome['has_sources'] ?? false) && (int) ($outcome['days'] ?? 0) >= 7
+            && ($outcome['total']['change_pct'] ?? null) !== null && (int) $outcome['total']['change_pct'] >= 10;
     }
 
     private function n(float $value): string
