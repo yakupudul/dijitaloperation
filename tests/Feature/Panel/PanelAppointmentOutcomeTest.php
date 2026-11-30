@@ -5,6 +5,7 @@ namespace Tests\Feature\Panel;
 use App\Livewire\Panel\HomePage;
 use App\Livewire\Panel\LeadsPage;
 use App\Livewire\Panel\PersonPage;
+use App\Livewire\Panel\PresetsPage;
 use App\Livewire\Panel\UsersPage;
 use App\Models\DigitalAsset;
 use App\Panel\Models\AccessRole;
@@ -215,5 +216,31 @@ final class PanelAppointmentOutcomeTest extends PanelTestCase
         $viewer = $this->member($this->brandA, 'gormez@example.test', role: 'İzleyici');
         $this->enter($viewer, $this->brandA);
         Livewire::test(LeadsPage::class)->assertDontSeeHtml('data-panel-call')->call('contacted', $this->personA->id, 'call')->assertStatus(403);
+    }
+
+    public function test_the_brand_writes_its_own_review_request_and_sees_who_was_not_asked(): void
+    {
+        $asset = DigitalAsset::factory()->create(['brand_id' => $this->brandA->id, 'type' => 'google_business_profile']);
+        DB::table('gbp_location_snapshots')->insert(['run_id' => 1, 'digital_asset_id' => $asset->id, 'external_resource_id' => 1, 'location_name' => 'locations/1', 'place_id' => 'ChIJtest123', 'captured_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        $second = $this->person($this->brandA->id, 'İkinci İris', PanelStages::NEW, null);
+        $second->forceFill(['phone' => '0535 000 11 22'])->save();
+        $this->enter($this->managerA, $this->brandA);
+        app(PanelLeads::class)->setStage($this->personA, PanelStages::CUSTOMER, null, $this->managerA->id);
+        app(PanelLeads::class)->setStage($second, PanelStages::CUSTOMER, null, $this->managerA->id);
+
+        Livewire::test(HomePage::class)->assertSee('2 müşterinizden henüz Google yorumu istenmedi');
+        Livewire::test(PresetsPage::class)->assertSee('Yorum isteme mesajı')->assertSet('review', fn (string $text): bool => str_contains($text, '{link}'))
+            ->set('review', 'Sevgili {ad}, iki satır yorumunuz bize yol gösterir.')->call('saveReview')->assertSee('Standart metne dön');
+
+        Livewire::test(PersonPage::class, ['person' => (string) $this->personA->id])
+            ->assertSee(rawurlencode('Sevgili Ayşe, iki satır yorumunuz bize yol gösterir.'), false)->assertSee('placeid%3DChIJtest123', false)
+            ->call('contacted', 'review');
+        Livewire::test(HomePage::class)->assertSee('1 müşterinizden henüz Google yorumu istenmedi');
+        Livewire::test(LeadsPage::class)->set('unasked', true)->assertSee('İkinci İris')->assertDontSee('Ayşe Akasya');
+
+        Livewire::test(PresetsPage::class)->call('standardReview')->assertSet('review', fn (string $text): bool => str_starts_with($text, 'Merhaba {ad}'));
+        $this->enter($this->managerB, $this->brandB);
+        Livewire::test(PresetsPage::class)->assertDontSee('Yorum isteme mesajı');
+        Livewire::test(HomePage::class)->assertDontSee('Google yorumu istenmedi');
     }
 }

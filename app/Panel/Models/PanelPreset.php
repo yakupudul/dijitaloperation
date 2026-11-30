@@ -16,5 +16,8 @@ class PanelPreset extends Model
 
     public const string MESSAGE = 'message';
 
+    /** The one text the brand sends when it asks a customer for a Google review. */
+    public const string REVIEW = 'review';
+
     protected $fillable = ['kind', 'label', 'body', 'created_by'];
 }

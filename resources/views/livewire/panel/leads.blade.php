@@ -107,6 +107,13 @@
         </p>
     @endif
 
+    @if ($unasked)
+        <p class="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 px-4 py-2.5 text-sm text-gray-800" data-panel-unasked-filter>
+            <span class="min-w-0 flex-1">Google yorumu istenmemiş müşteriler: son {{ \App\Panel\Services\PanelWatch::REVIEW_DAYS }} günde müşteriniz olanlar. Adına dokunun, sayfasındaki “Yorum iste” hazır mesajı WhatsApp'ta açar.</span>
+            <button type="button" wire:click="$set('unasked', false)" class="font-medium text-gray-900 underline">Hepsini göster</button>
+        </p>
+    @endif
+
     @if ($winback)
         <p class="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 px-4 py-2.5 text-sm text-gray-800" data-panel-winback-filter>
             <span class="min-w-0 flex-1">Geri kazanılabilecek adaylar: fiyat, ulaşılamama ya da yalnız bilgi isteme nedeniyle kapanan ve {{ \App\Panel\Services\PanelWatch::WINBACK_DAYS }} gündür aranmayanlar. Arayın; ilgileniyorsa aşamasını “Ulaşıldı” yapın.</span>

@@ -106,6 +106,13 @@
         </p>
     @endif
 
+    @if ($unasked > 0)
+        <p class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-gray-200 px-4 py-3 text-sm text-gray-800" data-panel-unasked>
+            <span class="min-w-0 flex-1">{{ $unasked }} müşterinizden henüz Google yorumu istenmedi. Sayfasını açıp “Yorum iste” ile hazır mesajı WhatsApp'tan gönderebilirsiniz.</span>
+            @if ($canOpenLeads)<a href="{{ route('panel.leads', ['yorum' => 1]) }}" wire:navigate class="-my-2 py-2 font-medium text-gray-900 underline">Listeyi aç</a>@endif
+        </p>
+    @endif
+
     <div class="grid gap-10 xl:grid-cols-2">
         <section id="hatirlatmalar" class="scroll-mt-20" data-panel-reminders>
             <div class="section-head">

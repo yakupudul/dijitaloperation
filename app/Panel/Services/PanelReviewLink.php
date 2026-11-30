@@ -4,6 +4,7 @@ namespace App\Panel\Services;
 
 use App\Models\Brand;
 use App\Models\DigitalAsset;
+use App\Panel\Models\PanelPreset;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -25,9 +26,22 @@ final class PanelReviewLink
         if ($link === null) {
             return null;
         }
+        $text = $this->text($brandId);
+        $text = str_contains($text, '{link}') ? $text : rtrim($text)."\n{link}";
+
+        return trim(str_replace('{link}', $link, PanelPresets::fill($text, $firstName)));
+    }
+
+    /** The brand's own wording when it wrote one, otherwise the standard text; "{ad}" and "{link}" are filled when it is sent. */
+    public function text(int $brandId): string
+    {
+        $own = PanelPreset::withoutGlobalScopes()->where('brand_id', $brandId)->where('kind', PanelPreset::REVIEW)->orderByDesc('id')->value('body');
+        if (is_string($own) && trim($own) !== '') {
+            return trim($own);
+        }
         $brand = (string) Brand::query()->whereKey($brandId)->value('name');
 
-        return trim('Merhaba '.$firstName).", bizi tercih ettiğiniz için teşekkür ederiz. Deneyiminizi Google'da birkaç cümleyle paylaşırsanız çok seviniriz:\n".$link.($brand !== '' ? "\n\n".$brand : '');
+        return "Merhaba {ad}, bizi tercih ettiğiniz için teşekkür ederiz. Deneyiminizi Google'da birkaç cümleyle paylaşırsanız çok seviniriz:\n{link}".($brand !== '' ? "\n\n".$brand : '');
     }
 
     private function placeId(int $brandId): ?string

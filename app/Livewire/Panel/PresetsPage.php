@@ -4,6 +4,7 @@ namespace App\Livewire\Panel;
 
 use App\Panel\Models\PanelPreset;
 use App\Panel\Services\PanelPresets;
+use App\Panel\Services\PanelReviewLink;
 use App\Panel\Support\PanelPage;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
@@ -26,6 +27,9 @@ final class PresetsPage extends Component
     /** @var array<string, array{label: string, body: string}> */
     public array $draft = [];
 
+    /** The text sent with "Yorum iste"; empty until the brand has a Google review address. */
+    public string $review = '';
+
     protected function permission(): string
     {
         return 'menu.leads';
@@ -36,6 +40,25 @@ final class PresetsPage extends Component
         foreach (array_keys(self::KINDS) as $kind) {
             $this->draft[$kind] = ['label' => '', 'body' => ''];
         }
+        $this->review = app(PanelReviewLink::class)->text((int) $this->panel()->brandId());
+    }
+
+    public function saveReview(PanelPresets $presets): void
+    {
+        abort_unless($this->mayWrite(), 403);
+        $this->validate(['review' => ['required', 'string', 'min:10', 'max:1000']], [], ['review' => 'metin']);
+        $presets->add(PanelPreset::REVIEW, 'Yorum isteme mesajı', $this->review, (int) $this->panelUser()->id);
+        $this->review = app(PanelReviewLink::class)->text((int) $this->panel()->brandId());
+        $this->notify('Yorum isteme mesajı kaydedildi.');
+    }
+
+    /** Back to the standard wording: the brand's own text is its own record, removed by its own user. */
+    public function standardReview(): void
+    {
+        abort_unless($this->mayWrite(), 403);
+        PanelPreset::query()->where('kind', PanelPreset::REVIEW)->delete();
+        $this->review = app(PanelReviewLink::class)->text((int) $this->panel()->brandId());
+        $this->notify('Standart metne dönüldü.');
     }
 
     private function mayWrite(): bool
@@ -69,6 +92,8 @@ final class PresetsPage extends Component
         return view('livewire.panel.presets', [
             'lists' => collect(array_keys(self::KINDS))->mapWithKeys(fn (string $kind): array => [$kind => $presets->of($kind)]),
             'canWrite' => $this->mayWrite(),
+            'reviewLink' => app(PanelReviewLink::class)->for((int) $this->panel()->brandId()),
+            'reviewOwn' => PanelPreset::query()->where('kind', PanelPreset::REVIEW)->exists(),
             'isManager' => $this->panel()->isManager(),
         ]);
     }

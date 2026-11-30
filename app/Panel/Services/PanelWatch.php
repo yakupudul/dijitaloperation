@@ -7,6 +7,7 @@ use App\Models\Reminder;
 use App\Models\User;
 use App\Panel\Models\PanelBrandSetting;
 use App\Panel\Models\PanelChannel;
+use App\Panel\Models\PanelEvent;
 use App\Panel\Models\PanelMembership;
 use App\Panel\Models\PanelNotification;
 use App\Panel\Models\PanelPerson;
@@ -28,6 +29,8 @@ final class PanelWatch
     public const int STALE_DAYS = 14;
 
     public const int WINBACK_DAYS = 30;
+
+    public const int REVIEW_DAYS = 90;
 
     public const array WINBACK_REASONS = ['price', 'unreachable', 'info_only'];
 
@@ -54,6 +57,14 @@ final class PanelWatch
         return $people->where('stage', PanelStages::LOST)->where('created_at', '>=', now()->subYear())
             ->where(fn (Builder $q) => $q->whereIn('lost_reason', self::WINBACK_REASONS)->orWhereNull('lost_reason'))
             ->where(fn (Builder $q) => $q->where('last_activity_at', '<', $limit)->orWhere(fn (Builder $n) => $n->whereNull('last_activity_at')->where('created_at', '<', $limit)));
+    }
+
+    /** Customers of the last three months with a phone whom nobody asked for a Google review yet. */
+    public static function unasked(Builder $people): Builder
+    {
+        return $people->where('stage', PanelStages::CUSTOMER)->whereNotNull('phone')->where('phone', '!=', '')
+            ->where('updated_at', '>=', now()->subDays(self::REVIEW_DAYS))
+            ->whereDoesntHave('events', fn (Builder $q) => $q->where('type', PanelEvent::CONTACT)->where('meta->via', 'review'));
     }
 
     /** @return list<int> open brands with users where nobody signed in for two weeks */

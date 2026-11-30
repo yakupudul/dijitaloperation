@@ -75,6 +75,10 @@ final class LeadsPage extends Component
     #[Url(as: 'geri')]
     public bool $winback = false;
 
+    /** Only customers nobody asked for a Google review yet (the link on Ana sayfa). */
+    #[Url(as: 'yorum')]
+    public bool $unasked = false;
+
     /** @var list<string> */
     public array $columns = [];
 
@@ -103,7 +107,7 @@ final class LeadsPage extends Component
 
     public function updated(string $name): void
     {
-        if (in_array($name, ['search', 'stage', 'source', 'assignee', 'lostReason', 'period', 'stale', 'winback'], true)) {
+        if (in_array($name, ['search', 'stage', 'source', 'assignee', 'lostReason', 'period', 'stale', 'winback', 'unasked'], true)) {
             $this->resetPage();
         }
     }
@@ -281,6 +285,9 @@ final class LeadsPage extends Component
         }
         if ($this->winback) {
             PanelWatch::winback($query);
+        }
+        if ($this->unasked) {
+            PanelWatch::unasked($query);
         }
         if (array_key_exists($this->source, PanelSources::labels())) {
             $query->where('source', $this->source);

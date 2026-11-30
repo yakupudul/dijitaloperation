@@ -49,4 +49,25 @@
             </section>
         @endforeach
     </div>
+
+    @if ($reviewLink)
+        <section class="max-w-2xl space-y-3" data-panel-presets="review">
+            <div>
+                <h2 class="text-[15px] font-semibold text-gray-900">Yorum isteme mesajı</h2>
+                <p class="mt-0.5 text-[13px] text-gray-500">Müşteriniz olan kişinin sayfasında “Yorum iste” bu metni WhatsApp'ta açar. {ad} yazdığınız yere kişinin adı, {link} yazdığınız yere Google yorum adresiniz gelir.</p>
+            </div>
+            @if ($canWrite)
+                <form wire:submit="saveReview" class="space-y-2">
+                    <textarea wire:model="review" rows="6" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-base text-gray-900 outline-none focus:border-gray-900 focus:ring-2 focus:ring-gray-900/10 sm:text-sm" aria-label="Yorum isteme mesajı"></textarea>
+                    @error('review')<span class="block text-[13px] text-error-600">{{ $message }}</span>@enderror
+                    <div class="flex flex-wrap gap-2">
+                        <button type="submit" class="btn-primary">Kaydet</button>
+                        @if ($reviewOwn)<button type="button" wire:click="standardReview" class="btn">Standart metne dön</button>@endif
+                    </div>
+                </form>
+            @else
+                <p class="whitespace-pre-line rounded-xl border border-line px-4 py-3 text-sm text-gray-800">{{ $review }}</p>
+            @endif
+        </section>
+    @endif
 </div>

@@ -9,6 +9,7 @@ use App\Panel\Models\PanelPerson;
 use App\Panel\Models\PanelReminder;
 use App\Panel\Models\PanelRequest;
 use App\Panel\Services\PanelLeads;
+use App\Panel\Services\PanelReviewLink;
 use App\Panel\Services\PanelWatch;
 use App\Panel\Support\PanelPage;
 use App\Panel\Support\PanelStages;
@@ -168,6 +169,7 @@ final class HomePage extends Component
             'reminders' => $reminders,
             'stale' => PanelWatch::stale($leads->visible())->count(),
             'winback' => PanelWatch::winback($leads->visible())->count(),
+            'unasked' => $this->may('leads.phone') && app(PanelReviewLink::class)->for((int) $this->panel()->brandId()) !== null ? PanelWatch::unasked($leads->visible())->count() : 0,
             'later' => $this->reminders()->where('due_at', '>', $todayEnd)->count(),
             'waiting' => $leads->visible()->where('stage', PanelStages::NEW)->orderByDesc('created_at')->limit(8)->get(),
             'appointments' => $leads->visible()->whereNotNull('appointment_at')->where('appointment_at', '>=', now())->whereIn('stage', PanelStages::open())->orderBy('appointment_at')->limit(12)->get(),
