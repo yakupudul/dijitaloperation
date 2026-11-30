@@ -12,6 +12,7 @@ use App\Services\Sales\CallBrief;
 use App\Services\Sales\ClosingSteps;
 use App\Services\Sales\FollowUpSequence;
 use App\Services\Sales\LeadResearcher;
+use App\Services\Sales\OfferPages;
 use App\Services\Sales\ProspectSiteCheck;
 use App\Services\Sales\SalesAnalysisWriter;
 use App\Services\Sales\SalesLeads;
@@ -79,6 +80,9 @@ final class LeadCardPage extends Component
     public string $oppLostReason = '';
 
     public string $afterCallNote = '';
+
+    /** Teklif sayfası: the findings for the offer page, one per line. */
+    public string $offerFindings = '';
 
     public function mount(string $lead): void
     {
@@ -546,6 +550,9 @@ final class LeadCardPage extends Component
             $this->draft = (string) $lead->draft;
         }
         $waText = trim($this->draft);
+        if ($this->offerFindings === '') {
+            $this->offerFindings = implode("\n", (array) (app(OfferPages::class)->of($lead)?->findings ?? []));
+        }
 
         $brand = $lead->brand_id !== null ? Brand::query()->find($lead->brand_id) : null;
 
@@ -570,7 +577,23 @@ final class LeadCardPage extends Component
             'researching' => in_array($lead->research_status, ['queued', 'running'], true),
             'meetings' => Reminder::query()->where('sales_lead_id', $lead->id)->whereNotNull('remind_at')->orderByDesc('remind_at')->limit(10)->get(),
             'duplicate' => $lead->duplicate_of_id !== null ? SalesLead::query()->find($lead->duplicate_of_id) : null,
+            'offerPage' => $offerPage = app(OfferPages::class)->of($lead),
         ]);
+    }
+
+    /** Writes (or rewrites) the offer page from the lines typed; the link stays the same. */
+    public function writeOfferPage(): void
+    {
+        abort_unless((bool) auth()->user()?->hasRole(Roles::ADMIN), 403);
+        $this->resetErrorBag('offer');
+        try {
+            app(OfferPages::class)->write($this->lead(), $this->offerFindings);
+        } catch (ValidationException $e) {
+            $this->addError('offer', (string) collect($e->errors())->flatten()->first());
+
+            return;
+        }
+        $this->say('Teklif sayfası hazır. Bağlantıyı kopyalayıp sen gönderirsin.');
     }
 
     private function lead(): SalesLead

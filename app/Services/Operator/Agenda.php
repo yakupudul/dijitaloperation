@@ -15,6 +15,7 @@ use App\Services\Finance\FinanceBoard;
 use App\Services\Finance\FinanceReminders;
 use App\Services\Sales\ClosingSteps;
 use App\Services\Sales\LeadIntake;
+use App\Services\Sales\OfferPages;
 use App\Services\Sales\TodayFive;
 use App\Support\Roles;
 use App\Support\SchemaState;
@@ -140,9 +141,14 @@ final class Agenda
     private function people(): array
     {
         // Said yes, not set up yet (Satış Düzeni 3.1): nearest to money, so before the day's people.
+        // An offer the person keeps opening while nothing was said since: the best moment to write.
+        $warm = rescue(fn (): array => app(OfferPages::class)->warm()->take(2)->map(fn ($page): array => ['key' => 'offer:'.$page->sales_lead_id, 'kind' => 'closing', 'when' => null,
+            'title' => (string) $page->lead->title(), 'line' => 'Teklifi '.$page->opens.' kez açtı, son '.$page->last_opened_at->timezone('Europe/Istanbul')->format('H:i').'. Şimdi yazmanın tam zamanı.',
+            'url' => route('operator.sales.lead', ['lead' => $page->sales_lead_id]), 'late' => true])->all(), [], false);
         $closing = $this->closing->open()->take(2)->map(fn (array $row): array => ['key' => 'closing:'.$row['lead']->id, 'kind' => 'closing', 'when' => null,
             'title' => (string) $row['lead']->title(), 'line' => $row['line'], 'url' => route('operator.sales.lead', ['lead' => $row['lead']->id]), 'late' => false])->all();
         $deck = $this->five->deck();
+        $closing = [...$warm, ...$closing];
         if ($deck->isEmpty()) {
             return $closing;
         }

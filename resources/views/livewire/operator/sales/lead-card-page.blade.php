@@ -473,6 +473,33 @@
                 @if ($lead->offer_amount !== null)
                     <p class="mt-3 text-sm text-gray-700 dark:text-gray-300" data-lead-offer>Teklif: <span class="font-semibold tabular-nums text-gray-900 dark:text-white">{{ number_format($lead->offer_amount, 0, ',', '.') }} ₺/ay</span>@if ($lead->serviceLabel()) · {{ $lead->serviceLabel() }}@endif @if (! $lead->offer_confirmed)<span class="text-xs text-gray-400">(mesajdan okundu)</span>@endif</p>
                 @endif
+                @if ($isAdmin && $lead->offer_amount !== null && $lead->isOpen())
+                    <div class="mt-4 border-t border-gray-200 pt-3 dark:border-gray-800" x-data="{ open: {{ $offerPage !== null || $errors->has('offer') ? 'true' : 'false' }}, copied: false }" data-lead-offer-page>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <p class="text-sm font-medium text-gray-900 dark:text-white">Teklif sayfası</p>
+                            @if ($offerPage !== null)
+                                <p class="text-[13px] {{ $offerPage->opens >= 2 ? 'font-medium text-gray-900 dark:text-white' : 'text-gray-500' }}" data-lead-offer-opens>
+                                    {{ $offerPage->opens === 0 ? 'Henüz açılmadı' : $offerPage->opens.' kez açıldı, son '.$offerPage->last_opened_at->timezone('Europe/Istanbul')->locale('tr')->isoFormat('D MMMM HH:mm') }}{{ $offerPage->started_at !== null ? '. "Başlayalım"a bastı.' : '' }}
+                                </p>
+                            @else
+                                <button type="button" class="btn-quiet" @click="open = !open">Hazırla</button>
+                            @endif
+                        </div>
+                        <div x-show="open" x-cloak class="mt-2">
+                            <label class="block text-[13px] text-gray-500" for="offer-findings">Sayfada görünecek bulgular, her satıra bir tane (en çok {{ \App\Services\Sales\OfferPages::MAX_FINDINGS }})</label>
+                            <textarea id="offer-findings" wire:model="offerFindings" rows="4" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-transparent"></textarea>
+                            @error('offer')<p class="mt-1 text-[13px] text-error-600" data-lead-offer-error>{{ $message }}</p>@enderror
+                            <div class="mt-2 flex flex-wrap items-center gap-2">
+                                <button type="button" wire:click="writeOfferPage" wire:loading.attr="disabled" class="btn-primary h-9 px-3.5 text-[13px]" data-lead-offer-write>{{ $offerPage !== null ? 'Sayfayı güncelle' : 'Sayfayı oluştur' }}</button>
+                                @if ($offerPage !== null)
+                                    <button type="button" class="btn h-9 px-3 text-[13px]" @click="navigator.clipboard.writeText('{{ route('offer-page', ['token' => $offerPage->token]) }}'); copied = true; setTimeout(() => copied = false, 1500)"><span x-show="!copied">Bağlantıyı kopyala</span><span x-show="copied" x-cloak>Kopyalandı</span></button>
+                                    <a href="{{ route('offer-page', ['token' => $offerPage->token]) }}" target="_blank" rel="noopener" class="btn-quiet">Önizle</a>
+                                @endif
+                            </div>
+                            <p class="mt-2 text-xs text-gray-500">Sayfa {{ number_format($lead->offer_amount, 0, ',', '.') }} TL + KDV / ay{{ $lead->serviceLabel() ? ' ve '.$lead->serviceLabel() : '' }} gösterir. Senin önizlemen açılış sayılmaz.</p>
+                        </div>
+                    </div>
+                @endif
                 @if ($lead->notes)
                     <p class="mt-4 whitespace-pre-wrap border-t border-gray-200 pt-3 text-sm text-gray-700 dark:border-gray-800 dark:text-gray-300">{{ $lead->notes }}</p>
                 @endif

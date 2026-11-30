@@ -22,6 +22,7 @@ use App\Http\Controllers\Public\AccessLinkController;
 use App\Http\Controllers\Public\BrandReportController;
 use App\Http\Controllers\Public\GbpReviewApprovalController;
 use App\Http\Controllers\Public\LinkSurveyController;
+use App\Http\Controllers\Public\OfferPageController;
 use App\Http\Controllers\Sales\ShareController;
 use App\Http\Middleware\EnsureDemoAppAccess;
 use App\Livewire\Operator\AssetDataSourcesPage;
@@ -56,6 +57,9 @@ Route::get('/erisim/{token}', [AccessLinkController::class, 'show'])->middleware
 Route::post('/erisim/{token}', [AccessLinkController::class, 'store'])->middleware('throttle:20,1')->name('access-link.store');
 Route::get('/rapor/{token}', [BrandReportController::class, 'show'])->middleware('throttle:60,1')->name('brand-report');
 Route::get('/rapor/{token}/3-ay', [BrandReportController::class, 'quarter'])->middleware('throttle:60,1')->name('brand-report.quarter');
+// Teklif sayfası: the offer as a link the operator sends; openings are counted.
+Route::get('/teklif/{token}', [OfferPageController::class, 'show'])->middleware('throttle:60,1')->name('offer-page');
+Route::get('/teklif/{token}/basla', [OfferPageController::class, 'start'])->middleware('throttle:20,1')->name('offer-page.start');
 Route::get('/baglanti-kaynaklari/{token}', [LinkSurveyController::class, 'show'])->middleware('throttle:60,1')->name('link-survey');
 Route::post('/baglanti-kaynaklari/{token}', [LinkSurveyController::class, 'store'])->middleware('throttle:20,1')->name('link-survey.store');
 // Google yorum kartı, müşteriye gönderilen imzalı bağlantı (giriş yok); yakup 2026-11-19.
