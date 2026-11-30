@@ -21,6 +21,7 @@ use App\Services\Operations\SystemHealthReader;
 use App\Services\Operator\AssetRuntimeStatusReader;
 use App\Services\Operator\OperatorPortfolioPresenter;
 use App\Services\SeoTasks\SeoPlanInputCollector;
+use App\Support\AssetIntent;
 use App\Support\Operator\CollectionErrorExplainer;
 use App\Support\SchemaState;
 use Carbon\CarbonImmutable;
@@ -80,9 +81,17 @@ final class AssetAlertScanner
     public function scan(DigitalAsset $asset, array $runtime = [], ?array $accounts = null): array
     {
         $accounts ??= $this->boundAccounts(collect([$asset]))[(int) $asset->id] ?? [];
-        if (((string) $asset->type === 'google_ads' && SupersededAdAccounts::isSuperseded((int) $asset->id)) || \App\Support\AssetIntent::quiet((int) $asset->id)) {
-            // The old copy of a same-named working account: no alarm (its open ones resolve).
-            return $this->persist($asset, []);
+        if (((string) $asset->type === 'google_ads' && SupersededAdAccounts::isSuperseded((int) $asset->id)) || AssetIntent::quiet((int) $asset->id)) {
+            // The old copy of a same-named working account: no alarm (its open ones resolve). A site that is only watched
+            // keeps one alarm, the one that says it is down.
+            $down = [];
+            if ((string) $asset->type === 'website' && (string) $asset->intent === DigitalAsset::INTENT_WATCH
+                && DB::table('uptime_states')->where('digital_asset_id', $asset->id)->value('state') === 'down') {
+                $open = AssetAlert::query()->open()->where('digital_asset_id', $asset->id)->where('kind', 'site_down')->first();
+                $down = $open !== null ? [$this->alert('site_down', 'critical', (string) $open->title, (string) $open->message, (array) $open->data)] : [];
+            }
+
+            return $this->persist($asset, $down);
         }
         $detected = [];
         try {

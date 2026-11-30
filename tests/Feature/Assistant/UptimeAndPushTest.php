@@ -101,6 +101,12 @@ final class UptimeAndPushTest extends TestCase
         UptimeCheckJob::dispatchSync($this->site->id);
         app(AssetAlertScanner::class)->scan($this->site);
         $this->assertTrue(AssetAlert::query()->open()->where('kind', 'site_down')->exists(), 'daily scan keeps the uptime alert');
+
+        // A site that is only watched (no content, no SEO) keeps this one alarm; a site stopped on purpose keeps none.
+        $this->site->forceFill(['intent' => DigitalAsset::INTENT_WATCH])->save();
+        app(AssetAlertScanner::class)->scan($this->site->fresh());
+        $this->assertTrue(AssetAlert::query()->open()->where('kind', 'site_down')->exists(), 'a watched site still says it is down');
+        $this->site->forceFill(['intent' => null])->save();
         $this->assertSame(2, DB::table('push_notifications')->where('title', 'like', 'Site%erişilemiyor%')->count());
 
         $this->travel(5)->minutes();

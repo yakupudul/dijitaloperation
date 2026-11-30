@@ -50,7 +50,10 @@ class DigitalAsset extends Model
 
     public const string INTENT_RETIRED = 'retired';
 
-    public const array INTENTS = [self::INTENT_PAUSED => 'Bilerek durduruldu', self::INTENT_RETIRED => 'Eski hesap, kullanılmıyor'];
+    /** A site no content or SEO work is done for (a booking page, an account page): only "is it open" is watched. */
+    public const string INTENT_WATCH = 'watch';
+
+    public const array INTENTS = [self::INTENT_PAUSED => 'Bilerek durduruldu', self::INTENT_RETIRED => 'Eski hesap, kullanılmıyor', self::INTENT_WATCH => 'Yalnız açık mı diye bakılır'];
 
     /** @use HasFactory<DigitalAssetFactory> */
     use HasFactory, SoftDeletes;
