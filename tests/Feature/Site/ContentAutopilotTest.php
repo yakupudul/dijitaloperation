@@ -21,6 +21,7 @@ use App\Models\GbpQueuedPost;
 use App\Models\Suggestion;
 use App\Models\User;
 use App\Services\AiTasks\AiTaskQueue;
+use App\Services\Gbp\GbpPostQueue;
 use App\Services\Gbp\GbpPostReview;
 use App\Services\Repair\RepairAutopilot;
 use App\Services\Repair\RepairDesk;
@@ -226,6 +227,24 @@ final class ContentAutopilotTest extends SiteTestCase
         $this->assertSame(GbpQueuedPost::APPROVED, $good->fresh()->status);
         $this->assertSame(GbpQueuedPost::DRAFT, $bad->fresh()->status);
         $this->assertSame('Garanti vaadi var.', app(GbpPostReview::class)->held()->sole()->review['reason']);
+    }
+
+    public function test_a_profile_post_that_passed_its_check_is_approved_by_the_publish_round_without_a_click(): void
+    {
+        $location = DigitalAsset::factory()->create(['brand_id' => $this->brand->id, 'type' => 'google_business_profile', 'status' => 'active', 'name' => 'Panorama Çankaya']);
+        $tomorrow = GbpPostQueue::today()->addDay()->toDateString();
+        $post = fn (string $verdict): GbpQueuedPost => GbpQueuedPost::query()->create(['digital_asset_id' => $location->id, 'brand_id' => $this->brand->id, 'angle' => 'what',
+            'publish_on' => $tomorrow, 'summary' => 'Çankaya şubemizde implant tedavisi muayene ile başlar.', 'status' => GbpQueuedPost::DRAFT,
+            'review' => ['verdict' => $verdict, 'reason' => 'x', 'at' => now()->toIso8601String()]]);
+        $passed = $post('ok');
+        $held = $post('unsure');
+        $unchecked = GbpQueuedPost::query()->create(['digital_asset_id' => $location->id, 'brand_id' => $this->brand->id, 'angle' => 'why', 'publish_on' => $tomorrow,
+            'summary' => 'Kontrol edilmemiş gönderi.', 'status' => GbpQueuedPost::DRAFT]);
+
+        $this->artisan('moxdop:gbp:publish-queue')->assertSuccessful();
+
+        $this->assertSame([GbpQueuedPost::APPROVED, (int) $this->admin->id], [$passed->fresh()->status, (int) $passed->fresh()->approved_by]);
+        $this->assertSame([GbpQueuedPost::DRAFT, GbpQueuedPost::DRAFT], [$held->fresh()->status, $unchecked->fresh()->status], 'held and unchecked drafts wait');
     }
 
     public function test_repair_check_skips_ads_and_seo_fields_without_traffic_and_the_click_queues_passed_rows(): void

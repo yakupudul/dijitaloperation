@@ -11,6 +11,7 @@ use App\Services\Compliance\ForbiddenTerms;
 use App\Services\Epicrisis\Epicrisis;
 use App\Services\Epicrisis\EpicrisisClaims;
 use App\Services\Site\SiteAi;
+use App\Services\Work\ContentAutopilot;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -119,7 +120,19 @@ final class GbpPostReview
         return self::window($brandId)->get()->filter(fn (GbpQueuedPost $p): bool => in_array($p->review['verdict'] ?? null, ['wrong', 'unsure'], true))->values();
     }
 
-    /** The daily click: the checked drafts are approved and go out on their day. */
+    /**
+     * Kontrolden geçen kendisi çıkar (yakup, 2026-11-30): a draft whose check passed no longer waits for the daily
+     * click, which left every day's post to expire. Before each publish round the passed drafts of the next days are
+     * approved in the first Admin's name; a held one (wrong / unsure) still waits for the operator.
+     */
+    public function approvePassed(): int
+    {
+        $actor = ContentAutopilot::actor();
+
+        return $actor === null ? 0 : $this->approveReady($actor);
+    }
+
+    /** The checked drafts are approved and go out on their day. */
     public function approveReady(User $user, ?int $brandId = null): int
     {
         $ids = $this->ready($brandId)->pluck('id')->map(fn ($id): int => (int) $id)->all();

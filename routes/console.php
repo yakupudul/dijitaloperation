@@ -1024,8 +1024,9 @@ Schedule::command('moxdop:gbp:reply-drafts')
     ->name('gbp-reply-drafts');
 
 Artisan::command('moxdop:gbp:publish-queue', function (): void {
-    $this->info(json_encode(app(GbpPostQueue::class)->publishDue(), JSON_UNESCAPED_UNICODE));
-})->purpose('Publish the approved automatic Business Profile posts whose time has come; expire drafts whose day passed.');
+    $approved = app(GbpPostReview::class)->approvePassed();
+    $this->info(json_encode(['approved' => $approved] + app(GbpPostQueue::class)->publishDue(), JSON_UNESCAPED_UNICODE));
+})->purpose('Approve the drafts whose check passed, publish the approved Business Profile posts whose time has come; expire drafts whose day passed.');
 
 Schedule::command('moxdop:gbp:publish-queue')
     ->everyFiveMinutes()
