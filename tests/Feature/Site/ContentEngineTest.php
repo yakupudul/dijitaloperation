@@ -9,12 +9,14 @@ use App\Jobs\Site\RunSiteOperationJob;
 use App\Livewire\Operator\Komuta\KomutaPage;
 use App\Livewire\Operator\Work\ContentWeekPlanCard;
 use App\Models\ContentSiteState;
+use App\Models\Reminder;
 use App\Models\Suggestion;
 use App\Services\ExternalWrites\ContentComplianceGate;
 use App\Services\Site\ContentPlanner;
 use App\Services\Site\SiteSuggestionTypes;
 use App\Services\Work\ArticleCoverage;
 use App\Services\Work\ContentAutopilot;
+use App\Services\Work\ContentImageNeeds;
 use App\Services\Work\ContentWeekPlan;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Queue;
@@ -106,6 +108,27 @@ final class ContentEngineTest extends SiteTestCase
 
         app(ContentAutopilot::class)->review($this->site);
         $this->assertSame(1, $calls, 'only once');
+    }
+
+    public function test_articles_sent_without_a_photo_become_one_job_per_brand_for_the_operator(): void
+    {
+        $this->idea('Somon DNA kaç seans uygulanır', ['article_write_id' => 11, 'image' => null], Suggestion::APPLIED);
+        $this->idea('Saç mezoterapisi acıtır mı', ['article_write_id' => 12, 'image' => null], Suggestion::APPLIED);
+        $this->idea('Dolgu kaç ay kalır', ['article_write_id' => 13, 'image' => ['media_id' => 5, 'url' => 'https://example.test/a.jpg']], Suggestion::APPLIED);
+        $operator = ContentAutopilot::actor();
+        $this->assertNotNull($operator);
+
+        $out = app(ContentImageNeeds::class)->ask($operator);
+
+        $this->assertSame(1, $out['asked']);
+        $job = Reminder::query()->where('kind', 'task')->latest('id')->first();
+        $this->assertSame($this->brand->name.' yazıları için fotoğraf yükle', $job->title);
+        $this->assertStringContainsString('Somon DNA kaç seans uygulanır', (string) $job->notes);
+        $this->assertStringContainsString('2 yazı görselsiz', (string) $job->notes);
+        $this->assertStringNotContainsString('Dolgu kaç ay kalır', (string) $job->notes);
+        $this->assertSame((int) $this->brand->id, (int) $job->brand_id);
+
+        $this->assertSame(0, app(ContentImageNeeds::class)->ask($operator)['asked'], 'asked once');
     }
 
     public function test_an_article_under_seventy_is_corrected_from_its_own_text_and_held_after_the_second_time(): void

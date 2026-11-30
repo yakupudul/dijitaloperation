@@ -139,6 +139,7 @@ use App\Services\WhatsApp\WhatsAppDiagnosis;
 use App\Services\WhatsApp\WhatsAppDispatch;
 use App\Services\Work\ContentAutopilot;
 use App\Services\Work\ContentCoverage;
+use App\Services\Work\ContentImageNeeds;
 use App\Services\Work\ContentWeekPlan;
 use App\Services\Work\PageTraffic;
 use App\Support\Ai\AiRouteKeys;
@@ -1436,6 +1437,18 @@ Schedule::command('moxdop:content:wake-schedules')
     ->everyTenMinutes()
     ->withoutOverlapping(15)
     ->name('content-wake-schedules');
+
+// Eksik fotoğraf (yakup, 2026-11-30): subjects whose articles went out without a photo become one job per brand in Yapılacaklar.
+Artisan::command('moxdop:content:image-needs', function (ContentImageNeeds $needs): void {
+    $out = $needs->ask(ContentAutopilot::actor());
+    $this->info(sprintf('%d markada görselsiz yazı var, %d iş Yapılacaklar\'a eklendi.', $out['brands'], $out['asked']));
+})->purpose('Ask the operator once a week for photos of subjects whose articles went out without an image');
+
+Schedule::command('moxdop:content:image-needs')
+    ->weeklyOn(1, '09:00')
+    ->timezone('Europe/Istanbul')
+    ->withoutOverlapping(30)
+    ->name('content-image-needs');
 
 // Hedef koruması (yakup, 2026-11-28): a waiting update idea never rewrites a page of another subject; it becomes a new article.
 Artisan::command('moxdop:content:fix-targets', function (ContentPlanner $planner): void {
