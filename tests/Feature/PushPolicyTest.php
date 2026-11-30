@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Livewire\Operator\Komuta\KomutaPage;
 use App\Models\AgencySetting;
+use App\Models\Agreement;
+use App\Models\AgreementPayment;
 use App\Models\Reminder;
 use App\Models\User;
 use App\Services\Assistant\DayDigest;
@@ -62,10 +64,14 @@ class PushPolicyTest extends TestCase
         $this->assertSame([1, 2], [$this->sent(), $this->held()]);
 
         Reminder::query()->create(['user_id' => $this->admin->id, 'kind' => 'meeting', 'title' => 'Eyüp Bey', 'remind_at' => now()->addHours(3)]);
+        $paid = Agreement::query()->create(['party' => 'Akasya', 'kind' => 'monthly', 'plan' => 'auto', 'status' => 'active', 'fee' => 14000, 'due_day' => 5, 'starts_on' => '2026-10-01']);
+        AgreementPayment::query()->create(['agreement_id' => $paid->id, 'period' => '2026-11', 'amount' => 14000, 'due_on' => '2026-11-05', 'paid_on' => '2026-11-10', 'paid_amount' => 14000]);
         $this->assertSame(1, app(DayDigest::class)->morning());
         $row = DB::table('push_notifications')->where('channel', 'ntfy')->orderByDesc('id')->first();
         $this->assertSame('Sabah planı', $row->title);
         $this->assertStringContainsString('Bugün: 1 toplantı', $row->body);
+        $this->assertStringContainsString('Önce: Eyüp Bey', $row->body);
+        $this->assertStringContainsString('Dün gelen para: 14.000 TL', $row->body);
         $this->assertStringContainsString('Onarım masası: 12 iş', $row->body);
         $this->assertStringContainsString('Meta yetkisi', $row->body);
         $this->assertSame(0, $this->held());

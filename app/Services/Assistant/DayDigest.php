@@ -2,6 +2,7 @@
 
 namespace App\Services\Assistant;
 
+use App\Models\AgreementPayment;
 use App\Models\Reminder;
 use App\Models\SalesLead;
 use App\Models\User;
@@ -42,6 +43,16 @@ final class DayDigest
                 $tasks > 0 ? $tasks.' iş' : null,
             ]);
             $lines[] = $parts !== [] ? 'Bugün: '.implode(', ', $parts).'.' : 'Bugün gündem boş.';
+            // The three lines the day starts with, in the day list's own order, and the money that came in yesterday.
+            $first = collect($all['rows'])->take(3)->map(fn (array $row): string => trim((string) $row['title']))->filter()->values();
+            if ($first->isNotEmpty()) {
+                $lines[] = 'Önce: '.$first->implode('; ').'.';
+            }
+            $yesterday = CarbonImmutable::now(self::TZ)->subDay()->toDateString();
+            $came = (int) AgreementPayment::query()->whereDate('paid_on', $yesterday)->get()->sum(fn (AgreementPayment $p): int => $p->received());
+            if ($came > 0) {
+                $lines[] = 'Dün gelen para: '.number_format($came, 0, ',', '.').' TL.';
+            }
         } catch (Throwable $error) {
             report($error);
         }

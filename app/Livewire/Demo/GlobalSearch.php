@@ -4,7 +4,10 @@ namespace App\Livewire\Demo;
 
 use App\Jobs\Moxi\MoxiTurnJob;
 use App\Livewire\Operator\Moxi;
+use App\Models\AgreementPayment;
 use App\Models\Brand;
+use App\Models\BrandFinding;
+use App\Models\BrandSession;
 use App\Models\Customer;
 use App\Models\CustomerContact;
 use App\Models\DigitalAsset;
@@ -91,7 +94,14 @@ class GlobalSearch extends Component
                     $results[] = ['label' => $page['label'], 'meta' => __('operator.search.page'), 'url' => $page['url']];
                 }
             }
-            $results = [...$results, ...$this->people($needle), ...$this->work($needle)];
+            foreach (self::actions() as $action) {
+                if (str_contains(self::fold($action['label'].' '.$action['words']), $needle)) {
+                    $results[] = ['label' => $action['label'], 'meta' => 'Eylem', 'url' => $action['url']];
+                }
+            }
+            $people = $this->people($needle);
+            $work = $this->work($needle);
+            $brandRows = [];
 
             Customer::query()
                 ->orderBy('name')
@@ -111,16 +121,14 @@ class GlobalSearch extends Component
                 ->with('customer')
                 ->orderBy('name')
                 ->get()
-                ->each(function (Brand $brand) use ($needle, &$results): void {
+                ->each(function (Brand $brand) use ($needle, &$brandRows): void {
                     $name = (string) $brand->name;
-                    if ($name !== '' && str_contains(self::fold($name), $needle)) {
-                        $results[] = [
-                            'label' => $name,
-                            'meta' => __('operator.nav.brands').' · '.($brand->customer?->name ?? '—'),
-                            'url' => route('operator.brand', ['brand' => $brand->id]),
-                        ];
+                    if ($name !== '' && str_contains(self::fold($name), $needle) && count($brandRows) < 5) {
+                        $brandRows[] = ['brand' => $brand, 'label' => $name, 'meta' => __('operator.nav.brands').' · '.($brand->customer?->name ?? '—'), 'url' => route('operator.brand', ['brand' => $brand->id])];
                     }
                 });
+            // Screens and actions first, then the records (a brand with its own numbers), then people, accounts and work.
+            $results = [...$results, ...$this->withNumbers($brandRows)];
 
             DigitalAsset::query()
                 ->with('brand')
@@ -156,6 +164,9 @@ class GlobalSearch extends Component
                 });
         }
 
+        if ($needle !== '') {
+            $results = [...$results, ...$people, ...$work];
+        }
         $results = array_slice($results, 0, 12);
         if ($needle !== '') {
             $results[] = [
@@ -260,6 +271,58 @@ class GlobalSearch extends Component
         }
 
         return $out;
+    }
+
+    /**
+     * A found brand says what waits on it: late money, open findings, a session to approve; and offers the next step.
+     *
+     * @param  list<array{brand: Brand, label: string, meta: string, url: string}>  $rows
+     * @return list<array{label: string, meta: string, url: string}>
+     */
+    private function withNumbers(array $rows): array
+    {
+        if ($rows === []) {
+            return [];
+        }
+        $ids = array_map(fn (array $row): int => (int) $row['brand']->id, $rows);
+        [$late, $open, $sessions] = rescue(fn (): array => [
+            AgreementPayment::query()->join('agreements', 'agreements.id', '=', 'agreement_payments.agreement_id')->whereIn('agreements.brand_id', $ids)->whereNull('agreement_payments.paid_on')
+                ->whereDate('agreement_payments.due_on', '<', now('Europe/Istanbul')->toDateString())->selectRaw('agreements.brand_id as brand_id, sum(agreement_payments.amount - coalesce(agreement_payments.paid_amount, 0)) as open')
+                ->groupBy('agreements.brand_id')->pluck('open', 'brand_id'),
+            BrandFinding::query()->whereIn('brand_id', $ids)->where('kind', 'finding')->whereIn('status', ['open', 'waiting'])->selectRaw('brand_id, count(*) as n')->groupBy('brand_id')->pluck('n', 'brand_id'),
+            BrandSession::query()->whereIn('brand_id', $ids)->orderByDesc('month')->get(['brand_id', 'status', 'token', 'month'])->unique('brand_id')->keyBy('brand_id'),
+        ], [collect(), collect(), collect()], false);
+        $out = [];
+        foreach ($rows as $row) {
+            $id = (int) $row['brand']->id;
+            $owed = (int) ($late[$id] ?? 0);
+            $parts = array_filter([$owed > 0 ? number_format($owed, 0, ',', '.').' TL gecikmiş' : null, ($open[$id] ?? 0) > 0 ? $open[$id].' bulgu bekliyor' : null,
+                ($sessions[$id]->status ?? null) === 'draft' ? 'rapor onay bekliyor' : null]);
+            $out[] = ['label' => $row['label'], 'meta' => $parts !== [] ? 'Marka · '.implode(' · ', $parts) : $row['meta'], 'url' => $row['url']];
+            if ($owed > 0) {
+                $out[] = ['label' => $row['label'].': ödeme hatırlatması hazırla', 'meta' => 'Eylem', 'url' => route('operator.pocket', ['sekme' => 'para'])];
+            }
+            if (isset($sessions[$id]) && $sessions[$id]->status === 'approved') {
+                $out[] = ['label' => $row['label'].': '.$sessions[$id]->monthLabel().' raporunu aç', 'meta' => 'Eylem', 'url' => route('brand-report', ['token' => $sessions[$id]->token])];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Things done, not places: found by their own words.
+     *
+     * @return list<array{label: string, words: string, url: string}>
+     */
+    private static function actions(): array
+    {
+        return [
+            ['label' => 'Cevap bekleyenlere yaz', 'words' => 'cevapla mesaj whatsapp aday', 'url' => route('operator.pocket', ['sekme' => 'cevapla'])],
+            ['label' => 'Bekleyen onayları ver', 'words' => 'onayla onay gönder', 'url' => route('operator.pocket', ['sekme' => 'onayla'])],
+            ['label' => 'Geciken ödemeleri hatırlat', 'words' => 'para tahsilat ödeme hatırlatma gecikmiş', 'url' => route('operator.pocket', ['sekme' => 'para'])],
+            ['label' => 'Bu ayın teslimine bak', 'words' => 'teslim eksik taahhüt söz', 'url' => route('operator.delivery')],
+        ];
     }
 
     /**
