@@ -38,6 +38,7 @@ add_action('init', function () {
 	mxv_metin_ekle();
 	mxp_menu_v2();
 	mxp_v15();
+	mxp_v16();
 }, 30);
 
 /* ------------------------------------------------------------------ veri */
@@ -234,17 +235,11 @@ function mxv_sayfa_videolari(int $page_id): string
 /** Köşe videosu: sayfaya bağlı video (önce dosyalı, sonra YouTube dikey), yoksa genel köşe videosu. */
 function mxp_slot_bub(): string
 {
-	if (! mxp_ayar('kose_acik')) {
+	/* Köşe videosu yalnız ana sayfada: tek video, her sayfada açılmaz. */
+	if (! mxp_ayar('kose_acik') || ! is_front_page()) {
 		return '';
 	}
 	$p = null;
-	$pid = (is_page() && ! is_front_page()) ? (int) get_queried_object_id() : 0;
-	if ($pid) {
-		$p = mxv_liste(['sayfa' => $pid, 'kaynak' => 'dosya'], 1)[0] ?? null;
-		if (! $p) {
-			$p = mxv_liste(['sayfa' => $pid, 'kaynak' => 'yt', 'bicim' => 'dikey'], 1)[0] ?? null;
-		}
-	}
 	if (! $p) {
 		$id = (int) mxp_ayar('kose_video');
 		$p = $id ? get_post($id) : null;

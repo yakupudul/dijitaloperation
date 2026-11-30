@@ -11,16 +11,16 @@ return [
 		'ilce' => 'Selçuklu',
 		'il' => 'Konya',
 		'maps' => 'https://maps.app.goo.gl/xAE4X9FpC6U8xJ2n7',
-		'mail' => 'piandpi.net@gmail.com',
+		'mail' => 'pozitifhayatmerkezi@gmail.com',
 		'ig' => 'https://www.instagram.com/aliakbulutklinikpsikolog',
 		'ig2' => 'https://www.instagram.com/klinikpsikologkonya/',
 		'yt' => 'https://www.youtube.com/@aliakbulut',
 		'tt' => 'https://www.tiktok.com/@aliakbulutpsk',
 		'alt_metin' => 'Konya Selçuklu\'da çocuk, ergen, yetişkin ve çiftlerle çalışan uzman klinik psikolog.',
-		'sayac' => '2007 | yılından beri danışanlarla
+		'sayac' => '20+ yıl | mesleki deneyim
 20.000+ | seans
-1.000 | meslektaşa hipnoz eğitimi
-800 saat | meslektaşlara süpervizyon',
+1.000+ | meslektaşa eğitim
+1.000+ saat | mesleki süpervizyon',
 		'egitim_kisa' => 'Klinik Psikoloji Yüksek Lisans
 Sağlık Bakanlığı onaylı hipnoterapist eğitimi
 Şema Terapi, Psikonet
@@ -61,7 +61,7 @@ Aileyi sürece katmak | Çocuk ve ergenlerle çalışırken ebeveynlerle düzenl
 		'saatler' => '',
 	],
 	'menuler' => [
-		'ana' => ['Üst menü', [['Hakkımda', 'ali-akbulut'], ['Çalışma alanları', 'calisma-alanlari', [['Çocuk ve ergen', 'konya-cocuk-ergen-psikologu', [['Ergen psikoloğu', 'konya-ergen-psikologu'], ['Konya pedagog', 'konya-pedagog'], ['Davranış sorunları', 'cocuklarda-davranis-sorunlari'], ['Dikkat eksikliği (DEHB)', 'konya-dehb-dikkat-eksikligi'], ['Özgüven ve içe kapanıklık', 'ozguven-ve-ice-kapaniklik'], ['Ekran bağımlılığı', 'ekran-bagimliligi'], ['Uyku sorunları', 'cocuklarda-uyku-sorunlari'], ['Alt ıslatma ve dışkı kaçırma', 'alt-islatma-ve-diski-kacirma'], ['Tik, kekemelik ve konuşma', 'tik-kekemelik-ve-konusma'], ['Parmak emme ve tırnak yeme', 'parmak-emme-ve-tirnak-yeme'], ['Yeme ve cinsel gelişim', 'cocuklarda-yeme-sorunlari-ve-cinsel-gelisim'], ['Yas ve kayıp', 'cocuklarda-yas-ve-kayip']]], ['Yetişkin', 'bireysel-terapi', [['Kaygı ve panik atak', 'kaygi-ve-panik-atak'], ['Depresyon', 'depresyon-terapisi'], ['OKB (takıntılar)', 'konya-okb'], ['Sosyal fobi', 'sosyal-fobi'], ['Fobiler', 'fobiler'], ['Travma sonrası stres', 'travma-sonrasi-stres'], ['Yeme bozuklukları', 'yeme-bozukluklari'], ['Kişilik bozuklukları', 'kisilik-bozukluklari'], ['Online terapi', 'online-terapi']]], ['Çift, aile ve cinsel terapi', 'konya-cift-terapisi', [['Aile danışmanlığı', 'konya-aile-danismanligi'], ['Cinsel terapi', 'konya-cinsel-terapi'], ['Vajinismus', 'konya-vajinismus'], ['Erkekte cinsel sorunlar', 'erkekte-cinsel-sorunlar'], ['Kurumsal', 'kurumsal']]]]], ['Terapi yöntemleri', 'terapi-yontemleri', [['Şema terapi', 'sema-terapi'], ['Bilişsel davranışçı terapi', 'bdt'], ['EMDR', 'konya-emdr'], ['Hipnoterapi', 'hipnoterapi'], ['Otojenik terapi', 'otojenik-terapi'], ['Oyun terapisi', 'oyun-terapisi']]], ['Videolar', '@video'], ['Blog', 'blog'], ['İletişim', 'iletisim']]],
+		'ana' => ['Üst menü', [['Hakkımda', 'ali-akbulut'], ['Çalışma alanları', 'calisma-alanlari', [['Çocuk ve Ergen Terapisi', 'calisma-alanlari#cocuk-ve-ergen'], ['Bireysel Terapi', 'calisma-alanlari#bireysel'], ['Çift Terapisi', 'calisma-alanlari#cift'], ['Cinsel Terapi', 'calisma-alanlari#cinsel'], ['Online Terapi', 'calisma-alanlari#online']]], ['Terapi yöntemleri', 'terapi-yontemleri', [['Şema terapi', 'sema-terapi'], ['Bilişsel davranışçı terapi', 'bdt'], ['EMDR', 'konya-emdr'], ['Hipnoterapi', 'hipnoterapi'], ['Otojenik terapi', 'otojenik-terapi'], ['Oyun terapisi', 'oyun-terapisi']]], ['Videolar', '@video'], ['Blog', 'blog'], ['İletişim', 'iletisim']]],
 		'alt_alanlar' => ['Alt bilgi: Çalışma alanları', [['Konya psikolog', ''], ['Çocuk ve ergen', 'konya-cocuk-ergen-psikologu'], ['Ergen psikoloğu', 'konya-ergen-psikologu'], ['Konya pedagog', 'konya-pedagog'], ['Çift terapisi', 'konya-cift-terapisi'], ['Aile danışmanlığı', 'konya-aile-danismanligi'], ['Kaygı ve panik atak', 'kaygi-ve-panik-atak'], ['Depresyon', 'depresyon-terapisi'], ['Vajinismus', 'konya-vajinismus'], ['Cinsel terapi', 'konya-cinsel-terapi'], ['Online terapi', 'online-terapi']]],
 		'alt_yontemler' => ['Alt bilgi: Yöntemler', [['BDT', 'bdt'], ['EMDR', 'konya-emdr'], ['Şema terapi', 'sema-terapi'], ['Hipnoterapi', 'hipnoterapi'], ['Otojenik terapi', 'otojenik-terapi'], ['Oyun terapisi', 'oyun-terapisi']]],
 		'alt_kurumsal' => ['Alt bilgi: Kurumsal', [['Hakkımda', 'ali-akbulut'], ['Uzmanlarımız', 'uzmanlarimiz'], ['Hangi terapi bana uygun?', 'hangi-terapi-bana-uygun'], ['Videolar', '@video'], ['Blog', 'blog'], ['İletişim', 'iletisim'], ['KVKK', 'kvkk']]],
@@ -340,7 +340,7 @@ Aileyi sürece katmak | Çocuk ve ergenlerle çalışırken ebeveynlerle düzenl
 		'oj95T1Gxuzs' => ['konya-aile-danismanligi', 'konya-cift-terapisi'],
 		'DfXkB07xkPW' => ['konya-aile-danismanligi'],
 	],
-	'alan_menu' => [['Çocuk ve ergen', 'konya-cocuk-ergen-psikologu', [['Ergen psikoloğu', 'konya-ergen-psikologu'], ['Konya pedagog', 'konya-pedagog'], ['Davranış sorunları', 'cocuklarda-davranis-sorunlari'], ['Dikkat eksikliği (DEHB)', 'konya-dehb-dikkat-eksikligi'], ['Özgüven ve içe kapanıklık', 'ozguven-ve-ice-kapaniklik'], ['Ekran bağımlılığı', 'ekran-bagimliligi'], ['Uyku sorunları', 'cocuklarda-uyku-sorunlari'], ['Alt ıslatma ve dışkı kaçırma', 'alt-islatma-ve-diski-kacirma'], ['Tik, kekemelik ve konuşma', 'tik-kekemelik-ve-konusma'], ['Parmak emme ve tırnak yeme', 'parmak-emme-ve-tirnak-yeme'], ['Yeme ve cinsel gelişim', 'cocuklarda-yeme-sorunlari-ve-cinsel-gelisim'], ['Yas ve kayıp', 'cocuklarda-yas-ve-kayip']]], ['Yetişkin', 'bireysel-terapi', [['Kaygı ve panik atak', 'kaygi-ve-panik-atak'], ['Depresyon', 'depresyon-terapisi'], ['OKB (takıntılar)', 'konya-okb'], ['Sosyal fobi', 'sosyal-fobi'], ['Fobiler', 'fobiler'], ['Travma sonrası stres', 'travma-sonrasi-stres'], ['Yeme bozuklukları', 'yeme-bozukluklari'], ['Kişilik bozuklukları', 'kisilik-bozukluklari'], ['Online terapi', 'online-terapi']]], ['Çift, aile ve cinsel terapi', 'konya-cift-terapisi', [['Aile danışmanlığı', 'konya-aile-danismanligi'], ['Cinsel terapi', 'konya-cinsel-terapi'], ['Vajinismus', 'konya-vajinismus'], ['Erkekte cinsel sorunlar', 'erkekte-cinsel-sorunlar'], ['Kurumsal', 'kurumsal']]]],
+	'alan_menu' => [['Çocuk ve Ergen Terapisi', 'calisma-alanlari#cocuk-ve-ergen'], ['Bireysel Terapi', 'calisma-alanlari#bireysel'], ['Çift Terapisi', 'calisma-alanlari#cift'], ['Cinsel Terapi', 'calisma-alanlari#cinsel'], ['Online Terapi', 'calisma-alanlari#online']],
 	'ek_bag2' => [
 		'Jo4q97x1Bd4' => ['cocuklarda-davranis-sorunlari', 'konya-dehb-dikkat-eksikligi', 'tik-kekemelik-ve-konusma'],
 		'fP3FQjbDqsg' => ['cocuklarda-davranis-sorunlari'],

@@ -131,3 +131,11 @@
   d.querySelector('.belge-x').addEventListener('click',function(){d.close()});
   d.addEventListener('click',function(e){if(e.target===d)d.close()});
 })();
+(function(){
+  var acc=[].slice.call(document.querySelectorAll('details.acc'));if(!acc.length)return;
+  acc.forEach(function(d){d.addEventListener('toggle',function(){if(d.open){acc.forEach(function(o){if(o!==d)o.open=false})}})});
+  function ac(){var h=location.hash.slice(1);if(!h)return;var d=document.getElementById(h);if(!d||!d.classList.contains('acc'))return;
+    d.open=true;setTimeout(function(){d.scrollIntoView({behavior:'smooth',block:'start'})},60)}
+  window.addEventListener('hashchange',ac);ac();
+  document.querySelectorAll('nav.main a[href*="#"]').forEach(function(a){a.addEventListener('click',function(){var n=document.getElementById('nav');if(n)n.classList.remove('open')})});
+})();

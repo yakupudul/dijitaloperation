@@ -11,7 +11,7 @@ $mxp_blog = (int) get_option('page_for_posts');
 <section class="post-hero"><div class="wrap narrow">
 <nav class="crumb" aria-label="Sayfa yolu"><a href="<?php echo esc_url(home_url('/')); ?>">Ana sayfa</a><svg class="ico"><use href="#i-arrow"/></svg><a href="<?php echo esc_url($mxp_blog ? get_permalink($mxp_blog) : home_url('/blog/')); ?>">Blog</a></nav>
 <h1><?php the_title(); ?></h1>
-<p class="post-meta"><img src="<?php echo esc_url(MXP_URI . '/assets/img/ali-avatar.webp'); ?>" alt="" width="40" height="40"><span><b>Uzm. Klinik Psikolog Ali Akbulut</b> · <?php echo esc_html(get_the_modified_date('j F Y')); ?> · <?php echo (int) mxp_read_min($mxp_id); ?> dk okuma</span></p>
+<p class="post-meta"><img src="<?php echo esc_url(MXP_URI . '/assets/img/ali-avatar.webp'); ?>" alt="" width="40" height="40"><span><b>Uzm. Klinik Psikolog Ali Akbulut</b></span></p>
 </div></section>
 <div class="wrap"><figure class="post-cover"><img src="<?php echo esc_url(mxp_cover($mxp_id)); ?>" alt="<?php echo esc_attr(get_the_title()); ?>" width="960" height="660" fetchpriority="high"></figure></div>
 <section class="pg-body"><div class="wrap pg-grid">

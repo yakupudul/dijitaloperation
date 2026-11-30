@@ -140,6 +140,9 @@ function mxp_menu_oge_ekle(int $menu_id, array $item, int $parent, int &$pos): v
 		$args += ['menu-item-type' => 'post_type_archive', 'menu-item-object' => 'video'];
 	} elseif ($target === '' || str_starts_with($target, 'http')) {
 		$args += ['menu-item-type' => 'custom', 'menu-item-url' => $target === '' ? home_url('/') : $target];
+	} elseif (str_contains($target, '#')) {
+		[$path, $frag] = explode('#', $target, 2);
+		$args += ['menu-item-type' => 'custom', 'menu-item-url' => home_url('/' . $path . '/') . '#' . $frag];
 	} else {
 		$page = get_page_by_path($target);
 		if (! $page) {
@@ -346,6 +349,80 @@ function mxp_v15(): void
 		} else {
 			$kayit['egitim'] = strtr((string) $kayit['egitim'], (array) ($v['egitim_satir'] ?? []));
 		}
+		update_option('mxp_ayar', $kayit);
+	}
+}
+
+/* ------------------------------------------------------------------ v1.6: beş kategori menüsü, yeni e-posta ve sayaçlar (bir kez) */
+
+function mxp_v16(): void
+{
+	if (get_option('mxp_v16') || ! get_option('mxp_v15')) {
+		return;
+	}
+	update_option('mxp_v16', 1, false);
+	$v = mxp_varsayilan();
+
+	$locs = get_nav_menu_locations();
+	$liste = get_page_by_path('calisma-alanlari');
+	if (! empty($locs['ana']) && $liste) {
+		$menu_id = (int) $locs['ana'];
+		$items = (array) wp_get_nav_menu_items($menu_id, ['post_status' => 'any']);
+		$ust = 0;
+		foreach ($items as $it) {
+			if ((int) $it->menu_item_parent === 0 && $it->object === 'page' && (int) $it->object_id === (int) $liste->ID) {
+				$ust = (int) $it->ID;
+			}
+		}
+		if ($ust) {
+			$kids = [];
+			foreach ($items as $it) {
+				$kids[(int) $it->menu_item_parent][] = (int) $it->ID;
+			}
+			$sil = [];
+			$yigin = $kids[$ust] ?? [];
+			while ($yigin) {
+				$x = array_pop($yigin);
+				$sil[] = $x;
+				foreach ($kids[$x] ?? [] as $y) {
+					$yigin[] = $y;
+				}
+			}
+			foreach ($sil as $x) {
+				wp_delete_post($x, true);
+			}
+			$pos = 0;
+			foreach (($v['alan_menu'] ?? []) as $oge) {
+				mxp_menu_oge_ekle($menu_id, $oge, $ust, $pos);
+			}
+			$hepsi = (array) wp_get_nav_menu_items($menu_id, ['post_status' => 'any']);
+			$yeni = [];
+			foreach ($hepsi as $it) {
+				if ((int) $it->menu_item_parent === $ust) {
+					$yeni[] = (int) $it->ID;
+				}
+			}
+			sort($yeni);
+			$sira = [];
+			foreach ($hepsi as $it) {
+				if (in_array((int) $it->ID, $yeni, true)) {
+					continue;
+				}
+				$sira[] = (int) $it->ID;
+				if ((int) $it->ID === $ust) {
+					array_push($sira, ...$yeni);
+				}
+			}
+			foreach ($sira as $n => $id) {
+				wp_update_post(['ID' => $id, 'menu_order' => $n + 1]);
+			}
+		}
+	}
+
+	$kayit = get_option('mxp_ayar');
+	if (is_array($kayit)) {
+		$kayit['mail'] = (string) $v['ayar']['mail'];
+		$kayit['sayac'] = (string) $v['ayar']['sayac'];
 		update_option('mxp_ayar', $kayit);
 	}
 }

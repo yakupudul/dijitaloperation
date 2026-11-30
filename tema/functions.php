@@ -8,7 +8,7 @@ if (! defined('ABSPATH')) {
 	exit;
 }
 
-define('MXP_VER', '1.5.1');
+define('MXP_VER', '1.6.0');
 define('MXP_DIR', get_template_directory());
 define('MXP_URI', get_template_directory_uri());
 
@@ -222,11 +222,9 @@ function mxp_read_min(int $id): int
 function mxp_post_card(int $id, string $tag = 'h2'): string
 {
 	return sprintf(
-		'<a class="bl-card rv" href="%1$s"><div class="pic"><img src="%2$s" alt="" loading="lazy" width="960" height="660"></div><span class="mt">%3$s · %4$d dk okuma</span><%6$s>%5$s</%6$s><p>%7$s</p></a>',
+		'<a class="bl-card rv" href="%1$s"><div class="pic"><img src="%2$s" alt="" loading="lazy" width="960" height="660"></div><%4$s>%3$s</%4$s><p>%5$s</p></a>',
 		esc_url(get_permalink($id)),
 		esc_url(mxp_cover($id)),
-		esc_html(get_the_date('j F Y', $id)),
-		mxp_read_min($id),
 		esc_html(get_the_title($id)),
 		$tag,
 		esc_html(wp_trim_words(wp_strip_all_tags((string) get_post_field('post_content', $id)), 20))
