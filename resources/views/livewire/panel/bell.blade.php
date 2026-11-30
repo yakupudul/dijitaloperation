@@ -29,6 +29,17 @@
                 <span class="min-w-0 flex-1" x-text="state === 'granted' ? 'Bu cihazda bildirimler açık. Yeni aday ve mesajlar panel kapalıyken de haber verir.' : (state === 'denied' ? 'Bu cihazda bildirim izni kapalı. Tarayıcı ayarlarından site izinlerinde açabilirsiniz.' : 'Yeni aday ve mesaj geldiğinde bu cihaz haber versin mi?')"></span>
                 <button type="button" x-show="state === 'default'" @click="allow()" class="btn h-8! shrink-0 px-3!">Bildirimi aç</button>
             </div>
+            <div x-data="{ on: false, pick: false }" x-init="on = ('Notification' in window) && Notification.permission === 'granted'" x-show="on" x-cloak class="mx-1 px-1.5 pb-1.5 text-[13px]" data-panel-push-groups>
+                <button type="button" @click="pick = ! pick" :aria-expanded="pick" class="-my-1 py-1 font-medium text-gray-900 underline">Hangileri haber versin?</button>
+                <div x-show="pick" class="mt-2 space-y-1">
+                    @foreach (\App\Panel\Models\PanelUser::PUSH_GROUPS as $group => $label)
+                        <label class="flex min-h-9 cursor-pointer items-center gap-2 text-gray-800" wire:key="push-group-{{ $group }}">
+                            <input type="checkbox" wire:click="togglePush('{{ $group }}')" @checked(! in_array($group, $muted, true)) class="size-4 rounded border-gray-300 text-primary">
+                            {{ $label }}
+                        </label>
+                    @endforeach
+                </div>
+            </div>
             @if ($rows->isEmpty() && $due->isEmpty())
                 <p class="px-2.5 py-3 text-[13px] text-gray-500">Yeni bir şey yok.</p>
             @endif

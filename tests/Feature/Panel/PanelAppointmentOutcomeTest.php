@@ -19,6 +19,7 @@ use App\Panel\Models\PanelPushSubscription;
 use App\Panel\Models\PanelReminder;
 use App\Panel\Models\PanelRequest;
 use App\Panel\Services\PanelLeads;
+use App\Panel\Services\PanelNotifier;
 use App\Panel\Services\PanelPerformance;
 use App\Panel\Support\PanelStages;
 use Illuminate\Support\Facades\DB;
@@ -325,5 +326,23 @@ final class PanelAppointmentOutcomeTest extends PanelTestCase
         $viewer = $this->member($this->brandA, 'gormez3@example.test', role: 'İzleyici');
         $this->enter($viewer, $this->brandA);
         Livewire::test(PersonPage::class, ['person' => (string) $this->personA->id])->assertDontSeeHtml('data-panel-outcomes');
+    }
+
+    public function test_a_user_keeps_a_kind_of_line_away_from_the_phone_but_under_the_bell(): void
+    {
+        Queue::fake();
+        PanelPushSubscription::query()->create(['panel_user_id' => $this->managerA->id, 'endpoint_hash' => str_repeat('a', 64), 'endpoint' => 'https://push.example.test/a']);
+        $this->enter($this->managerA, $this->brandA);
+
+        $bell = Livewire::test(Bell::class)->assertSee('Hangileri haber versin?')->call('togglePush', 'lead');
+        $this->assertSame(['lead'], $this->managerA->fresh()->push_muted);
+        app(PanelLeads::class)->record($this->brandA->id, ['name' => 'Sessiz Sümbül', 'phone' => '0536 000 44 55'], 'call');
+        Queue::assertNothingPushed();
+        $bell->call('$refresh')->assertSee('Yeni talep: Sessiz Sümbül')->assertNotDispatched('panel-fresh');
+        app(PanelNotifier::class)->user($this->brandA->id, $this->managerA->id, 'assigned', 'Size atandı: Deneme', null);
+        Queue::assertPushed(SendPanelPush::class, 1);
+
+        $bell->call('togglePush', 'lead')->call('togglePush', 'nothing')->assertStatus(422);
+        $this->assertNull($this->managerA->fresh()->push_muted);
     }
 }
