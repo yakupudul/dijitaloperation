@@ -8,6 +8,7 @@ use App\Models\DigitalAsset;
 use App\Models\Page;
 use App\Services\Advisor\GoogleAds\GoogleAdsAdvisorInputCollector;
 use App\Services\Advisor\GoogleAds\GoogleAdsAdvisorRuleEngine;
+use App\Services\Brand\BrandRules;
 use App\Services\SeoTasks\SeoText;
 use App\Services\Site\Backlinks\LinkDesk;
 use App\Support\SchemaState;
@@ -345,6 +346,10 @@ final class GoogleAdsChecks
     private function languageFit(DigitalAsset $asset, array $pack): array
     {
         $brandLanguages = array_values(array_filter(array_map(fn ($l): string => mb_strtolower(substr((string) $l, 0, 2)), (array) ($asset->brand?->languages ?? []))));
+        // A brand whose record has no language still has one: the language of its site.
+        if ($brandLanguages === [] && $asset->brand !== null) {
+            $brandLanguages = rescue(fn (): array => app(BrandRules::class)->of($asset->brand)['languages'], [], false);
+        }
         $campaigns = array_filter($pack['campaigns'] ?? [], fn (array $c): bool => ($c['status'] ?? null) === 'ENABLED');
         $known = array_filter($campaigns, fn (array $c): bool => filled($c['languages'] ?? null));
         if ($brandLanguages === [] || $known === []) {
