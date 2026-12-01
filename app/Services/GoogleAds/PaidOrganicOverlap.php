@@ -46,7 +46,7 @@ final class PaidOrganicOverlap
         $organic = [];
         foreach (array_chunk(array_keys($paid), 500) as $chunk) {
             DB::table('gsc_query_page_daily')->whereIn('external_resource_id', $resources)->where('search_type', 'web')->where('reporting_date', '>=', now()->subDays(self::DAYS)->toDateString())
-                ->whereIn('query', $chunk)->orderBy('id')->get(['query', 'clicks', 'impressions', 'metadata'])
+                ->whereIn('query', $chunk)->get(['query', 'clicks', 'impressions', 'metadata'])
                 ->each(function (object $row) use (&$organic): void {
                     $position = (float) (json_decode((string) $row->metadata, true)['provider_average_position'] ?? 0);
                     if ($position <= 0 || (int) $row->impressions <= 0) {
