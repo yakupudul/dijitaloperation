@@ -403,6 +403,7 @@ body.lock{overflow:hidden}
 .acc-t small{display:block;font-size:15px;line-height:22px;color:var(--muted);margin-top:6px}
 .acc-ar{width:24px;height:24px;color:var(--navy);transition:transform .25s}
 .acc[open] .acc-ar{transform:rotate(180deg)}
+body:has(#burger[aria-expanded="true"]) .bub{display:none}
 .acc[open] summary{border-bottom:1px solid var(--line)}
 .acc-b{padding:22px 26px 26px}
 .acc-ul{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:0 28px}
