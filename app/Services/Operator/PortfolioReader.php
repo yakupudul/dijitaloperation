@@ -2,6 +2,7 @@
 
 namespace App\Services\Operator;
 
+use App\Models\Agreement;
 use App\Models\AssetAlert;
 use App\Models\Brand;
 use App\Models\BrandTarget;
@@ -22,6 +23,9 @@ final class PortfolioReader
 {
     /** Channel => digital asset type. */
     public const array CHANNEL_TYPES = ['web' => 'website', 'google_ads' => 'google_ads', 'meta' => 'meta_ads', 'gbp' => 'google_business_profile'];
+
+    /** Ad channel → the service of an agreement that covers it. */
+    private const array AD_SERVICES = ['google_ads' => 'google_ads', 'meta' => 'meta_ads'];
 
     public function __construct(private readonly TodayCockpitReader $cockpit, private readonly RepairDesk $desk) {}
 
@@ -113,6 +117,7 @@ final class PortfolioReader
             $alerts = AssetAlert::query()->active()->whereIn('digital_asset_id', $assets->modelKeys())
                 ->whereIn('severity', ['critical', 'high'])->get(['digital_asset_id', 'kind', 'severity']);
             $assetById = $assets->keyBy('id');
+            $sold = $this->soldAds($brandIds);
             foreach ($alerts as $alert) {
                 $asset = $assetById[$alert->digital_asset_id] ?? null;
                 // Bilinen niyet (AssetIntent): an asset the operator marked as paused / old never turns its brand red.
@@ -121,12 +126,36 @@ final class PortfolioReader
                 }
                 $channel = $channelOf[$asset->type];
                 $state = in_array($alert->kind, TodayCockpitReader::LOSS_KINDS, true) ? 'bad' : 'look';
+                // An ad channel the brand does not pay us for is looked at, never counted as our loss.
+                if ($state === 'bad' && isset(self::AD_SERVICES[$channel], $sold[(int) $asset->brand_id]) && ! in_array(self::AD_SERVICES[$channel], $sold[(int) $asset->brand_id], true)) {
+                    $state = 'look';
+                }
                 if ($out[(int) $asset->brand_id][$channel] !== 'bad') {
                     $out[(int) $asset->brand_id][$channel] = $state;
                 }
             }
         } catch (Throwable $error) {
             report($error);
+        }
+
+        return $out;
+    }
+
+    /**
+     * The services each brand's running agreements name; a brand without a written service list is left out (nothing
+     * is known about its scope).
+     *
+     * @param  list<int>  $brandIds
+     * @return array<int, list<string>>
+     */
+    private function soldAds(array $brandIds): array
+    {
+        $out = [];
+        foreach (Agreement::query()->where('status', 'active')->whereIn('brand_id', $brandIds)->get(['brand_id', 'services']) as $agreement) {
+            $services = array_values(array_filter((array) $agreement->services, 'is_string'));
+            if ($services !== []) {
+                $out[(int) $agreement->brand_id] = [...($out[(int) $agreement->brand_id] ?? []), ...$services, ...(in_array('ads_with_package', $services, true) ? ['google_ads', 'meta_ads'] : [])];
+            }
         }
 
         return $out;
