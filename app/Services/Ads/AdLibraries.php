@@ -9,6 +9,7 @@ use App\Models\ServiceCategory;
 use App\Services\Intel\SerpResults;
 use App\Services\Meta\MetaDesk;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -145,6 +146,27 @@ class AdLibraries
         }
 
         return ['rows' => array_slice($rows, 0, 20), 'now' => $now, 'note' => $upcoming];
+    }
+
+    /**
+     * The seasons about to begin, one line per sector (a service that peaks within two months and is not at its peak
+     * now). Read once a day: it asks the season calendar of every sector that has brands.
+     *
+     * @return list<array{sector_id: int, sector: string, brands: int, line: string}>
+     */
+    public function upcoming(): array
+    {
+        return Cache::remember('ad-libraries.upcoming.'.CarbonImmutable::now('Europe/Istanbul')->toDateString(), now()->addHours(26), function (): array {
+            $out = [];
+            foreach ($this->sectors() as $id => $name) {
+                $note = $this->season((int) $id)['note'];
+                if ($note !== null) {
+                    $out[] = ['sector_id' => (int) $id, 'sector' => (string) $name, 'brands' => Brand::query()->operational()->where('sector_id', $id)->count(), 'line' => $note];
+                }
+            }
+
+            return $out;
+        });
     }
 
     /**

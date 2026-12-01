@@ -10,6 +10,7 @@ use App\Models\Reminder;
 use App\Models\SalesLead;
 use App\Models\Strategy;
 use App\Models\User;
+use App\Services\Ads\AdLibraries;
 use App\Services\Brand\ClientStanding;
 use App\Services\Brand\FirstMonth;
 use App\Services\Calendar\CalendarFeed;
@@ -230,7 +231,19 @@ final class Agenda
                     'url' => route('operator.strategy', ['strategyId' => $strategy->id]), 'late' => $days >= self::STRATEGY_OLD_DAYS];
             })->all(), [], false);
 
-        return [...$young, ...$leaving, ...array_map(fn (array $row): array => array_diff_key($row, ['weight' => 0]), $out), ...$behind, ...$drafts];
+        // A season about to begin is prepared before it starts: one line, the busiest sector first.
+        $season = rescue(function (): array {
+            // Said in the first week of the month only: the calendar moves by months, a daily line would be noise.
+            if (now('Europe/Istanbul')->day > 7) {
+                return [];
+            }
+            $coming = collect(app(AdLibraries::class)->upcoming())->where('brands', '>', 0)->sortByDesc('brands')->first();
+
+            return $coming === null ? [] : [['key' => 'season:'.$coming['sector_id'], 'kind' => 'brand', 'when' => null, 'title' => $coming['sector'].': sezon yaklaşıyor',
+                'line' => $coming['line'].' Bu türde '.$coming['brands'].' marka var.', 'url' => route('operator.libraries', ['sekme' => 'mevsim', 'sektor' => $coming['sector_id']]), 'late' => false]];
+        }, [], false);
+
+        return [...$young, ...$leaving, ...array_map(fn (array $row): array => array_diff_key($row, ['weight' => 0]), $out), ...$behind, ...$drafts, ...$season];
     }
 
     /** Söz defteri (Günlük Düzen 4.2): promises caught in his own messages that wait for "işe ekle?", one line. */

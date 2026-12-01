@@ -19,6 +19,7 @@ use App\Services\Ads\SectorPlaybook;
 use App\Services\Ads\Winners;
 use App\Services\Intel\SerpResults;
 use App\Services\Meta\MetaCampaignServices;
+use App\Services\Operator\Agenda;
 use App\Services\Operator\KomutaReader;
 use App\Services\Site\Analysis\SiteAnalysisReader;
 use Carbon\CarbonImmutable;
@@ -278,6 +279,15 @@ class WinnersTest extends TestCase
         $this->assertSame([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 4, 1], $season['rows'][0]['levels']);
         $this->assertSame('Kas', $season['rows'][0]['peak']);
         $this->assertStringContainsString('Kas ayında tepe', (string) $season['note'], 'October: November is a month ahead');
+
+        $coming = app(AdLibraries::class)->upcoming();
+        $this->assertSame([(int) $this->brand->sector_id], array_column($coming, 'sector_id'));
+        $this->travelTo(now('Europe/Istanbul')->startOfMonth()->addDays(12));
+        $this->assertNull(collect(app(Agenda::class)->today($this->admin->id)['rows'])->firstWhere('key', 'season:'.$this->brand->sector_id), 'after the first week it is not repeated');
+        $this->travelTo(now('Europe/Istanbul')->startOfMonth()->addDays(2));
+        $row = collect(app(Agenda::class)->today($this->admin->id)['rows'])->firstWhere('key', 'season:'.$this->brand->sector_id);
+        $this->assertStringContainsString('sezon yaklaşıyor', $row['title']);
+        $this->assertStringContainsString('Kas ayında tepe', $row['line']);
 
         $map = app(AdLibraries::class)->map((int) $this->brand->sector_id);
         $row = collect($map['rows'])->firstWhere('service', 'Diş İmplantı');
