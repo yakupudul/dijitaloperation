@@ -5,6 +5,7 @@ namespace App\Services\Finance;
 use App\Models\Agreement;
 use App\Models\AgreementPayment;
 use App\Models\BrandSession;
+use App\Models\CustomerContact;
 use App\Models\FinanceDocument;
 use App\Models\SalesLead;
 use App\Services\AiTasks\AiWorkers;
@@ -390,6 +391,10 @@ final class FinanceBoard
             return null;
         }
         $phone = $agreement->party_phone;
+        // The person kept for payment on the brand's page is asked first.
+        if (blank($phone) && $agreement->customer_id !== null && SchemaState::hasColumn('customer_contacts', 'about')) {
+            $phone = CustomerContact::query()->where('customer_id', $agreement->customer_id)->where('about', 'payment')->whereNotNull('phone')->orderBy('id')->value('phone');
+        }
         if (blank($phone) && $agreement->brand_id !== null) {
             return SalesLead::query()->where('brand_id', $agreement->brand_id)->whereNotNull('phone')->orderByDesc('id')->first()?->waNumber();
         }

@@ -12,9 +12,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'email',
     'phone',
     'title',
+    'about',
 ])]
 class CustomerContact extends Model
 {
+    /** What the person is talked to about. */
+    public const array ABOUT = ['payment' => 'Ödeme', 'access' => 'Erişim', 'approval' => 'Onay', 'content' => 'İçerik', 'other' => 'Diğer'];
+
     /**
      * @return BelongsTo<Customer, $this>
      */
