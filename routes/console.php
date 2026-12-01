@@ -768,9 +768,17 @@ Schedule::command('moxdop:retention --apply --daily')
     ->runInBackground()
     ->name('data-retention-daily');
 
-// Where the disk space went (MCP system-health disk_breakdown): du runs here, never inside a web request.
+// Where the disk space went (MCP system-health disk_breakdown): du runs here, never inside a web request. Four times a
+// day is enough while there is room (the hourly run took a fifth of all scheduled minutes); hourly once the disk is
+// over 85% full, when the answer is needed fresh.
 Schedule::call(fn () => app(ServerStatusReader::class)->measureDisk())
     ->hourlyAt(19)
+    ->when(function (): bool {
+        $total = (float) @disk_total_space(base_path());
+        $free = (float) @disk_free_space(base_path());
+
+        return now('Europe/Istanbul')->hour % 6 === 1 || ($total > 0 && $free / $total < 0.15);
+    })
     ->name('disk-breakdown')
     ->withoutOverlapping(30);
 

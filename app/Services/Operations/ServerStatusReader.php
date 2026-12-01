@@ -243,7 +243,7 @@ final class ServerStatusReader
     /**
      * Where the application disk's space went (bytes per folder, largest first): the database files are not under the
      * app folder, so "disk 80 %, database 17 GB" leaves the rest unexplained without this. du with a time limit; folders
-     * it cannot read are left out. Measured hourly by the scheduler (measureDisk); a web request only reads the result,
+     * it cannot read are left out. Measured by the scheduler four times a day, hourly on a nearly full disk (measureDisk); a web request only reads the result,
      * so du never holds a page past nginx's 60 s.
      *
      * @return list<array{path: string, bytes: int, size: string}>
@@ -285,7 +285,7 @@ final class ServerStatusReader
 
             return $out;
         })();
-        Cache::put(self::DISK_BREAKDOWN_KEY, $breakdown, now()->addHours(3));
+        Cache::put(self::DISK_BREAKDOWN_KEY, $breakdown, now()->addHours(13));
 
         return $breakdown;
     }
