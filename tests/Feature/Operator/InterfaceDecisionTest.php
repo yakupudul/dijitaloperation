@@ -142,10 +142,12 @@ final class InterfaceDecisionTest extends TestCase
 
         $note = ClaudeNote::query()->create(['brand_id' => $this->brand->id, 'kind' => ClaudeNote::AUDIT, 'text' => 'Reklam parasının üçte biri rakip hekim adlarına gidiyor.', 'status' => ClaudeNote::OPEN]);
         $other = ClaudeNote::query()->create(['brand_id' => null, 'kind' => ClaudeNote::AUDIT, 'text' => 'Ekranlar 4 saniyede açılıyor.', 'status' => ClaudeNote::OPEN]);
+        $worth = ClaudeNote::query()->create(['brand_id' => $this->brand->id, 'kind' => ClaudeNote::AUDIT, 'text' => 'Dönüşümsüz kampanya para yakıyor.', 'status' => ClaudeNote::OPEN, 'monthly_value' => 2400]);
         // yakup 2026-11-17: the Denetçi lives in Moxi's chat as a tab, not on Bugün.
         Livewire::test(TodayPage::class)->assertDontSee('rakip hekim adlarına');
         Livewire::test(Moxi::class)->assertSeeInOrder(['Sohbet', 'Denetçi', 'Defter'])->assertSee('rakip hekim adlarına')->assertSee('Haklısın')
-            ->call('agree', $note->id)->call('disagree', $other->id)->assertDontSee('Haklısın')->assertSee('söyleyeceği bir şey yok');
+            ->assertSeeInOrder(['Dönüşümsüz kampanya', 'Ayda yaklaşık 2.400 ₺', 'Claude sıradaki turunda yapar', 'Ekranlar 4 saniyede', 'Geliştirme havuzuna iş olarak girer'])
+            ->call('agree', $worth->id)->call('agree', $note->id)->call('disagree', $other->id)->assertDontSee('Haklısın')->assertSee('söyleyeceği bir şey yok');
         $this->assertSame(ClaudeNote::AGREED, $note->refresh()->status);
         $this->assertSame(ClaudeNote::REJECTED, $other->refresh()->status);
 

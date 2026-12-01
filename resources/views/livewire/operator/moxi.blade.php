@@ -157,6 +157,8 @@
                 <div class="mx-card audit" wire:key="mx-audit-{{ $audit['id'] }}" data-audit="{{ $audit['id'] }}">
                     <span class="mx-tag">{{ $audit['brand'] ?? 'Sistem' }}, {{ $audit['at'] }}</span>
                     <div>{{ $audit['text'] }}</div>
+                    @if (($audit['value'] ?? null) !== null)<div class="mx-tag" data-audit-value>Ayda yaklaşık {{ number_format($audit['value'], 0, ',', '.') }} ₺</div>@endif
+                    <div class="mx-tag" data-audit-result>{{ $audit['brand_id'] !== null ? 'Haklısın dersen Claude sıradaki turunda yapar; site ya da hesaba yazılacak her şey yine onayına gelir.' : 'Haklısın dersen Geliştirme havuzuna iş olarak girer.' }}</div>
                     <div class="mx-acts">
                         <button type="button" class="mx-btn pri" wire:click="agree({{ $audit['id'] }})" wire:loading.attr="disabled" title="Claude bunu yapar ya da geliştirme havuzuna alır">Haklısın</button>
                         <button type="button" class="mx-btn" wire:click="disagree({{ $audit['id'] }})" wire:loading.attr="disabled" title="Bir daha söylenmez">Katılmıyorum</button>

@@ -23,6 +23,7 @@ class SaveNote extends Tool
             'refs' => ['nullable', 'array', 'max:10'],
             'refs.*' => ['string', 'max:300'],
             'supersedes_id' => ['nullable', 'integer'],
+            'monthly_value' => ['nullable', 'integer', 'min:0', 'max:10000000'],
             'close_id' => ['nullable', 'integer'],
         ]);
         $brandId = $validated['brand_id'] ?? null;
@@ -38,6 +39,7 @@ class SaveNote extends Tool
         $note = ClaudeNote::query()->create([
             'brand_id' => $brandId, 'kind' => $validated['kind'], 'text' => trim($validated['text']),
             'refs' => array_values((array) ($validated['refs'] ?? [])) ?: null, 'status' => ClaudeNote::OPEN, 'supersedes_id' => $validated['supersedes_id'] ?? null,
+            'monthly_value' => $validated['monthly_value'] ?? null,
         ]);
         if (($validated['supersedes_id'] ?? null) !== null) {
             ClaudeNote::query()->whereKey($validated['supersedes_id'])->update(['status' => ClaudeNote::SUPERSEDED]);
@@ -57,6 +59,7 @@ class SaveNote extends Tool
             'kind' => $schema->string()->enum(ClaudeNote::KINDS)->description('observation | hypothesis | proposal | followup | audit')->required(),
             'text' => $schema->string()->description('The note in Turkish, one point.')->required(),
             'refs' => $schema->array()->items($schema->string())->description('Where it comes from: URLs, cluster names, file sections, task ids.'),
+            'monthly_value' => $schema->integer()->description('audit: what acting on it saves or brings in a month, in TL, only when it follows from numbers you read (wasted ad spend, a late payment); omit when you cannot count it.'),
             'supersedes_id' => $schema->integer()->description('An earlier note this one replaces.'),
             'close_id' => $schema->integer()->description('An earlier note this one closes (done).'),
         ];

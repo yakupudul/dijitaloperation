@@ -96,7 +96,8 @@ final class BrandToday
     public function audits(): array
     {
         return $this->safely(fn (): array => ClaudeNote::query()->with('brand:id,name')->where('kind', ClaudeNote::AUDIT)->where('status', ClaudeNote::OPEN)
-            ->latest('id')->limit(self::AUDIT_LIMIT)->get()->map(fn (ClaudeNote $note): array => [
+            ->orderByRaw('coalesce(monthly_value, 0) desc')->latest('id')->limit(self::AUDIT_LIMIT)->get()->map(fn (ClaudeNote $note): array => [
+                'value' => $note->monthly_value !== null && $note->monthly_value > 0 ? (int) $note->monthly_value : null,
                 'id' => (int) $note->id,
                 'brand_id' => $note->brand_id !== null ? (int) $note->brand_id : null,
                 'brand' => $note->brand?->name,

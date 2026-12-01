@@ -34,12 +34,12 @@ class ClaudeNote extends Model
     public const string SUPERSEDED = 'superseded';
 
     /** @var list<string> */
-    protected $fillable = ['brand_id', 'kind', 'text', 'refs', 'status', 'supersedes_id'];
+    protected $fillable = ['brand_id', 'kind', 'text', 'refs', 'status', 'supersedes_id', 'monthly_value'];
 
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['refs' => 'array'];
+        return ['refs' => 'array', 'monthly_value' => 'integer'];
     }
 
     /** @return BelongsTo<Brand, $this> */
