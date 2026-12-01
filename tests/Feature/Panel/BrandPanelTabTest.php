@@ -118,7 +118,9 @@ class BrandPanelTabTest extends PanelTestCase
         $this->asPanel($this->managerA)->get($this->url('/disa-aktar/adaylar'))->assertOk();
 
         $this->actingAs($this->admin);
-        Livewire::test(BrandPanelTab::class, ['brandId' => $this->brandA->id])->call('startLeave')->assertSee('Ayrılış')->assertSee('Bakiye');
+        Livewire::test(BrandPanelTab::class, ['brandId' => $this->brandA->id])->set('leaveReason', 'price')->assertSee('bir ay ara vermeyi ya da paketi küçültmeyi öner')
+            ->call('startLeave')->assertSee('Ayrılış')->assertSee('Bakiye')->assertSee('neden: fiyat');
+        $this->assertSame('price', PanelBrandSetting::forBrand($this->brandA->id)->leaving_reason);
         $setting = PanelBrandSetting::forBrand($this->brandA->id);
         $this->assertTrue($setting->is_read_only);
         $this->assertNotNull($setting->leaving_at);

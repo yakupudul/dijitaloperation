@@ -10,6 +10,16 @@ use Illuminate\Support\Str;
 /** The panel switch of a brand and the secret address its site form posts to. */
 class PanelBrandSetting extends Model
 {
+    /** Why a brand leaves, and what is worth trying before the leave starts. */
+    public const array LEAVE_REASONS = ['price' => 'Fiyat', 'result' => 'Sonuç', 'contact' => 'İletişim', 'other_agency' => 'Başka ajans', 'closed' => 'İşi kapattı', 'other' => 'Diğer'];
+
+    public const array LEAVE_FIRST = [
+        'price' => 'Başlatmadan önce bir ay ara vermeyi ya da paketi küçültmeyi öner.',
+        'result' => 'Başlatmadan önce son üç ayın sonuç sayfasını gönder ve kısa bir sonuç görüşmesi iste.',
+        'contact' => 'Başlatmadan önce haftalık kısa durum mesajı ve sabit bir aylık görüşme günü öner.',
+        'other_agency' => 'Başlatmadan önce hesapların müşteride kaldığını hatırlat ve son üç ayın sonuç sayfasını gönder.',
+    ];
+
     /** What the agency can switch off for one brand: key => [label, the permissions it closes for everyone there]. */
     public const array MODULES = [
         'inbox' => ['Gelen kutusu', ['menu.inbox', 'inbox.web_form', 'inbox.call', 'inbox.whatsapp', 'inbox.instagram', 'inbox.meta_form']],

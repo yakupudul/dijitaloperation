@@ -23,6 +23,7 @@ use App\Panel\Support\RichText;
 use App\Services\Access\Departure;
 use App\Services\Finance\FinanceDocuments;
 use App\Services\Marketing\AdFeedback;
+use App\Support\SchemaState;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\UploadedFile;
@@ -169,11 +170,15 @@ final class BrandPanelTab extends Component
         return $this->panel()->system(fn () => PanelMeeting::query()->where('brand_id', $this->brandId)->findOrFail($id));
     }
 
+    /** Why the brand leaves, picked before the leave starts. */
+    public string $leaveReason = '';
+
     /** The leave starts here and only here: the panel turns read only; with an open balance nothing is exported. */
     public function startLeave(): void
     {
         $setting = PanelBrandSetting::forBrand($this->brandId);
-        $setting->forceFill(['leaving_at' => now(), 'is_read_only' => true])->save();
+        $reason = isset(PanelBrandSetting::LEAVE_REASONS[$this->leaveReason]) ? $this->leaveReason : null;
+        $setting->forceFill(['leaving_at' => now(), 'is_read_only' => true] + (SchemaState::hasColumn('panel_brand_settings', 'leaving_reason') ? ['leaving_reason' => $reason] : []))->save();
         $this->say('Ayrılış başladı: panel yalnız okunur oldu. Açık bakiye varken dışa aktarma ve dosya indirme kapalı.');
     }
 
@@ -187,7 +192,8 @@ final class BrandPanelTab extends Component
     public function stopLeave(): void
     {
         $setting = PanelBrandSetting::forBrand($this->brandId);
-        $setting->forceFill(['leaving_at' => null, 'is_read_only' => false])->save();
+        $setting->forceFill(['leaving_at' => null, 'is_read_only' => false] + (SchemaState::hasColumn('panel_brand_settings', 'leaving_reason') ? ['leaving_reason' => null] : []))->save();
+        $this->leaveReason = '';
         $this->say('Ayrılış geri alındı, panel eski haline döndü.');
     }
 

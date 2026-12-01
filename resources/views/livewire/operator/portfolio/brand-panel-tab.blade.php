@@ -105,10 +105,17 @@
             <div class="card-row flex-wrap">
                 <div class="min-w-0 flex-1 basis-72">
                     @if ($setting->leaving_at)
-                        <p class="text-sm font-medium text-gray-900 dark:text-white">Ayrılış {{ $setting->leaving_at->timezone($tz)->translatedFormat('j F Y') }} günü başladı</p>
+                        <p class="text-sm font-medium text-gray-900 dark:text-white">Ayrılış {{ $setting->leaving_at->timezone($tz)->translatedFormat('j F Y') }} günü başladı{{ filled($setting->leaving_reason) ? ' · neden: '.mb_strtolower(\App\Panel\Models\PanelBrandSetting::LEAVE_REASONS[$setting->leaving_reason] ?? $setting->leaving_reason) : '' }}</p>
                         <p class="mt-0.5 text-sm text-gray-700 dark:text-gray-300">Panel yalnız okunur. {{ $debt > 0 ? 'Açık bakiye kapanana kadar dışa aktarma ve dosya indirme kapalı.' : 'Bakiye temiz; müşteri kayıtlarını ve dosyalarını alabilir.' }}</p>
                     @else
                         <p class="text-sm text-gray-900 dark:text-white">Müşteri ayrılmak istediğini sana söyler; panelde iptal seçeneği yoktur. Başlatınca panel yalnız okunur olur, açık bakiye varken müşteri hiçbir şeyi dışa aktaramaz.</p>
+                        <label class="mt-3 block max-w-xs text-xs text-gray-500">Neden ayrılıyor
+                            <select wire:model.live="leaveReason" class="mt-1 {{ $input }}" data-leave-reason>
+                                <option value="">Seç</option>
+                                @foreach (\App\Panel\Models\PanelBrandSetting::LEAVE_REASONS as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
+                            </select>
+                        </label>
+                        @if (isset(\App\Panel\Models\PanelBrandSetting::LEAVE_FIRST[$leaveReason]))<p class="mt-2 text-sm text-gray-700 dark:text-gray-300" data-leave-first>{{ \App\Panel\Models\PanelBrandSetting::LEAVE_FIRST[$leaveReason] }}</p>@endif
                     @endif
                 </div>
                 @if ($setting->leaving_at)
