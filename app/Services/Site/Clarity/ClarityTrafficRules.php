@@ -6,6 +6,7 @@ use App\Models\ClarityProject;
 use App\Models\DigitalAsset;
 use App\Models\Suggestion;
 use App\Services\Work\WorkVerifier;
+use App\Support\TurkishSuffix;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -130,7 +131,7 @@ final class ClarityTrafficRules
         $platform = $stats['platform'] === 'meta' ? 'Meta' : 'Google Ads';
         $what = $stats['campaign'] !== '(yok)' ? '«'.$stats['campaign'].'» kampanyası' : $stats['source'].' reklam trafiği';
         $figure = match ($rule) {
-            'bots' => 'oturumların %'.self::number($value).'\'i bot',
+            'bots' => 'oturumların %'.TurkishSuffix::with(self::number($value)).' bot',
             'scroll' => 'ortalama %'.self::number($value).' aşağı iniliyor',
             default => 'oturumların %'.self::number($value).'\'inde hızlı geri dönüş',
         };

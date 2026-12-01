@@ -11,6 +11,7 @@ use App\Services\Ai\AiProviderRuntimeConfig;
 use App\Services\Mcp\McpKeys;
 use App\Services\Operator\AgencySettingService;
 use App\Support\SchemaState;
+use App\Support\TurkishSuffix;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
@@ -383,7 +384,7 @@ final class AiWorkers
         // yakup 2026-11-08: the daily TL cap is for bulk work, which stops at 80% of it; replies to people (WhatsApp,
         // prospects, social) are never held by it, so a new customer is never left waiting for tomorrow.
         if (! $people && $api['daily_try'] > 0 && $this->spendTry($worker, now('Europe/Istanbul')->startOfDay()) >= $api['daily_try'] * AiBudget::RESERVE_SHARE) {
-            return 'Günlük TL sınırının %'.(int) round(AiBudget::RESERVE_SHARE * 100).'\'i doldu (kalan pay WhatsApp ve aday mesajlarının)';
+            return 'Günlük TL sınırının %'.TurkishSuffix::with((int) round(AiBudget::RESERVE_SHARE * 100)).' doldu (kalan pay WhatsApp ve aday mesajlarının)';
         }
         if ($api['monthly_try'] > 0 && $this->spendTry($worker, now('Europe/Istanbul')->startOfMonth()) >= $api['monthly_try']) {
             return 'Aylık TL sınırı doldu';

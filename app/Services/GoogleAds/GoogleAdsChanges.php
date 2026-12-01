@@ -13,6 +13,7 @@ use App\Services\ExternalWrites\ExternalWriteService;
 use App\Services\ExternalWrites\GoogleAdsChangeWriter;
 use App\Services\Integrations\Google\GoogleApiClient;
 use App\Services\SeoTasks\SeoText;
+use App\Support\TurkishSuffix;
 use Illuminate\Http\Client\Response;
 use RuntimeException;
 use Throwable;
@@ -162,8 +163,8 @@ final class GoogleAdsChanges
                 && data_get($campaign, 'campaignBudget.explicitlyShared') !== true && $spend / $campaignConversions <= $cpa
                 && ! isset($recentBudgets[(string) data_get($campaign, 'campaignBudget.resourceName')])) {
                 $after = (int) (round($budget * (1 + self::BUDGET_STEP) / 10_000) * 10_000);
-                $item('budget:'.data_get($campaign, 'campaignBudget.resourceName'), 'Bütçe yüzünden gösterim kaybı', sprintf('Gösterimlerin %%%d\'i bütçe yetmediği için kaçıyor; kampanya dönüşüm başına %s ile hesap ortalamasının (%s) altında. Günlük bütçe %%20 artırılır.',
-                    (int) round($lost * 100), $money($spend / $campaignConversions), $money($cpa)), 2, 'budget', (string) data_get($campaign, 'campaignBudget.resourceName'), $budget, $after,
+                $item('budget:'.data_get($campaign, 'campaignBudget.resourceName'), 'Bütçe yüzünden gösterim kaybı', sprintf('Gösterimlerin %%%s bütçe yetmediği için kaçıyor; kampanya dönüşüm başına %s ile hesap ortalamasının (%s) altında. Günlük bütçe %%20 artırılır.',
+                    TurkishSuffix::with((int) round($lost * 100)), $money($spend / $campaignConversions), $money($cpa)), 2, 'budget', (string) data_get($campaign, 'campaignBudget.resourceName'), $budget, $after,
                     'Günlük bütçe '.$money($budget).' → '.$money($after).' · '.$name, $name, 'medium');
             }
         }

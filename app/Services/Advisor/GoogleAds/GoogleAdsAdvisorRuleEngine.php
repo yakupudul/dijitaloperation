@@ -7,6 +7,7 @@ use App\Services\Advisor\Anomaly\RobustAnomaly;
 use App\Services\Advisor\Support\BuildsAdvisorItems;
 use App\Services\Advisor\Support\ChangeImpact;
 use App\Services\SeoTasks\SeoText;
+use App\Support\TurkishSuffix;
 use Carbon\CarbonImmutable;
 
 /**
@@ -498,7 +499,7 @@ final class GoogleAdsAdvisorRuleEngine
                 $issues[] = 'Mobil hız puanı '.$landing['speed_score'].'/10';
             }
             if ($landing['mobile_friendly'] !== null && $landing['mobile_friendly'] < (float) ($cfg['mobile_friendly_min'] ?? 50)) {
-                $issues[] = sprintf('Tıklamaların yalnızca %%%d\'i mobil uyumlu sayfaya', (int) round($landing['mobile_friendly']));
+                $issues[] = sprintf('Tıklamaların yalnızca %%%s mobil uyumlu sayfaya', TurkishSuffix::with((int) round($landing['mobile_friendly'])));
             }
             if ($landing['conversions'] <= 0 && $account['cpa'] !== null && $landing['cost'] >= 2 * $account['cpa']) {
                 $issues[] = 'Hesap ortalama CPA\'sının 2 katı harcadı, dönüşüm yok';
