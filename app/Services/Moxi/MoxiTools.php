@@ -17,6 +17,7 @@ use App\Models\Reminder;
 use App\Models\SalesLead;
 use App\Models\SystemChange;
 use App\Models\User;
+use App\Services\Brand\BrandRules;
 use App\Services\Calendar\QuickCapture;
 use App\Services\Finance\FinanceDesk;
 use App\Services\Mcp\BrandBriefing;
@@ -292,6 +293,9 @@ final class MoxiTools
             $file['note'] = 'Bölüm içeriği için sections ile anahtar iste.';
         }
         $file['url'] = route('operator.brand', ['brand' => $brand->id]);
+        $rules = app(BrandRules::class)->of($brand);
+        $file['rules'] = ['forbidden' => array_slice($rules['forbidden'], 0, 60), 'languages' => $rules['languages'],
+            'note' => 'Bu markada yazdığın her cümle bu kurallara uyar: yasak ifadeler geçmez, sitenin dili dışında içerik önerilmez.'];
 
         return $file;
     }

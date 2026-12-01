@@ -10,6 +10,7 @@ use App\Mcp\Tools\MoxiRequests;
 use App\Models\AgencySetting;
 use App\Models\Agreement;
 use App\Models\Brand;
+use App\Models\ComplianceRule;
 use App\Models\MoxiMessage;
 use App\Models\SystemChange;
 use App\Models\User;
@@ -248,6 +249,23 @@ class MoxiAssistantTest extends TestCase
         Http::assertSent(fn (Request $request): bool => str_contains(json_encode($request->data()['system'] ?? [], JSON_UNESCAPED_UNICODE), 'Fiyatları hep +KDV yaz.'));
         Livewire::test(Moxi::class)->assertSee('Fiyatları hep +KDV yaz.')->call('forget', $note->id);
         $this->assertSame([], app(MoxiCharacter::class)->notebook($this->admin->id));
+    }
+
+    public function test_moxi_reads_the_rules_of_the_brand_from_where_they_are_kept(): void
+    {
+        $brand = Brand::factory()->create(['name' => 'Demiderm']);
+        ComplianceRule::query()->create(['pack_id' => 'brand:'.$brand->id, 'rule_key' => 'brand_karin_germe', 'kind' => 'forbidden_phrase', 'label' => 'Karın germe yok',
+            'patterns' => ['karın germe'], 'message' => 'Bu markada karın germe yazılmaz.', 'severity' => 'high', 'active' => true, 'origin' => 'operator']);
+        $this->fakeClaude([
+            ['stop_reason' => 'tool_use', 'content' => [['type' => 'tool_use', 'id' => 't1', 'name' => 'marka_dosyasi', 'input' => ['brand_id' => $brand->id]]]],
+            ['stop_reason' => 'end_turn', 'content' => [['type' => 'text', 'text' => 'Baktım.']]],
+        ]);
+        $this->ask('Bu marka için bir duyuru cümlesi yaz', route('operator.brand', ['brand' => $brand->id]));
+
+        $sent = collect(Http::recorded())->map(fn (array $pair): string => (string) json_encode($pair[0]->data(), JSON_UNESCAPED_UNICODE));
+        $this->assertStringContainsString('Açık markanın kuralları (Demiderm', $sent[0]);
+        $this->assertStringContainsString('karın germe', $sent[0]);
+        $this->assertStringContainsString('"forbidden', str_replace('\\"', '"', $sent[1]), 'the brand file carries the rules too');
     }
 
     public function test_bubbles_tell_useful_things_or_a_joke_and_the_rank_grows_with_work(): void
