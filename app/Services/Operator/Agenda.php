@@ -8,6 +8,7 @@ use App\Models\BrandFinding;
 use App\Models\BrandSession;
 use App\Models\Reminder;
 use App\Models\SalesLead;
+use App\Models\Strategy;
 use App\Models\User;
 use App\Services\Brand\ClientStanding;
 use App\Services\Brand\FirstMonth;
@@ -34,6 +35,11 @@ use Throwable;
  */
 final class Agenda
 {
+    /** A draft strategy older than this is brought to the day list; after STRATEGY_OLD_DAYS its data is called old. */
+    public const int STRATEGY_STALE_DAYS = 14;
+
+    public const int STRATEGY_OLD_DAYS = 30;
+
     public const int MAX = 7;
 
     /** How fast somebody who wrote first should get an answer in working hours. */
@@ -214,7 +220,17 @@ final class Agenda
                 'url' => route('operator.portfolio', ['sira' => 'risk']), 'late' => true]];
         }, [], false);
 
-        return [...$young, ...$leaving, ...array_map(fn (array $row): array => array_diff_key($row, ['weight' => 0]), $out), ...$behind];
+        // A strategy left as a draft goes stale with the numbers it was written from: decide or archive (two lines at most).
+        $drafts = rescue(fn (): array => Strategy::query()->with('brand:id,name')->where('status', 'draft')->where('updated_at', '<', now()->subDays(self::STRATEGY_STALE_DAYS))
+            ->orderBy('updated_at')->limit(2)->get()->map(function (Strategy $strategy): array {
+                $days = (int) $strategy->updated_at->diffInDays(now());
+
+                return ['key' => 'strategy:'.$strategy->id, 'kind' => 'brand', 'when' => null, 'title' => trim(($strategy->brand?->name ?? '').' strateji taslağı'),
+                    'line' => '«'.$strategy->title.'» '.$days.' gündür karar bekliyor'.($days >= self::STRATEGY_OLD_DAYS ? '; yazıldığı veri eskidi, yeniden yazdır ya da arşivle.' : '; onayla ya da arşivle.'),
+                    'url' => route('operator.strategy', ['strategyId' => $strategy->id]), 'late' => $days >= self::STRATEGY_OLD_DAYS];
+            })->all(), [], false);
+
+        return [...$young, ...$leaving, ...array_map(fn (array $row): array => array_diff_key($row, ['weight' => 0]), $out), ...$behind, ...$drafts];
     }
 
     /** Söz defteri (Günlük Düzen 4.2): promises caught in his own messages that wait for "işe ekle?", one line. */
