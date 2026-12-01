@@ -241,6 +241,10 @@ final class GoogleAdsScreenTest extends TestCase
         foreach (DB::table('google_ads_ad_daily')->get(['id', 'metadata']) as $ad) {
             DB::table('google_ads_ad_daily')->where('id', $ad->id)->update(['metadata' => str_replace('"DISAPPROVED"', '"APPROVED_LIMITED"', (string) $ad->metadata)]);
         }
+        DB::table('google_ads_conversion_action_snapshot')->where('conversion_action_id', '602')->update(['metadata' => json_encode(['name' => 'Form 2', 'status' => 'ENABLED', 'category' => 'SUBMIT_LEAD_FORM', 'primary_for_goal' => true])]);
+        $twins = $this->checks()['conversion_goals'];
+        $this->assertSame('pass', $twins['state']);
+        $this->assertStringContainsString('«Form», «Form 2» aynı türde', $twins['reason']);
         $limited = $this->checks()['policy'];
         $this->assertSame('pass', $limited['state']);
         $this->assertStringContainsString('sağlık reklamlarında beklenen durum', $limited['reason']);

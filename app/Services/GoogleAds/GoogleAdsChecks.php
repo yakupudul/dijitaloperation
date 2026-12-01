@@ -215,6 +215,15 @@ final class GoogleAdsChecks
             }
         }
         if ($evidence === []) {
+            // Two primary actions of one kind (two forms, two WhatsApp clicks) can count one person twice: said, not raised.
+            $twins = collect($leadPrimary)->groupBy(fn (array $a): string => strtoupper((string) $a['category']))->filter(fn ($group): bool => $group->count() > 1)->first();
+            if ($twins !== null) {
+                return $this->result('conversion_goals', 'pass', 'Birincil hedefler talep işlemleri. «'.$twins->pluck('name')->take(3)->implode('», «')
+                    .'» aynı türde; aynı kişiyi iki kez sayıyor olabilir.', 4,
+                    $twins->map(fn (array $a): array => ['dönüşüm' => $a['name'], 'kategori' => $a['category'], 'şu an' => 'birincil'])->values()->all(),
+                    'Aynı talebi sayıyorlarsa birini ikincil yapın; ayrı talepleri sayıyorlarsa böyle kalsın.');
+            }
+
             return $this->result('conversion_goals', 'pass', 'Birincil hedefler talep işlemleri.');
         }
 
