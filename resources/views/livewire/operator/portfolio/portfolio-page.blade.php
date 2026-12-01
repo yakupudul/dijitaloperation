@@ -48,6 +48,28 @@
         <p class="mt-4 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-300" data-portfolio-message>{{ $message }}</p>
     @endif
 
+    @if (count($sectors) > 1 && collect($sectors)->sum('income') > 0)
+        <details class="card mt-4 px-4 py-3" data-portfolio-sectors>
+            <summary class="cursor-pointer text-sm font-semibold text-gray-900 dark:text-white">Türe göre gelir</summary>
+            <div class="mt-3 overflow-x-auto">
+                <table class="w-full min-w-[480px] text-sm">
+                    <thead><tr class="text-left text-xs text-gray-500"><th class="py-1.5 font-medium">Tür</th><th class="py-1.5 text-right font-medium">Marka</th><th class="py-1.5 text-right font-medium">Ödeyen</th><th class="py-1.5 text-right font-medium">Aylık gelir</th><th class="py-1.5 text-right font-medium">Marka başı</th></tr></thead>
+                    <tbody>
+                        @foreach ($sectors as $s)
+                            <tr class="border-t border-gray-200 dark:border-gray-800">
+                                <td class="py-1.5 text-gray-900 dark:text-white">{{ $s['sector'] }}</td>
+                                <td class="py-1.5 text-right tabular-nums text-gray-700 dark:text-gray-300">{{ $s['brands'] }}</td>
+                                <td class="py-1.5 text-right tabular-nums text-gray-700 dark:text-gray-300">{{ $s['paying'] }}</td>
+                                <td class="py-1.5 text-right tabular-nums text-gray-900 dark:text-white">{{ $n($s['income']) }} TL</td>
+                                <td class="py-1.5 text-right tabular-nums text-gray-700 dark:text-gray-300">{{ $s['each'] > 0 ? $n($s['each']).' TL' : '' }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </details>
+    @endif
+
     <div class="card mt-4" data-portfolio-list>
         @forelse ($rows as $row)
             @php

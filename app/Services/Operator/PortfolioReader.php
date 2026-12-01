@@ -34,7 +34,7 @@ final class PortfolioReader
      */
     public function rows(string $sort = 'dikkat'): array
     {
-        $brands = Brand::query()->operational()->orderBy('name')->get(['id', 'name', 'logo_url']);
+        $brands = Brand::query()->operational()->orderBy('name')->with('sectorCategory:id,name')->get(['id', 'name', 'logo_url', 'sector_id']);
         $targets = SchemaState::hasTable('brand_targets') ? BrandTarget::query()->whereIn('brand_id', $brands->modelKeys())->get()->keyBy('brand_id') : collect();
         $clicks = collect($this->cockpit->brands())->keyBy('id');
         $waiting = [];
@@ -74,6 +74,7 @@ final class PortfolioReader
             return [
                 'id' => (int) $brand->id,
                 'name' => (string) $brand->name,
+                'sector' => (string) ($brand->sectorCategory?->name ?: 'Türü yazılmamış'),
                 'logo' => $brand->logo_url ?: null,
                 'progress' => $progress,
                 'target' => $target,
@@ -101,6 +102,23 @@ final class PortfolioReader
      * @param  list<int>  $brandIds
      * @return array<int, array<string, string>>
      */
+    /**
+     * The portfolio by kind of business: how many brands, how many of them pay, what they bring in a month.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array{sector: string, brands: int, paying: int, income: int, each: int}>
+     */
+    public function bySector(array $rows): array
+    {
+        return collect($rows)->groupBy('sector')->map(function ($group, string $sector): array {
+            $paying = $group->filter(fn (array $r): bool => (int) ($r['standing']['fee'] ?? 0) > 0);
+            $income = (int) $paying->sum(fn (array $r): int => (int) $r['standing']['fee']);
+
+            return ['sector' => $sector, 'brands' => $group->count(), 'paying' => $paying->count(), 'income' => $income,
+                'each' => $paying->count() > 0 ? (int) round($income / $paying->count()) : 0];
+        })->sortByDesc('income')->values()->all();
+    }
+
     public function health(array $brandIds): array
     {
         $out = [];

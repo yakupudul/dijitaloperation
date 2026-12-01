@@ -7,9 +7,11 @@ use App\Models\AgencySetting;
 use App\Models\Agreement;
 use App\Models\AgreementPayment;
 use App\Models\Brand;
+use App\Models\ServiceCategory;
 use App\Models\User;
 use App\Services\Brand\ClientStanding;
 use App\Services\Operator\Agenda;
+use App\Services\Operator\PortfolioReader;
 use App\Support\Roles;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RoleAndPermissionSeeder;
@@ -33,8 +35,10 @@ final class ClientStandingTest extends TestCase
         Http::fake();
         $this->actingAs($admin);
 
-        $weak = Brand::factory()->create(['name' => 'Zambak Kliniği']);
-        $firm = Brand::factory()->create(['name' => 'Akasya Polikliniği']);
+        $clinic = ServiceCategory::query()->create(['code' => 'dis_klinigi', 'name' => 'Diş kliniği', 'normalized_key' => 'dis klinigi']);
+        $scrap = ServiceCategory::query()->create(['code' => 'hurda', 'name' => 'Hurda', 'normalized_key' => 'hurda']);
+        $weak = Brand::factory()->create(['name' => 'Zambak Kliniği', 'sector_id' => $clinic->id]);
+        $firm = Brand::factory()->create(['name' => 'Akasya Polikliniği', 'sector_id' => $scrap->id]);
         Brand::factory()->create(['name' => 'Anlaşmasız Marka']);
         $agreements = [];
         foreach ([[$weak, '2026-10-01', 5], [$firm, '2026-12-01', 25]] as [$brand, $since, $dueDay]) {
@@ -56,6 +60,10 @@ final class ClientStandingTest extends TestCase
         $this->assertStringContainsString('hatırlat', $row['line']);
 
         Livewire::withQueryParams(['sira' => 'risk'])->test(PortfolioPage::class)
-            ->assertSeeInOrder(['Zambak Kliniği', '3. ay', '38.000 TL 72 gün gecikti', 'durum 52', 'Akasya Polikliniği', 'ödeme zamanında', 'durum 100', 'Anlaşmasız Marka']);
+            ->assertSeeInOrder(['Zambak Kliniği', '3. ay', '38.000 TL 72 gün gecikti', 'durum 52', 'Akasya Polikliniği', 'ödeme zamanında', 'durum 100', 'Anlaşmasız Marka'])
+            ->assertSeeHtml('data-portfolio-sectors')->assertSee('Türe göre gelir')->assertSee('Türü yazılmamış');
+        $sectors = collect(app(PortfolioReader::class)->bySector(app(PortfolioReader::class)->rows()))->keyBy('sector');
+        $this->assertSame([1, 1, 14000, 14000], array_values(array_slice($sectors['Hurda'], 1)));
+        $this->assertSame([1, 0, 0, 0], array_values(array_slice($sectors['Türü yazılmamış'], 1)));
     }
 }

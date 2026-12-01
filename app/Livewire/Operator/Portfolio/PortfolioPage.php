@@ -75,7 +75,8 @@ final class PortfolioPage extends Component
             'goalTotal' => (int) $withGoal->sum(fn (array $r): int => (int) $r['progress']['goal']),
             'projectedTotal' => (int) $withGoal->sum(fn (array $r): int => (int) $r['progress']['projected']),
             'mtdTotal' => (int) $withGoal->sum(fn (array $r): int => (int) $r['progress']['mtd']),
-            'isAdmin' => (bool) auth()->user()?->hasRole(Roles::ADMIN),
+            'isAdmin' => $isAdmin = (bool) auth()->user()?->hasRole(Roles::ADMIN),
+            'sectors' => $isAdmin ? $reader->bySector($rows) : [],
         ]);
     }
 
