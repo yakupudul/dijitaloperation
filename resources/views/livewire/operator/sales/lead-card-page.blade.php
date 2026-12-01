@@ -610,6 +610,12 @@
                             <li>
                                 <a href="{{ route('operator.calendar', ['gun' => $m->remind_at->timezone('Europe/Istanbul')->toDateString()]) }}" wire:navigate class="font-medium text-gray-900 hover:underline dark:text-white">{{ $m->remind_at->timezone('Europe/Istanbul')->locale('tr')->isoFormat('D MMM ddd HH:mm') }}</a>
                                 <span class="text-gray-500">· {{ $m->title }}</span>
+                                @if (($nudge = \App\Support\Sales\MeetingNudge::text($m, $lead->name)) !== null)
+                                    <div class="mt-1 rounded-lg border border-gray-200 px-2.5 py-2 dark:border-gray-800" x-data="{ copied: false }" data-lead-meeting-nudge>
+                                        <p class="text-gray-700 dark:text-gray-300" x-ref="nudge">{{ $nudge }}</p>
+                                        <button type="button" class="btn-quiet mt-1 h-7! px-2! text-xs!" x-on:click="navigator.clipboard.writeText($refs.nudge.innerText); copied = true; setTimeout(() => copied = false, 1500)" x-text="copied ? 'Kopyalandı' : 'Hatırlatmayı kopyala'">Hatırlatmayı kopyala</button>
+                                    </div>
+                                @endif
                                 @if ($m->outcome)<p class="mt-0.5 whitespace-pre-wrap text-gray-600 dark:text-gray-300">{{ $m->outcome }}</p>
                                 @elseif ($m->remind_at->isPast())<p class="mt-0.5 text-warning-700">Not yazılmadı: Takvim'de "Not yaz".</p>@endif
                             </li>
