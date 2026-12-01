@@ -114,7 +114,7 @@ final class DailyBlog
         }
         $topics = (array) ($brand->auto_blog['topics'] ?? []);
         if ($topics === [] && BrandCover::styleOf($brand) === BrandCover::MOXIMU_REHBER) {
-            $topics = self::MOXIMU_TOPICS;
+            $topics = self::moximuTopics();
         }
 
         return array_values(array_unique(array_filter(array_map(fn (mixed $t): string => is_string($t) ? trim($t) : '', $topics), fn (string $t): bool => mb_strlen($t) >= 4)));
@@ -147,6 +147,30 @@ final class DailyBlog
         'sağlık turizmi aracı kuruluş tanıtım kuralları',
         'klinik reklam şikayeti ve savunma süreci',
     ];
+
+    /**
+     * Branş konuları (2026-12-01): the fixed list ran dry twice (21 Nov, 30 Nov: no post for a day), so every clinic
+     * branch is paired with each regulation subject. Branch first, then subject, so two posts in a row never share a
+     * branch; about 70 more articles before the list needs new words.
+     */
+    public const array MOXIMU_BRANCHES = ['diş kliniği', 'estetik cerrahi', 'dermatoloji kliniği', 'göz kliniği', 'psikolog',
+        'psikiyatrist', 'fizyoterapi merkezi', 'diyetisyen', 'saç ekimi merkezi', 'tüp bebek merkezi', 'ortodonti', 'kadın doğum uzmanı'];
+
+    public const array MOXIMU_ANGLES = ['%s reklam kuralları', '%s sosyal medya paylaşım kuralları', '%s web sitesinde neler yazılabilir',
+        '%s Google Ads reklamı nasıl onaylanır', '%s Google İşletme Profili nasıl yönetilir', '%s hasta yorumlarına nasıl cevap verir'];
+
+    /** @return list<string> the fixed positioning list, then every branch × subject pair */
+    public static function moximuTopics(): array
+    {
+        $topics = self::MOXIMU_TOPICS;
+        foreach (self::MOXIMU_ANGLES as $angle) {
+            foreach (self::MOXIMU_BRANCHES as $branch) {
+                $topics[] = sprintf($angle, $branch);
+            }
+        }
+
+        return $topics;
+    }
 
     public static function on(?Brand $brand): bool
     {

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Site;
 
 use App\Ai\Agents\Site\WeeklyContentAgent;
+use App\Jobs\Site\RunSiteOperationJob;
 use App\Models\CoreConnection;
 use App\Models\CoreConnectionCredential;
 use App\Models\ExternalWriteAction;
@@ -13,6 +14,7 @@ use App\Services\Site\BrandCover;
 use App\Services\Site\ContentMap;
 use App\Services\Site\ContentPlanner;
 use App\Services\Site\DailyBlog;
+use App\Services\Site\SiteOperations;
 use App\Services\Social\SocialPlanner;
 use App\Services\Work\ContentAutopilot;
 use Carbon\CarbonImmutable;
@@ -109,10 +111,10 @@ final class DailyBlogTest extends SiteTestCase
 
         $this->assertSame(0, app(DailyBlog::class)->produce($this->site, $this->admin));
 
-        Queue::assertPushed(\App\Jobs\Site\RunSiteOperationJob::class, fn ($job): bool => $job->operation === \App\Services\Site\SiteOperations::WEEKLY_CONTENT
+        Queue::assertPushed(RunSiteOperationJob::class, fn ($job): bool => $job->operation === SiteOperations::WEEKLY_CONTENT
             && ($job->params['cycle']['new'] ?? 0) >= DailyBlog::BUFFER && ($job->params['cycle']['update'] ?? null) === 0);
         app(DailyBlog::class)->produce($this->site, $this->admin);
-        Queue::assertPushed(\App\Jobs\Site\RunSiteOperationJob::class, 1);
+        Queue::assertPushed(RunSiteOperationJob::class, 1);
     }
 
     public function test_checked_articles_go_scheduled_to_the_morning_and_afternoon_slots_with_the_sales_paragraph(): void
@@ -323,5 +325,17 @@ final class DailyBlogTest extends SiteTestCase
         $this->assertSame('blog', $social->created_by);
         $this->assertSame(SocialPost::APPROVED, $social->status);
         $this->assertSame('Google İşletme Profili', BrandCover::words($guide->fresh())['tag'], 'the shelf name is the cover tag');
+    }
+
+    public function test_moximu_topics_pair_every_branch_with_every_subject_without_repeats(): void
+    {
+        $topics = DailyBlog::moximuTopics();
+        $extra = count(DailyBlog::MOXIMU_BRANCHES) * count(DailyBlog::MOXIMU_ANGLES);
+
+        $this->assertCount(count(DailyBlog::MOXIMU_TOPICS) + $extra, $topics);
+        $this->assertSame($topics, array_values(array_unique($topics)), 'no topic twice');
+        $this->assertContains('göz kliniği reklam kuralları', $topics);
+        $paired = array_slice($topics, count(DailyBlog::MOXIMU_TOPICS));
+        $this->assertNotSame(explode(' ', $paired[0])[0], explode(' ', $paired[1])[0], 'two in a row are different branches');
     }
 }
