@@ -109,9 +109,9 @@ class PanelDesignFreezeTest extends TestCase
         $settingsTabs = collect(OperatorMenu::sectionTabs('operator.settings.users'));
         $this->assertSame([
             ['/settings', '/settings/users', '/settings/roles', '/settings/panel-users'],
-            ['/library/website-standards', '/library/services', '/settings/query-rules', '/settings/books'],
+            ['/library/website-standards', '/library/services', '/settings/query-rules', '/settings/books', '/kendiliginden'],
             ['/settings/ai', '/settings/ai-operations', '/settings/mcp', '/settings/security', '/settings/system-health', '/settings/jobs', '/settings/changes', '/settings/improvements', '/settings/releases'],
-        ], $settingsTabs->groupBy('group')->map(fn ($tabs): array => $tabs->pluck('url')->all())->values()->slice(1)->values()->all(), 'Bağlantı Düzeni 2.3 (2026-11-11): Ayarlar in three groups, Ajans / Kurallar / Makine; Roller and Müşteri paneli joined Ajans with the client panel (2026-11-20)');
+        ], $settingsTabs->groupBy('group')->map(fn ($tabs): array => $tabs->pluck('url')->all())->values()->slice(1)->values()->all(), 'Bağlantı Düzeni 2.3 (2026-11-11): Ayarlar in three groups, Ajans / Kurallar / Makine; Roller and Müşteri paneli joined Ajans with the client panel (2026-11-20); Kendiliğinden joined Kurallar 2026-12-01');
         // Müşteriler is a Markalar tab again (yakup 2026-11-27: "müşteriler alanına menüden ulaşamıyorum").
         $customerTabs = OperatorMenu::sectionTabs('operator.customers');
         $this->assertSame('/customers', collect($customerTabs)->firstWhere('active', true)['url'] ?? null);

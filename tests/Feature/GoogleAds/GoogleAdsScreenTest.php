@@ -208,7 +208,7 @@ final class GoogleAdsScreenTest extends TestCase
         $gsc = CoreExternalResource::factory()->create(['provider' => 'google', 'resource_type' => GoogleResourceType::GSC_PROPERTY, 'external_id' => 'sc-domain:panorama.test', 'status' => CoreExternalResource::STATUS_AVAILABLE]);
         CoreAssetBinding::factory()->create(['digital_asset_id' => $site->id, 'external_resource_id' => $gsc->id, 'capability' => 'search_console', 'status' => CoreAssetBinding::STATUS_ACTIVE]);
         foreach ([['implant fiyatları ankara', 2.0, 60, 9], ['istanbul implant', 14.0, 80, 0], ['ücretsiz implant', 1.0, 5, 0]] as [$query, $position, $impressions, $clicks]) {
-            DB::table('gsc_query_daily')->insert(['digital_asset_id' => $site->id, 'external_resource_id' => $gsc->id, 'site_url' => 'sc-domain:panorama.test', 'reporting_date' => $this->day(3), 'query' => $query,
+            DB::table('gsc_query_page_daily')->insert(['digital_asset_id' => $site->id, 'external_resource_id' => $gsc->id, 'site_url' => 'sc-domain:panorama.test', 'reporting_date' => $this->day(3), 'query' => $query, 'page' => 'https://panorama.test/implant/',
                 'clicks' => $clicks, 'impressions' => $impressions, 'metadata' => json_encode(['provider_average_position' => $position])] + $this->provenance());
         }
 

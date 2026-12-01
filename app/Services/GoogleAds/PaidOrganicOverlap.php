@@ -29,7 +29,7 @@ final class PaidOrganicOverlap
      */
     public function of(DigitalAsset $ads): ?array
     {
-        if ($ads->brand === null || ! SchemaState::hasTable('gsc_query_daily')) {
+        if ($ads->brand === null || ! SchemaState::hasTable('gsc_query_page_daily')) {
             return null;
         }
         $resources = SiteScope::resourceIds($ads->brand, 'search_console');
@@ -45,7 +45,7 @@ final class PaidOrganicOverlap
         // Search Console gives its queries in lower case, as the paid terms are compared here.
         $organic = [];
         foreach (array_chunk(array_keys($paid), 500) as $chunk) {
-            DB::table('gsc_query_daily')->whereIn('external_resource_id', $resources)->where('reporting_date', '>=', now()->subDays(self::DAYS)->toDateString())
+            DB::table('gsc_query_page_daily')->whereIn('external_resource_id', $resources)->where('search_type', 'web')->where('reporting_date', '>=', now()->subDays(self::DAYS)->toDateString())
                 ->whereIn('query', $chunk)->orderBy('id')->get(['query', 'clicks', 'impressions', 'metadata'])
                 ->each(function (object $row) use (&$organic): void {
                     $position = (float) (json_decode((string) $row->metadata, true)['provider_average_position'] ?? 0);
