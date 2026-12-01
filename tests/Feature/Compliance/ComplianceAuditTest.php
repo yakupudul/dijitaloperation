@@ -53,6 +53,9 @@ final class ComplianceAuditTest extends TestCase
         $hits = collect($checker->checkText('Türkiye’nin EN İYİ kliniği! %100 memnuniyet, indirimli fiyatlar.', $rules, 'website'))->pluck('rule.rule_key')->all();
         $this->assertEqualsCanonicalizing(['superlatives', 'guarantees', 'inducements'], $hits);
         $this->assertSame([], $checker->checkText('İmplant tedavisi süreci hakkında bilgilendirme.', $rules, 'website'));
+        $certainty = collect($checker->checkText('Doğru planlama olası komplikasyonların önüne geçer ve kusursuz bir gülüş sağlar.', $rules, 'website'))->pluck('rule.rule_key')->all();
+        $this->assertSame(['certainty'], $certainty);
+        $this->assertSame(['certainty_en'], collect($checker->checkText('Implants give a flawless smile for life.', $rules, 'ai_draft'))->pluck('rule.rule_key')->all());
         $this->assertSame('minors_targeting', $checker->checkTargeting(['age_min' => 16, 'age_max' => 65], $rules)[0]['rule']->rule_key);
         $this->assertSame([], $checker->checkTargeting(['age_min' => 21], $rules));
         $this->assertFalse(ComplianceRule::query()->where('rule_key', 'institution_identity')->value('active'), 'required-phrase rule is off until legal review');

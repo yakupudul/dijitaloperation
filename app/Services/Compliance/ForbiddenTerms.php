@@ -18,7 +18,7 @@ final class ForbiddenTerms
 {
     public const array SEVERITY_LABELS = ['high' => 'engelle', 'medium' => 'engelle', 'low' => 'uyar'];
 
-    private const int PROMPT_LIMIT = 120;
+    private const int PROMPT_LIMIT = 250;
 
     /** @param  Collection<int, ComplianceRule>  $rules */
     private function __construct(private readonly Collection $rules) {}
