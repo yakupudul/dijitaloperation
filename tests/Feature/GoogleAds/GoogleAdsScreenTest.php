@@ -34,6 +34,7 @@ use App\Services\GoogleAds\GoogleAdsEditorCsv;
 use App\Services\GoogleAds\GoogleAdsScreen;
 use App\Services\GoogleAds\GoogleAdsSpecialistBindingResolver;
 use App\Services\GoogleAds\GoogleAdsSuggestions;
+use App\Services\GoogleAds\PaidOrganicOverlap;
 use App\Services\Site\Analysis\SiteRange;
 use App\Support\Ai\AiRouteKeys;
 use App\Support\Integrations\Google\GoogleResourceType;
@@ -196,6 +197,25 @@ final class GoogleAdsScreenTest extends TestCase
     private function checks(): array
     {
         return collect(app(GoogleAdsChecks::class)->run($this->asset))->keyBy('id')->all();
+    }
+
+    public function test_a_term_paid_for_while_the_site_is_already_in_the_first_three_is_said_in_money(): void
+    {
+        $this->seedAccount();
+        $this->assertNull(app(PaidOrganicOverlap::class)->of($this->asset), 'no Search Console: nothing is said');
+
+        $site = DigitalAsset::query()->where('brand_id', $this->brand->id)->where('type', 'website')->firstOrFail();
+        $gsc = CoreExternalResource::factory()->create(['provider' => 'google', 'resource_type' => GoogleResourceType::GSC_PROPERTY, 'external_id' => 'sc-domain:panorama.test', 'status' => CoreExternalResource::STATUS_AVAILABLE]);
+        CoreAssetBinding::factory()->create(['digital_asset_id' => $site->id, 'external_resource_id' => $gsc->id, 'capability' => 'search_console', 'status' => CoreAssetBinding::STATUS_ACTIVE]);
+        foreach ([['implant fiyatları ankara', 2.0, 60, 9], ['istanbul implant', 14.0, 80, 0], ['ücretsiz implant', 1.0, 5, 0]] as [$query, $position, $impressions, $clicks]) {
+            DB::table('gsc_query_daily')->insert(['digital_asset_id' => $site->id, 'external_resource_id' => $gsc->id, 'site_url' => 'sc-domain:panorama.test', 'reporting_date' => $this->day(3), 'query' => $query,
+                'clicks' => $clicks, 'impressions' => $impressions, 'metadata' => json_encode(['provider_average_position' => $position])] + $this->provenance());
+        }
+
+        $overlap = app(PaidOrganicOverlap::class)->of($this->asset);
+        $this->assertSame([50.0, 1], [$overlap['cost'], $overlap['terms']], 'only the term in the first three with enough impressions counts');
+        $this->assertSame(['term' => 'implant fiyatları ankara', 'cost' => 50.0, 'clicks' => 10, 'position' => 2.0, 'organic_clicks' => 9], $overlap['rows'][0]);
+        $this->page('terms')->assertSee('zaten ilk üçte olduğu 1 terime')->assertSee('50 TL');
     }
 
     public function test_system_checks_come_from_the_data_and_say_veri_yok_without_it(): void

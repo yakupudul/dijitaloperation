@@ -206,6 +206,13 @@
             @if ($line = $stateLine($termsState))
                 <p class="mb-2 text-xs {{ $line[0] }}" @if ($line[2]) wire:poll.5s @endif>Arama terimleri: {{ $line[1] }}@if (($termsState['status'] ?? null) === 'ready'), <button type="button" wire:click="setTab('todo')" class="link-neutral">Yapılacaklar</button>@endif</p>
             @endif
+            @if ($paidOrganic !== null)
+                <div class="card mb-3 px-4 py-3.5" data-ads-paid-organic>
+                    <p class="text-sm text-gray-900 dark:text-white">Son {{ \App\Services\GoogleAds\PaidOrganicOverlap::DAYS }} günde, sitenin organik sonuçlarda zaten ilk üçte olduğu {{ $paidOrganic['terms'] }} terime <span class="font-semibold">{{ number_format($paidOrganic['cost'], 0, ',', '.') }} TL</span> ödendi.</p>
+                    <p class="mt-1 text-[13px] text-gray-600 dark:text-gray-400">{{ collect($paidOrganic['rows'])->map(fn ($r) => '«'.$r['term'].'» '.number_format($r['cost'], 0, ',', '.').' TL (organik sıra '.str_replace('.', ',', (string) $r['position']).')')->implode(' · ') }}</p>
+                    <p class="mt-1 text-[13px] text-gray-500">Marka adı gibi bilerek ödenen terimler olabilir; karar terim terim senin. Hesapta bir şey değiştirilmedi.</p>
+                </div>
+            @endif
             <div class="card overflow-x-auto" data-testid="ads-terms">
                 @if ($terms === [])
                     <x-ta.empty-state icon="none" size="sm" title="Arama terimi verisi yok." />

@@ -19,6 +19,7 @@ use App\Services\GoogleAds\GoogleAdsLeadQuality;
 use App\Services\GoogleAds\GoogleAdsScreen;
 use App\Services\GoogleAds\GoogleAdsSpecialistBindingResolver;
 use App\Services\GoogleAds\GoogleAdsSuggestions;
+use App\Services\GoogleAds\PaidOrganicOverlap;
 use App\Services\Site\Analysis\SiteRange;
 use App\Support\Demo\DemoState;
 use Carbon\CarbonImmutable;
@@ -449,6 +450,7 @@ class OverviewPage extends Component
             'structureState' => $state(GoogleAdsAssistant::OP_STRUCTURE),
             'adsState' => $state(GoogleAdsAssistant::OP_ADS),
             'terms' => $terms,
+            'paidOrganic' => $this->tab === 'terms' && $bound ? rescue(fn (): ?array => app(PaidOrganicOverlap::class)->of($asset), null, false) : null,
             'adGroups' => $this->tab === 'strategy' && $bound ? $assistant->adGroupOptions($asset) : [],
             'conversionActions' => $this->tab === 'measurement' && $bound ? $screen->conversionActions($asset) : [],
             'leadQuality' => $leadQuality,
