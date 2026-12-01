@@ -4,6 +4,7 @@ namespace App\Mcp\Tools;
 
 use App\Models\Strategy;
 use App\Models\StrategyVersion;
+use App\Services\Strategy\StrategyReport;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Validation\Rule;
 use Laravel\Mcp\Request;
@@ -54,7 +55,7 @@ class ListStrategies extends Tool
             ->when($validated['status'] ?? null, fn ($q, string $s) => $q->where('status', $s))
             ->latest('updated_at')->limit(100)->get();
 
-        return Response::json(['strategies' => $rows->map(fn (Strategy $s): array => $s->toTool())->all()]);
+        return Response::json(['strategies' => $rows->map(fn (Strategy $s): array => $s->toTool() + ['result' => rescue(fn (): ?string => app(StrategyReport::class)->of($s)['line'] ?? null, null, false)])->all()]);
     }
 
     /** @return array<string, mixed> */

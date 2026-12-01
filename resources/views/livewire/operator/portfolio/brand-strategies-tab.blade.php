@@ -63,6 +63,9 @@
                         <p class="mt-0.5 text-[13px] text-gray-500">{{ $s->channelLabel() }}@if ($s->service), {{ $s->service }}@endif</p>
                         @if ($s->summary)<p class="mt-1.5 line-clamp-2 text-[13px] text-gray-600 dark:text-gray-400">{{ $s->summary }}</p>@endif
                         @if ($scopeLine !== [])<p class="mt-1 text-xs text-gray-500">{{ implode('. ', $scopeLine) }}</p>@endif
+                        @if (($report = $reports[$s->id] ?? null) !== null)
+                            <p @class(['mt-1.5 text-[13px]', 'text-success-700 dark:text-success-300' => $report['verdict'] === 'better', 'text-error-700 dark:text-error-300' => $report['verdict'] === 'worse', 'text-gray-600 dark:text-gray-400' => ! in_array($report['verdict'], ['better', 'worse'], true)]) data-strategy-report>{{ $report['line'] }}</p>
+                        @endif
                     </div>
                     <div class="flex shrink-0 items-center gap-3 sm:flex-col sm:items-end sm:gap-1">
                         @include('livewire.operator.strategy.partials.status', ['status' => $s->status, 'label' => $s->statusLabel()])

@@ -4,6 +4,7 @@ namespace App\Livewire\Operator\Portfolio;
 
 use App\Models\Strategy;
 use App\Services\Strategy\StrategyBook;
+use App\Services\Strategy\StrategyReport;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Validator;
 use Livewire\Attributes\Locked;
@@ -69,6 +70,7 @@ class BrandStrategiesTab extends Component
 
         return view('livewire.operator.portfolio.brand-strategies-tab', [
             'strategies' => $strategies,
+            'reports' => $strategies->where('status', 'active')->mapWithKeys(fn (Strategy $s): array => [$s->id => rescue(fn (): ?array => app(StrategyReport::class)->of($s), null, false)])->filter()->all(),
             'counts' => $counts,
             'channels' => Strategy::CHANNELS,
             'statuses' => Strategy::STATUSES,

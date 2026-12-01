@@ -128,7 +128,7 @@ class ClarityTest extends TestCase
         app(ClarityCollector::class)->pull($this->site);
         $this->assertSame([Suggestion::APPLIED, Suggestion::VERIFY_AUTO], [$work['traffic_quickback']->fresh()->status, $work['traffic_quickback']->fresh()->verification]);
         $bots = Suggestion::query()->where('action_type', 'clarity')->where('action->rule', 'traffic_bots')->sole();
-        $this->assertStringContainsString('%60\'i bot', $bots->reason);
+        $this->assertStringContainsString('%60\'ı bot', $bots->reason);
 
         $tool = new ChannelData;
         $response = $tool->handle(new \Laravel\Mcp\Request(['brand_id' => $this->site->brand_id, 'dataset' => 'clarity.traffic', 'days' => 30]));
