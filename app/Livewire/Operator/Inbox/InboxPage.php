@@ -8,6 +8,9 @@ use App\Models\Reminder;
 use App\Models\SalesLead;
 use App\Models\SocialThread;
 use App\Models\WhatsAppMessage;
+use App\Panel\Models\PanelTicket;
+use App\Panel\Services\PanelSupport;
+use App\Panel\Support\PanelContext;
 use App\Services\Inbox\InboxItem;
 use App\Services\Inbox\InboxQueue;
 use App\Services\Marketing\AdSource;
@@ -21,12 +24,14 @@ use App\Services\Social\SocialInbox;
 use App\Services\WhatsApp\Backup\WhatsAppBackupImporter;
 use App\Services\WhatsApp\WhatsAppConnection;
 use App\Services\WhatsApp\WhatsAppSender;
+use App\Support\Inbox\RequestKind;
 use App\Support\Roles;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -246,6 +251,35 @@ final class InboxPage extends Component
             $item->thread->forceFill(['status' => SocialThread::IGNORED, 'draft_status' => null, 'snoozed_until' => null])->save();
         }
         $this->after('İlgisiz olarak işlendi; yeniden yazarsa kutuya döner.', $queue);
+    }
+
+    /**
+     * "Talebe çevir": what a customer asked for in the chat becomes a request of its brand (Talepler), so it is followed
+     * and counted there. The chat stays in the box: the answer is still owed.
+     */
+    public function toTicket(InboxQueue $queue, PanelSupport $support): void
+    {
+        $item = $this->current($queue);
+        $brandId = $item->lead?->brand_id ?? $item->brand?->id
+            ?? ($item->conversation?->customer_id !== null ? Brand::query()->where('customer_id', $item->conversation->customer_id)->orderBy('id')->value('id') : null);
+        if (! $item->fromCustomer || $brandId === null) {
+            throw ValidationException::withMessages(['item' => 'Talep yalnız markası olan bir müşterinin isteğinden açılır.']);
+        }
+        $text = trim((string) ($item->conversation !== null
+            ? WhatsAppMessage::query()->where('conversation_id', $item->conversation->id)->where('direction', 'incoming')->whereNotNull('body')->latest('sent_at')->value('body')
+            : $item->preview));
+        if ($text === '') {
+            throw ValidationException::withMessages(['item' => 'Bu satırda müşterinin yazdığı bir mesaj yok.']);
+        }
+        $subject = Str::limit((string) preg_replace('/\s+/u', ' ', $text), 90, '…');
+        $exists = app(PanelContext::class)->system(fn (): bool => PanelTicket::query()->where('brand_id', $brandId)->where('subject', $subject)->where('status', '!=', PanelTicket::SOLVED)->exists());
+        if ($exists) {
+            $this->message = 'Bu istek zaten Talepler\'de açık.';
+
+            return;
+        }
+        $support->openByOperator((int) $brandId, (int) auth()->id(), $subject, RequestKind::of($text) ?? 'wish', $text, 'whatsapp');
+        $this->message = 'Talep açıldı; marka sayfasında Müşteri paneli › Talepler\'de duruyor.';
     }
 
     /** The record of the open line (opened from the chat when it has none yet). */

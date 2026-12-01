@@ -15,6 +15,8 @@ use App\Models\User;
 use App\Models\WhatsAppConversation;
 use App\Models\WhatsAppMessage;
 use App\Models\WhatsAppWebhookReceipt;
+use App\Panel\Models\PanelTicket;
+use App\Panel\Support\PanelContext;
 use App\Services\Inbox\InboxItem;
 use App\Services\Inbox\InboxQueue;
 use App\Services\Marketing\AdLeads;
@@ -24,6 +26,7 @@ use App\Services\Sales\SalesLeads;
 use App\Services\Social\SocialInbox;
 use App\Services\WhatsApp\WhatsAppConnection;
 use App\Services\WhatsApp\WhatsAppIngestion;
+use App\Support\Inbox\RequestKind;
 use App\Support\OperatorMenu;
 use App\Support\Roles;
 use Carbon\CarbonImmutable;
@@ -162,6 +165,28 @@ final class InboxQueueTest extends TestCase
         $this->get('/gelen-kutusu?gorunum=adimlar&kayit=adim-'.$step->id)->assertOk()->assertSee('gecikti')->assertSee('Zeyrek Diş');
         $this->get('/gelen-kutusu?kayit=wa-'.$customerChat->id)->assertOk()->assertSee('Müşteri')->assertSee('Anlaşma')->assertSee('60.000 ₺');
         $this->get('/')->assertOk()->assertSee('Gelen kutusu');
+    }
+
+    public function test_what_a_customer_asks_in_the_chat_becomes_a_request_of_its_brand_once(): void
+    {
+        $customer = Customer::factory()->create(['name' => 'Avrupadent', 'status' => 'active', 'monthly_fee' => 60000]);
+        $brand = Brand::query()->create(['customer_id' => $customer->id, 'name' => 'Avrupadent']);
+        $chat = $this->chat('905004445566', 'Avrupadent Ofis', $customer->id, 1);
+        WhatsAppMessage::query()->create(['conversation_id' => $chat->id, 'message_id' => 'ask-1', 'direction' => 'incoming', 'message_type' => 'text',
+            'body' => 'Şu iki makaleyi siteye ekler misiniz', 'sent_at' => now()->subMinutes(20)]);
+        $prospect = $this->chat('905001112233', 'Dr. Ayşe');
+
+        $this->assertSame(['wish', 'problem', 'question', null], [RequestKind::of('Şu iki makaleyi siteye ekler misiniz'), RequestKind::of('Sitemiz açılmıyor, bakabilir misiniz?'),
+            RequestKind::of('Rapor ne zaman gelir?'), RequestKind::of('Teşekkürler, iyi çalışmalar')]);
+
+        $page = Livewire::test(InboxPage::class)->call('select', 'wa-'.$chat->id)->assertSeeHtml('data-inbox-ticket')->call('toTicket')->assertSee('Talep açıldı');
+        $ticket = app(PanelContext::class)->system(fn () => PanelTicket::query()->with('messages')->sole());
+        $this->assertSame([$brand->id, 'Şu iki makaleyi siteye ekler misiniz', 'wish', 'whatsapp', PanelTicket::OPEN], [$ticket->brand_id, $ticket->subject, $ticket->category, $ticket->origin, $ticket->status]);
+        $this->assertSame('Şu iki makaleyi siteye ekler misiniz', $ticket->messages[0]->body);
+        $page->call('select', 'wa-'.$chat->id)->call('toTicket')->assertSee('zaten Talepler');
+        $this->assertSame(1, app(PanelContext::class)->system(fn () => PanelTicket::query()->count()));
+
+        $page->call('select', 'wa-'.$prospect->id)->assertDontSeeHtml('data-inbox-ticket')->call('toTicket')->assertHasErrors('item');
     }
 
     public function test_a_message_whatsapp_did_not_share_owes_no_answer(): void

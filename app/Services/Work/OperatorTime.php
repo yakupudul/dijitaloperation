@@ -5,6 +5,7 @@ namespace App\Services\Work;
 use App\Models\Brand;
 use App\Models\User;
 use App\Models\WorkBatch;
+use App\Services\BrandSetup\BrandAutofill;
 use App\Support\SchemaState;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,10 @@ final class OperatorTime
 
     public static function record(User $user, ?int $brandId, bool $click): void
     {
+        // The automation account opens screens too (checks after a release); its minutes are not the operator's.
+        if ($user->email === BrandAutofill::SYSTEM_EMAIL) {
+            return;
+        }
         try {
             // No schema check on every click: a missing table fails inside its own savepoint and is reported.
             $now = now()->timezone(self::TZ);
@@ -52,7 +57,8 @@ final class OperatorTime
         $today = now()->timezone(self::TZ)->startOfDay();
         $from = $today->copy()->subDays(6)->toDateString();
         $before = $today->copy()->subDays(13)->toDateString();
-        $scope = fn ($q) => $q->when($user !== null, fn ($w) => $w->where('user_id', $user->id));
+        $machine = User::query()->where('email', BrandAutofill::SYSTEM_EMAIL)->value('id');
+        $scope = fn ($q) => $q->when($user !== null, fn ($w) => $w->where('user_id', $user->id))->when($machine !== null, fn ($w) => $w->where('user_id', '!=', $machine));
         $rows = DB::table('operator_activity')->where('day', '>=', $from)->tap($scope);
         // A minute spent on two brands' screens is one minute of the week, but counts for both brands.
         $minutes = DB::query()->fromSub(DB::table('operator_activity')->where('day', '>=', $from)->tap($scope)->select('user_id', 'day', 'minute')->distinct(), 'm')->count();

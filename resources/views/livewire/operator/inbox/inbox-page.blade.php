@@ -202,6 +202,10 @@
                     <div class="flex shrink-0 items-center gap-1" data-inbox-actions>
                         <button type="button" wire:click="done" wire:loading.attr="disabled" class="btn h-8 px-2.5 text-[13px]" title="{{ $selected->signal !== null ? 'Yapıldı: '.$selected->signal['done'] : 'Cevap verildi ya da adım yapıldı; listeden düşer, kaydın sonraki adımı kurulur.' }}" data-inbox-done>{{ $selected->signal !== null ? 'Yapıldı · '.$selected->signal['done'] : 'Yapıldı' }}</button>
                         <button type="button" wire:click="$toggle('laterOpen')" @class(['btn h-8 px-2.5 text-[13px]', 'ring-1 ring-gray-400' => $laterOpen]) data-inbox-later-toggle>Sonra</button>
+                        @if ($selected->fromCustomer)
+                            @php $asks = \App\Support\Inbox\RequestKind::of($selected->preview) !== null; @endphp
+                            <button type="button" wire:click="toTicket" wire:loading.attr="disabled" @class(['h-8 px-2.5 text-[13px]', 'btn-primary' => $asks, 'btn' => ! $asks]) title="{{ $asks ? 'Bu mesaj bir istek gibi görünüyor. Talepler\'e yazılır, takip oradan yapılır.' : 'Müşterinin son mesajı markasının Talepler\'ine yazılır.' }}" data-inbox-ticket>Talebe çevir</button>
+                        @endif
                         @unless ($selected->fromCustomer)
                             <button type="button" wire:click="irrelevant" wire:loading.attr="disabled" class="btn-quiet h-8 px-2 text-[13px] text-gray-500" title="Tedarikçi, iş arayan, reklam satan, yanlış numara. Yeniden yazarsa geri gelir." data-inbox-irrelevant>İlgisiz</button>
                         @endunless
