@@ -625,6 +625,23 @@ final class SalesPage extends Component
         ]];
     }
 
+    /**
+     * What the open offers are likely to bring: their sum times the share of priced cards that were won so far
+     * (the last 12 months; 30% until ten of them have closed).
+     *
+     * @return array{amount: int, rate: int, own: bool}
+     */
+    public static function expected(int $offerTotal): array
+    {
+        $closed = SalesLead::query()->relevant()->whereIn('stage', ['won', 'lost'])->whereIn('peak_stage', ['priced', 'thinking', 'won'])
+            ->where(fn ($q) => $q->where('won_at', '>=', now()->subYear())->orWhere('lost_at', '>=', now()->subYear()))->get(['stage', 'offer_amount'])
+            ->filter(fn (SalesLead $lead): bool => $lead->stage === 'won' || (int) $lead->offer_amount > 0);
+        $own = $closed->count() >= 10;
+        $rate = $own ? (int) round($closed->where('stage', 'won')->count() * 100 / $closed->count()) : 30;
+
+        return ['amount' => (int) round($offerTotal * $rate / 100, -2), 'rate' => $rate, 'own' => $own];
+    }
+
     /** "Yeni fırsat" on a customer row: the customer's sales record (made on first need) opens with the form. */
     public function opportunityFor(int $brandId, SalesLeads $leads): void
     {
@@ -906,6 +923,7 @@ final class SalesPage extends Component
             'customers' => (clone $active)->count(),
             'priced' => (clone $offers)->count(),
             'offer_total' => (int) (clone $offers)->sum('offer_amount'),
+            'offer_expected' => self::expected((int) (clone $offers)->sum('offer_amount')),
             'won_month' => SalesLead::query()->relevant()->where('stage', 'won')->where('won_at', '>=', now('Europe/Istanbul')->startOfMonth())->count(),
             'lost_month' => SalesLead::query()->relevant()->where('stage', 'lost')->where('lost_at', '>=', now('Europe/Istanbul')->startOfMonth())->count(),
         ];

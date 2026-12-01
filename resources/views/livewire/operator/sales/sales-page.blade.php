@@ -480,7 +480,7 @@
                 <div class="hero-panel grid-cols-3">
                     <div class="hero-tile hero-tile-accent"><span class="hero-label">Aylık gelir</span><span class="hero-value">{{ $n((int) $money['mrr']) }} ₺</span><span class="mt-2 text-xs opacity-75">{{ $n($money['customers']) }} aktif müşteri</span></div>
                     <div class="hero-tile"><span class="hero-label">Açık aday</span><span class="hero-value">{{ $n($openCount) }}</span><span class="mt-2 text-xs text-white/60">{{ $n($dueCount) }} bugün</span></div>
-                    <div class="hero-tile" data-sales-offer-tile><span class="hero-label">Teklifte bekleyen</span><span class="hero-value">{{ $money['offer_total'] > 0 ? $n($money['offer_total']).' ₺' : $n($money['priced']) }}</span><span class="mt-2 text-xs text-white/60">{{ $money['offer_total'] > 0 ? $n($money['priced']).' aday · aylık, karar bekliyor' : 'aday karar bekliyor' }}</span></div>
+                    <div class="hero-tile" data-sales-offer-tile><span class="hero-label">Teklifte bekleyen</span><span class="hero-value">{{ $money['offer_total'] > 0 ? $n($money['offer_total']).' ₺' : $n($money['priced']) }}</span><span class="mt-2 text-xs text-white/60">{{ $money['offer_total'] > 0 ? $n($money['priced']).' aday · aylık, karar bekliyor' : 'aday karar bekliyor' }}</span>@if ($money['offer_total'] > 0)<span class="mt-1 text-xs text-white/60" data-sales-offer-expected title="{{ $money['offer_expected']['own'] ? 'Son 12 ayda teklif verilen kartların kazanılma oranı' : 'Yeterli kapanmış teklif olunca kendi oranınla hesaplanır' }}">beklenen {{ $n($money['offer_expected']['amount']) }} ₺ (%{{ $money['offer_expected']['rate'] }})</span>@endif</div>
                 </div>
             @endif
 

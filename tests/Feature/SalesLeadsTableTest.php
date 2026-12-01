@@ -155,7 +155,7 @@ class SalesLeadsTableTest extends TestCase
 
         $page = Livewire::test(SalesPage::class)->set('tab', 'adaylar')->set('view', 'teklif');
         $this->assertSame(18000, $page->viewData('offerTotal'));
-        Livewire::test(SalesPage::class)->set('tab', 'sonuclar')->assertSee('Teklifte bekleyen')->assertSee('18.000 ₺');
+        Livewire::test(SalesPage::class)->set('tab', 'sonuclar')->assertSee('Teklifte bekleyen')->assertSee('18.000 ₺')->assertSee('beklenen 5.400 ₺ (%30)');
     }
 
     public function test_a_card_without_a_name_takes_the_name_we_greeted_them_with(): void
