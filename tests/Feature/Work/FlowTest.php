@@ -121,20 +121,35 @@ final class FlowTest extends SiteTestCase
             'channel' => ExternalWriteAction::CHANNEL_GOOGLE_ADS, 'action' => ExternalWriteAction::ACTION_NEGATIVE_LIST_ADD, 'digital_asset_id' => $this->site->id,
             'brand_id' => $this->brand->id, 'status' => 'failed', 'error' => 'x', 'request_payload' => [], 'requested_by' => $this->admin->id, 'finished_at' => now(),
         ]);
+        $profile = $this->suggestion('Açıklama', ['seo_description' => 'Yeni açıklama']);
+        $blocked = [];
+        foreach ([1, 2] as $n) {
+            $blocked[] = ExternalWriteAction::query()->create([
+                'channel' => ExternalWriteAction::CHANNEL_WORDPRESS, 'action' => ExternalWriteAction::ACTION_PROFILE_FIELDS, 'digital_asset_id' => $this->site->id,
+                'brand_id' => $this->brand->id, 'suggestion_id' => $profile->id, 'status' => 'failed', 'error' => 'Request 48213'.$n.' failed: 403 PERMISSION_DENIED for accounts/1',
+                'request_payload' => [], 'requested_by' => $this->admin->id, 'finished_at' => now(),
+            ]);
+        }
+        $causes = app(FlowRetry::class)->causes();
+        $this->assertSame([2, true, 'Panorama Ankara'], [$causes[0]['count'], $causes[0]['access'], $causes[0]['brand']], 'the same reason on a brand is one line');
+        $this->assertSame([1, false, 'Site 30 sn içinde yanıt vermedi'], [$causes[1]['count'], $causes[1]['access'], $causes[1]['reason']]);
+        Livewire::actingAs($this->admin)->test(FlowLive::class)->assertSee('Önce erişim gerekli');
+
         $feed = app(FlowFeed::class);
         $row = $feed->rows()->firstWhere('key', 'writes:site_fix|'.$this->brand->id);
         $this->assertSame('err', $row['state']);
         $this->assertSame('Panorama Ankara · MoxDOP', $row['who']);
         $this->assertSame('Site 30 sn içinde yanıt vermedi', $feed->detail($row['key'])['items'][0]['line']);
-        $this->assertSame(2, $feed->counts()['err']);
+        $this->assertSame(4, $feed->counts()['err']);
 
         $result = app(FlowRetry::class)->retry($this->admin);
 
-        $this->assertSame(1, $result['sent']);
+        $this->assertSame([1, 2], [$result['sent'], $result['left']], 'a write that lacks an access is not sent again');
+        $this->assertNull($blocked[0]->fresh()->retried_at);
         $this->assertNotNull($failed->fresh()->retried_at);
         $this->assertNull($ads->fresh()->retried_at, 'Google Ads writes are off: nothing goes again');
         $this->assertSame(1, ExternalWriteAction::query()->where('suggestion_id', $fields->id)->where('status', 'queued')->count(), 'approved again on the desk, checks included');
-        $this->assertSame(1, $feed->counts()['err']);
+        $this->assertSame(3, $feed->counts()['err']);
     }
 
     public function test_claude_queue_work_is_one_row_per_operation_and_brand(): void

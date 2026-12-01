@@ -41,6 +41,17 @@
                 <button type="button" wire:click="retryAll" wire:loading.attr="disabled" class="btn" data-flow-retry-all>Hatalıları yeniden dene</button>
             @endif
         </div>
+        @if ($causes !== [])
+            <div class="card mb-3" data-flow-causes>
+                @foreach ($causes as $cause)
+                    <div class="flex flex-col gap-1 border-t border-gray-200 px-4 py-3 first:border-t-0 md:flex-row md:items-baseline md:gap-4 dark:border-gray-800" data-flow-cause data-access="{{ $cause['access'] ? '1' : '0' }}">
+                        <span class="shrink-0 text-sm font-medium tabular-nums text-gray-900 md:w-44 dark:text-white">{{ $cause['count'] }} iş{{ $cause['brand'] ? ' · '.$cause['brand'] : '' }}</span>
+                        <span class="min-w-0 flex-1 text-sm text-gray-600 dark:text-gray-300">{{ $cause['reason'] }}</span>
+                        @if ($cause['access'])<span class="shrink-0 text-[13px] font-medium text-error-600">Önce erişim gerekli; yeniden denemek işe yaramaz</span>@endif
+                    </div>
+                @endforeach
+            </div>
+        @endif
         @if ($message !== '')
             <p class="mb-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-300" data-flow-message>{{ $message }}</p>
         @endif

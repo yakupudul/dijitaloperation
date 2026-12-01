@@ -3,6 +3,7 @@
 namespace App\Services\Work;
 
 use App\Jobs\SendReadyContentJob;
+use App\Models\Brand;
 use App\Models\ExternalWriteAction;
 use App\Models\GbpQueuedPost;
 use App\Models\User;
@@ -34,8 +35,39 @@ final class FlowRetry
     {
         $writes = $this->failedWrites($key);
         $deskIds = $this->batchFailureIds($key);
+        // Sending again does not grant an access: those wait for the access, whichever button was pressed.
+        [$blocked, $writes] = $writes->partition(fn (ExternalWriteAction $write): bool => self::isAccessError((string) $write->error));
+        $result = $this->send($user, $writes->values(), $deskIds);
 
-        return $this->send($user, $writes, $deskIds);
+        return ['sent' => $result['sent'], 'left' => $result['left'] + $blocked->count()];
+    }
+
+    /** An error that only a granted access or a new sign-in ends. */
+    public static function isAccessError(string $error): bool
+    {
+        return preg_match('/\b(401|403)\b|permission[_ ]denied|insufficient (permission|authentication|scope)|unauthori[sz]ed|invalid_grant|forbidden|access[_ ]denied|yetki(si)? (yok|verilme)|erişim (yok|izni|reddedildi)|oturum(un)? süresi/iu', $error) === 1;
+    }
+
+    /**
+     * Today's open failures by cause: the same reason on the same brand is one line, the largest first.
+     *
+     * @return list<array{count: int, reason: string, brand: ?string, access: bool}>
+     */
+    public function causes(): array
+    {
+        $groups = [];
+        $writes = $this->failedWrites(null);
+        $names = Brand::query()->whereIn('id', $writes->pluck('brand_id')->filter()->unique())->pluck('name', 'id');
+        foreach ($writes as $write) {
+            $reason = trim((string) preg_replace('/\s+/u', ' ', (string) preg_replace('/https?:\/\/\S+|\b\d{4,}\b/u', '…', (string) $write->error)));
+            $reason = $reason !== '' ? mb_substr($reason, 0, 160) : 'Neden yazılmamış';
+            $key = (int) $write->brand_id.'|'.mb_strtolower($reason);
+            $groups[$key] ??= ['count' => 0, 'reason' => $reason, 'brand' => $names[$write->brand_id] ?? null, 'access' => self::isAccessError((string) $write->error)];
+            $groups[$key]['count']++;
+        }
+        usort($groups, fn (array $a, array $b): int => [$b['count'], $a['reason']] <=> [$a['count'], $b['reason']]);
+
+        return array_slice($groups, 0, 6);
     }
 
     /**

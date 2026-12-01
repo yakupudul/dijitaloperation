@@ -62,6 +62,7 @@ final class FlowLive extends Component
             'counts' => $counts,
             'rows' => $rows,
             'detail' => $this->opened !== '' ? $feed->detail($this->opened) : null,
+            'causes' => ($counts['err'] ?? 0) > 0 ? rescue(fn (): array => app(FlowRetry::class)->causes(), [], false) : [],
             'busy' => $counts['run'] > 0 || $counts['queue'] > 0,
             'isAdmin' => (bool) auth()->user()?->hasRole(Roles::ADMIN),
         ]);
