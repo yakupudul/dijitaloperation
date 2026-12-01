@@ -6,10 +6,10 @@ use App\Models\Brand;
 use App\Models\DigitalAsset;
 use App\Models\ExternalWriteAction;
 use App\Models\Reminder;
-use App\Services\DataStatus\DataStatus;
 use App\Services\Repair\RepairDesk;
 use App\Services\Work\FlowFeed;
 use App\Support\Roles;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Throwable;
@@ -140,13 +140,19 @@ final class BrandWorkplace
             $query = ExternalWriteAction::query()->where('brand_id', $brand->id)->whereIn('status', ['succeeded', 'partial'])
                 ->where('updated_at', '>=', now()->subDays(self::DONE_DAYS));
             $total = (clone $query)->count();
-            $items = $query->orderByDesc('updated_at')->limit(self::DONE_LIMIT)->get()->map(fn (ExternalWriteAction $write): array => [
-                'id' => (int) $write->id,
-                'at' => (string) $write->updated_at?->timezone('Europe/Istanbul')->format('d.m H:i'),
-                'label' => RepairDesk::WRITE_LABELS[$write->action] ?? 'İş',
-                'subject' => FlowFeed::writeSubject($write),
-                'undoable' => $write->isUndoable(),
-            ])->all();
+            $items = $query->orderByDesc('updated_at')->limit(self::DONE_LIMIT)->get()->map(function (ExternalWriteAction $write): array {
+                $label = RepairDesk::WRITE_LABELS[$write->action] ?? 'İş';
+                $subject = FlowFeed::writeSubject($write);
+
+                return [
+                    'id' => (int) $write->id,
+                    'at' => (string) $write->updated_at?->timezone('Europe/Istanbul')->format('d.m H:i'),
+                    'label' => $label,
+                    // A write that names nothing of its own is not said twice.
+                    'subject' => $subject === $label ? '' : $subject,
+                    'undoable' => $write->isUndoable(),
+                ];
+            })->all();
 
             return ['items' => $items, 'more' => max(0, $total - count($items)), 'flow_url' => $flow];
         } catch (Throwable $error) {
@@ -179,7 +185,7 @@ final class BrandWorkplace
     }
 
     /** Open jobs of the operator: tasks not ticked, and questions (asks) not answered. */
-    public static function openReminders(): \Illuminate\Database\Eloquent\Builder
+    public static function openReminders(): Builder
     {
         return Reminder::query()->where('kind', 'task')->whereNull('done_at')->where('repeat', 'none');
     }

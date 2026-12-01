@@ -498,7 +498,7 @@ final class FlowFeed
     {
         $url = (string) ($suggestion?->page?->url ?? data_get($write->request_payload, 'changes.0.url') ?? data_get($write->request_payload, 'url') ?? '');
         $path = $url !== '' ? (string) (parse_url($url, PHP_URL_PATH) ?: $url) : '';
-        $title = (string) ($suggestion?->title ?? data_get($write->request_payload, 'title') ?? data_get($write->request_payload, 'post.summary') ?? '');
+        $title = (string) ($suggestion?->title ?? data_get($write->request_payload, 'title') ?? data_get($write->request_payload, 'label') ?? data_get($write->request_payload, 'post.summary') ?? '');
 
         return Str::limit(trim($path !== '' ? $path : ($title !== '' ? $title : (RepairDesk::WRITE_LABELS[$write->action] ?? $write->action))), 90);
     }
