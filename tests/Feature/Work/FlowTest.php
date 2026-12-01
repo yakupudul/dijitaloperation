@@ -222,6 +222,10 @@ final class FlowTest extends SiteTestCase
         $this->suggestion('Ölçüldü', ['seo_title' => 'y'], ['status' => Suggestion::APPLIED, 'measured_at' => now(), 'outcome' => ['verdict' => 'won']]);
         $this->suggestion('Meta bulgusu', [], ['channel' => 'meta', 'action_type' => 'meta_creative']);
 
+        $this->assertSame('218 tespit çözüm bekliyor', FlowFeed::stuck(['tespit' => 218, 'cozum' => 0, 'is' => 0]));
+        $this->assertSame('1.292 iş hazır, kararını bekliyor', FlowFeed::stuck(['tespit' => 40, 'cozum' => 1292, 'is' => 600]));
+        $this->assertNull(FlowFeed::stuck(['tespit' => 12, 'cozum' => 3, 'is' => 0]), 'a handful is not a jam');
+        $this->assertNull(FlowFeed::stuck(['tespit' => 30, 'cozum' => 10, 'is' => 45]), 'more was written than waits');
         $stages = app(FlowFeed::class)->stages();
 
         $this->assertSame(['web', 'gbp', 'google_ads', 'meta'], array_keys($stages));

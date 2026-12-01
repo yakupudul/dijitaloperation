@@ -30,6 +30,9 @@
                                     @if (in_array($channel, ['google_ads', 'meta'], true))
                                         <span class="block text-xs font-normal text-gray-500">Yazma kapalı; öneri ve elle yapılacak iş</span>
                                     @endif
+                                    @if (($stuck = \App\Services\Work\FlowFeed::stuck($stages[$channel] ?? [])) !== null)
+                                        <span class="block text-xs font-normal text-warning-700 dark:text-warning-300" data-flow-stuck>{{ $stuck }}</span>
+                                    @endif
                                 </td>
                                 @foreach ($stageLabels as $stage => $label)
                                     <td class="text-right tabular-nums {{ ($stages[$channel][$stage] ?? 0) === 0 ? 'text-gray-400' : 'text-gray-900 dark:text-white' }}">{{ $n($stages[$channel][$stage] ?? 0) }}</td>

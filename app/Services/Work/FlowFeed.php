@@ -103,6 +103,28 @@ final class FlowFeed
         return $batch->isOpen() && $batch->updated_at !== null && $batch->updated_at->lt(now()->subMinutes(WorkBatches::STALE_MINUTES));
     }
 
+    /** A channel's waiting step gets a line of its own from this many jobs on. */
+    public const int STUCK_FROM = 20;
+
+    /**
+     * Where a channel's work waits: the fuller of its two waiting steps (found and not prepared, prepared and not
+     * decided), when it holds at least STUCK_FROM jobs and more than what was written in the same two weeks.
+     *
+     * @param  array<string, int>  $row  stage => count
+     */
+    public static function stuck(array $row): ?string
+    {
+        $found = (int) ($row[WorkStage::FOUND] ?? 0);
+        $ready = (int) ($row[WorkStage::SOLUTION] ?? 0);
+        [$stage, $count] = $ready >= $found ? [WorkStage::SOLUTION, $ready] : [WorkStage::FOUND, $found];
+        if ($count < self::STUCK_FROM || $count <= (int) ($row[WorkStage::WORK] ?? 0)) {
+            return null;
+        }
+        $n = number_format($count, 0, ',', '.');
+
+        return $stage === WorkStage::SOLUTION ? $n.' iş hazır, kararını bekliyor' : $n.' tespit çözüm bekliyor';
+    }
+
     /**
      * Tek iş yapısı (Aşama 4): the work of the four channels in the same five stages, cached a few minutes. Tespit =
      * open findings, Çözüm = prepared and waiting for a decision, İş = written in the last two weeks (or on the way),
