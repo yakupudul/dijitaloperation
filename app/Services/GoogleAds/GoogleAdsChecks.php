@@ -9,6 +9,7 @@ use App\Models\Page;
 use App\Services\Advisor\GoogleAds\GoogleAdsAdvisorInputCollector;
 use App\Services\Advisor\GoogleAds\GoogleAdsAdvisorRuleEngine;
 use App\Services\SeoTasks\SeoText;
+use App\Services\Site\Backlinks\LinkDesk;
 use App\Support\SchemaState;
 
 /**
@@ -415,6 +416,10 @@ final class GoogleAdsChecks
             return $this->result('policy', 'pass', count($withStatus).' reklamın onayı sorunsuz.');
         }
         $disapproved = count(array_filter($evidence, fn (array $e): bool => $e['onay'] === 'Reddedildi'));
+        // Health ads run with a limited approval as a rule; it is said, not raised as a problem. A refused ad is.
+        if ($disapproved === 0 && $asset->brand !== null && LinkDesk::isHealth($asset->brand)) {
+            return $this->result('policy', 'pass', count($evidence).' etkin reklamın onayı sınırlı; sağlık reklamlarında beklenen durum. Reddedilen reklam yok.', 3, array_slice($evidence, 0, 20));
+        }
 
         return $this->result('policy', 'fail', $disapproved > 0 ? $disapproved.' etkin reklam reddedildi.' : count($evidence).' etkin reklamın onayı sınırlı.',
             $disapproved > 0 ? 1 : 2, array_slice($evidence, 0, 20), 'Google Ads’te politika nedenini okuyup metni düzeltin.');

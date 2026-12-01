@@ -217,6 +217,13 @@ final class GoogleAdsScreenTest extends TestCase
         $this->assertSame('fail', $checks['landing']['state']);
         $this->assertSame('https://baska.test/kampanya', $checks['landing']['evidence'][0]['url']);
         $this->assertSame('fail', $checks['policy']['state']);
+        // A limited approval is the usual state of a health ad: said, not raised.
+        foreach (DB::table('google_ads_ad_daily')->get(['id', 'metadata']) as $ad) {
+            DB::table('google_ads_ad_daily')->where('id', $ad->id)->update(['metadata' => str_replace('"DISAPPROVED"', '"APPROVED_LIMITED"', (string) $ad->metadata)]);
+        }
+        $limited = $this->checks()['policy'];
+        $this->assertSame('pass', $limited['state']);
+        $this->assertStringContainsString('sağlık reklamlarında beklenen durum', $limited['reason']);
         $this->assertSame('fail', $checks['service_campaign']['state']);
         $this->assertStringContainsString('Zirkonyum Kaplama', $checks['service_campaign']['reason']);
         $this->assertSame(3, $checks['service_campaign']['priority'], 'a missing service campaign is a plan, not an emergency');
