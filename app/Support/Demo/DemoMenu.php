@@ -100,6 +100,7 @@ final class DemoMenu
                     $child($tr ? 'MCP anahtarları' : 'MCP keys', 'operator.settings.mcp', $tr ? 'Makine' : 'Machine'),
                     $child($tr ? 'Güvenlik karnesi' : 'Security card', 'operator.settings.security', $tr ? 'Makine' : 'Machine'),
                     $child($tr ? 'Sistem' : 'System', 'operator.settings.system-health', $tr ? 'Makine' : 'Machine'),
+                    $child($tr ? 'Kendiliğinden olanlar' : 'Automatic', 'operator.automatic', $tr ? 'Kurallar' : 'Rules'),
                     $child($tr ? 'Zamanlanmış işler' : 'Scheduled jobs', 'operator.settings.jobs', $tr ? 'Makine' : 'Machine'),
                     $child($tr ? 'Değişiklik kaydı' : 'Change log', 'operator.settings.changes', $tr ? 'Makine' : 'Machine'),
                     $child($tr ? 'Geliştirme havuzu' : 'Improvements', 'operator.settings.improvements', $tr ? 'Makine' : 'Machine'),
