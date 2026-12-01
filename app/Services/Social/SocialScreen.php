@@ -2,6 +2,7 @@
 
 namespace App\Services\Social;
 
+use App\Models\SalesLead;
 use App\Models\SocialAccount;
 use App\Models\SocialPost;
 use App\Models\SocialPostTarget;
@@ -23,6 +24,9 @@ final class SocialScreen
 
     /** Days of ready content under which a channel's stock bar turns red. */
     public const int STOCK_LOW = 14;
+
+    /** Sales record sources that are social. */
+    public const array LEAD_SOURCES = ['instagram', 'facebook', 'linkedin', 'threads', 'youtube'];
 
     public const array CHANNELS = [
         SocialAccount::INSTAGRAM => 'Instagram', SocialAccount::FACEBOOK => 'Facebook',
@@ -305,6 +309,7 @@ final class SocialScreen
 
         return [
             'days' => $days,
+            'sales' => rescue(fn (): array => $this->sales($days), ['talks' => 0, 'leads' => 0, 'offers' => 0, 'customers' => 0], false),
             'channels' => $channels,
             'instagram' => [
                 'reach' => $sum('reach'), 'views' => $sum('views'), 'likes' => $sum('likes'), 'comments' => $sum('comments'), 'saved' => $sum('saved'), 'shares' => $sum('shares'),
@@ -312,6 +317,25 @@ final class SocialScreen
             ],
             'top' => $ig->filter(fn (SocialPostTarget $t): bool => $t->post !== null && isset($t->insights['reach']))
                 ->sortByDesc(fn (SocialPostTarget $t): int => (int) $t->insights['reach'])->take(5)->values(),
+        ];
+    }
+
+    /**
+     * What social brought to the sales line in the period: people who wrote in a message, records opened from a social
+     * source, those with a real offer and those who became customers.
+     *
+     * @return array{talks: int, leads: int, offers: int, customers: int}
+     */
+    public function sales(int $days): array
+    {
+        $since = now()->subDays($days);
+        $leads = SalesLead::query()->whereIn('source', self::LEAD_SOURCES)->where('created_at', '>=', $since);
+
+        return [
+            'talks' => SocialThread::query()->where('kind', 'dm')->where('last_in_at', '>=', $since)->count(),
+            'leads' => (clone $leads)->count(),
+            'offers' => (clone $leads)->realOffers()->count(),
+            'customers' => (clone $leads)->where('lifecycle', 'customer')->count(),
         ];
     }
 

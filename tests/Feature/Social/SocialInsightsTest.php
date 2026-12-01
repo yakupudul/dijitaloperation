@@ -5,6 +5,7 @@ namespace Tests\Feature\Social;
 use App\Models\SocialAccount;
 use App\Models\SocialPost;
 use App\Models\SocialPostTarget;
+use App\Services\Sales\SalesLeads;
 use App\Services\Social\SocialInsights;
 use App\Services\Social\SocialPublisher;
 use App\Services\Social\SocialScreen;
@@ -92,6 +93,12 @@ final class SocialInsightsTest extends TestCase
         $this->assertSame(310, $channels['linkedin']['views']);
         $this->assertTrue($channels['threads']['measured']);
         $this->assertFalse($channels['linkedin_me']['measured']);
+
+        $fromSocial = app(SalesLeads::class)->quickAdd(['name' => 'Dr. Ayşe', 'source' => 'instagram']);
+        $fromSocial->forceFill(['offer_amount' => 14000, 'offer_confirmed' => true])->save();
+        app(SalesLeads::class)->quickAdd(['name' => 'Web formu', 'source' => 'other']);
+        $this->assertSame(['talks' => 0, 'leads' => 1, 'offers' => 1, 'customers' => 0], app(SocialScreen::class)->sales(7));
+        $this->assertSame(1, app(SocialScreen::class)->results(7)['sales']['leads']);
     }
 
     public function test_instagram_captions_keep_only_the_first_five_hashtags(): void

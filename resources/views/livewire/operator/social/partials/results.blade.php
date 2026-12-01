@@ -10,6 +10,15 @@
         <button type="button" wire:click="$set('period', 28)" @class(['btn', 'border-second bg-second-soft text-second' => $period === 28])>28 gün</button>
     </span>
 </div>
+@if (isset($results['sales']))
+    @php $sl = $results['sales']; @endphp
+    <p class="mt-3 text-sm text-gray-800 dark:text-gray-200" data-social-sales>
+        Sosyalden satışa: <span class="font-semibold tabular-nums">{{ $n($sl['talks']) }}</span> konuşma,
+        <span class="font-semibold tabular-nums">{{ $n($sl['leads']) }}</span> aday,
+        <span class="font-semibold tabular-nums">{{ $n($sl['offers']) }}</span> teklif,
+        <span class="font-semibold tabular-nums">{{ $n($sl['customers']) }}</span> müşteri.
+    </p>
+@endif
 <div class="metric-strip grid-cols-2 lg:grid-cols-5" data-social-results>
     @foreach ($results['channels'] as $c)
         <div class="bg-white p-4 dark:bg-gray-900">
