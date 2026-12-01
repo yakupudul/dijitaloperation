@@ -98,6 +98,9 @@
                         <span @class(['text-[13px] font-medium', 'text-error-600' => $due->toDateString() < $today, 'text-gray-900 dark:text-white' => $due->toDateString() >= $today])>{{ $due->toDateString() === $today ? 'Bugün' : ($due->toDateString() < $today ? $due->format('d.m').' tarihinden kaldı' : $due->locale('tr')->isoFormat('D MMM dddd')) }}</span>
                     @endif
                 </div>
+                @if ($lead->no_contact_at !== null)
+                    <p class="mt-3 text-sm font-medium text-error-600" data-lead-no-contact>{{ \App\Services\Sales\NoContact::NOTE }} {{ $lead->no_contact_at->timezone('Europe/Istanbul')->format('d.m.Y') }} tarihinde yazdı; yeni bir şey sorarsa bu satır kalkar.</p>
+                @endif
                 @if ($lead->isOpen())
                     <form wire:submit="saveNextStep" class="mt-3 flex flex-wrap items-end gap-2">
                         <label class="block min-w-56 flex-1 text-xs text-gray-500">Ne yapacaksın<input wire:model="nextStep" type="text" placeholder="İlk mesaj, 2. gün takibi, arama…" class="mt-1 {{ $input }}" /></label>

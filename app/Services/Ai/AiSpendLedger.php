@@ -5,7 +5,6 @@ namespace App\Services\Ai;
 use App\Models\AiTask;
 use App\Services\AiTasks\AiWorkers;
 use App\Support\SchemaState;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Tek AI harcama defteri: the month's paid AI in one number. Two books existed side by side and never met: what the
@@ -30,7 +29,7 @@ final class AiSpendLedger
 
         return [
             'queue_try' => round($queue, 2), 'calls_try' => $calls, 'total_try' => $total, 'total_usd' => $rate > 0 ? round($total / $rate, 2) : 0.0,
-            'subscription_jobs' => SchemaState::hasColumn('ai_tasks', 'done_by') ? (int) DB::table('ai_tasks')->where('status', AiTask::DONE)->where('completed_at', '>=', $since)
+            'subscription_jobs' => SchemaState::hasColumn('ai_tasks', 'done_by') ? (int) AiTask::query()->where('status', AiTask::DONE)->where('completed_at', '>=', $since)
                 ->where(fn ($q) => $q->where('done_by', 'like', AiWorkers::CLAUDE_MCP.'%')->orWhere('done_by', 'like', AiWorkers::CHATGPT_MCP.'%'))->count() : 0,
             'usd_try' => $rate,
         ];

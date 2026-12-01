@@ -8,6 +8,7 @@ use App\Models\DigitalAsset;
 use App\Services\Compliance\ForbiddenTerms;
 use App\Services\Site\ContentPlanner;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -34,8 +35,10 @@ final class BrandRules
     {
         return $this->cache[$brand->id] ??= [
             'forbidden' => ForbiddenTerms::forBrand($brand)->phrases(),
-            'languages' => DigitalAsset::query()->where('brand_id', $brand->id)->where('type', 'website')->where('status', DigitalAssetStatus::Active)->get()
-                ->map(fn (DigitalAsset $site): string => ContentPlanner::mainLanguage($site))->unique()->values()->all(),
+            // A site's language does not change within the day; the brand page asks on every render.
+            'languages' => Cache::remember('brand-rules.languages.'.$brand->id, now()->addHours(6), fn (): array => DigitalAsset::query()
+                ->where('brand_id', $brand->id)->where('type', 'website')->where('status', DigitalAssetStatus::Active)->get()
+                ->map(fn (DigitalAsset $site): string => ContentPlanner::mainLanguage($site))->unique()->values()->all()),
         ];
     }
 

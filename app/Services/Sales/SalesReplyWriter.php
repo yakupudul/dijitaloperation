@@ -58,6 +58,11 @@ final class SalesReplyWriter
 
             return $this->store($lead, $answer);
         }
+        if (app(NoContact::class)->check($lead)) {
+            $lead->forceFill(['draft_status' => null, 'draft_note' => null])->save();
+
+            return false;
+        }
         $payload = $this->payload($lead);
         if ($this->subscription->takesOver()) {
             return $this->wait($lead, $payload);

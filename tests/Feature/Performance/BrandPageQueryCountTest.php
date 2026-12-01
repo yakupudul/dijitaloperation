@@ -109,7 +109,9 @@ final class BrandPageQueryCountTest extends TestCase
         $this->assertSame($before['warm'], $after['warm'], 'warm KPI cache: a website adds no queries');
         // Cold: its two bindings (Search Console, GA4) once, its last Search Console day once, its totals (current +
         // previous period × Search Console + GA4) once. Before this change bindings and last day were read twice (14).
-        $this->assertLessThanOrEqual(7, $after['cold'] - $before['cold'], 'cold KPI cache: one window + totals per website');
+        // The brand's rule line names the site's language: read once (at most 5 queries on a site without a marked
+        // home page) and kept for six hours, so only the cold render pays for it.
+        $this->assertLessThanOrEqual(12, $after['cold'] - $before['cold'], 'cold KPI cache: one window + totals per website, and the site language once');
 
         $kpis = collect($this->panel()->viewData('kpis'))->keyBy('key');
         $this->assertSame(['60', 100], [$kpis['organic_clicks']['value'], $kpis['organic_clicks']['delta']]);
