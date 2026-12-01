@@ -8,6 +8,8 @@ use App\Livewire\Demo\Concerns\InteractsWithDemoPeriod;
 use App\Livewire\Demo\Portfolio\CustomersIndex;
 use App\Livewire\Operator\Workspace\BrandDossierTab;
 use App\Livewire\Operator\Workspace\BrandScorecardTab;
+use App\Models\Agreement;
+use App\Models\AgreementPayment;
 use App\Models\Brand;
 use App\Models\BrandConversionSource;
 use App\Models\BrandIntelligenceContext;
@@ -22,7 +24,10 @@ use App\Models\Reminder;
 use App\Models\ResourceAutomation;
 use App\Models\Suggestion;
 use App\Models\User;
+use App\Panel\Models\PanelDocument;
+use App\Panel\Models\PanelTicket;
 use App\Panel\Support\OperatorAccess;
+use App\Panel\Support\PanelContext;
 use App\Services\Access\Departure;
 use App\Services\Ads\SupersededAdAccounts;
 use App\Services\Brand\BrandDossier;
@@ -581,6 +586,7 @@ class BrandShow extends Component
         return view('livewire.operator.portfolio.brand-show', [
             ...$this->header($brand),
             'tabs' => $this->tabs(),
+            'tabCounts' => $this->panelTabs() !== [] ? $this->tabCounts($brand) : [],
             'channelComponent' => isset(self::CHANNEL_TABS[$this->tab]) ? self::CHANNEL_TABS[$this->tab][1] : null,
             'checklist' => $checklist,
             'isAdmin' => (bool) auth()->user()?->hasRole(Roles::ADMIN),
@@ -674,6 +680,26 @@ class BrandShow extends Component
         $user = auth()->user();
 
         return $user instanceof User && OperatorAccess::allowsSection($user, 'client_panel') ? self::PANEL_TABS : [];
+    }
+
+    /**
+     * What waits behind the customer tabs, so an empty one is not opened to find it empty: open requests, files and
+     * payments past their day. Kept for five minutes.
+     *
+     * @return array<string, int>
+     */
+    private function tabCounts(Brand $brand): array
+    {
+        return rescue(fn (): array => Cache::remember('brand.tab-counts.'.$brand->id, now()->addMinutes(5), function () use ($brand): array {
+            $panel = app(PanelContext::class);
+
+            return array_filter([
+                'talepler' => (int) $panel->system(fn () => PanelTicket::query()->where('brand_id', $brand->id)->where('status', PanelTicket::OPEN)->count()),
+                'dosyalar' => (int) $panel->system(fn () => PanelDocument::query()->where('brand_id', $brand->id)->count()),
+                'finans' => (int) AgreementPayment::query()->whereIn('agreement_id', Agreement::query()->where('brand_id', $brand->id)->select('id'))
+                    ->whereNull('paid_on')->whereDate('due_on', '<', now('Europe/Istanbul')->toDateString())->count(),
+            ]);
+        }), [], false);
     }
 
     /** @return array<string, mixed> header data shared by every tab */

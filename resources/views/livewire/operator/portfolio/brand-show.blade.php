@@ -57,7 +57,7 @@
         {{-- Admin audit 2026-11-07 (T1): one flat row, every view one click away (Genel · Varlıklar · Hizmetler · Strateji · Epikriz · Ayarlar). --}}
         <nav class="no-scrollbar -mb-px flex gap-1 overflow-x-auto border-b border-gray-200 dark:border-gray-800" role="tablist" aria-label="Marka sayfası" data-brand-tabs>
             @foreach ($tabs as $key => $label)
-                <button type="button" role="tab" wire:click="setTab('{{ $key }}')" data-tab="{{ $key }}" @if ($key === 'ayarlar') data-brand-settings-link @endif aria-selected="{{ $tab === $key ? 'true' : 'false' }}" @if ($tab === $key) aria-current="page" @endif @class(['tab', 'tab-active' => $tab === $key])>{{ $label }}</button>
+                <button type="button" role="tab" wire:click="setTab('{{ $key }}')" data-tab="{{ $key }}" @if ($key === 'ayarlar') data-brand-settings-link @endif aria-selected="{{ $tab === $key ? 'true' : 'false' }}" @if ($tab === $key) aria-current="page" @endif @class(['tab', 'tab-active' => $tab === $key])>{{ $label }}@if (($tabCounts[$key] ?? 0) > 0)<span class="menu-count ml-1.5 inline-grid align-middle" data-tab-count="{{ $key }}">{{ $tabCounts[$key] }}</span>@endif</button>
             @endforeach
         </nav>
     </header>

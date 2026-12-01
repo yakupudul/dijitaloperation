@@ -4,6 +4,7 @@ namespace Tests\Feature\Panel;
 
 use App\Livewire\Operator\Panel\PanelTodayCard;
 use App\Livewire\Operator\Portfolio\BrandPanelTab;
+use App\Livewire\Operator\Portfolio\BrandShow;
 use App\Livewire\Panel\SupportPage;
 use App\Models\BrandSession;
 use App\Models\FinanceDocument;
@@ -58,6 +59,10 @@ class BrandPanelTabTest extends PanelTestCase
         // Another brand's page never opens it.
         Livewire::test(BrandPanelTab::class, ['brandId' => $this->brandB->id, 'view' => 'talepler'])->assertDontSee('Saatler güncellensin')
             ->set('ticketId', $ticket->id)->set('reply', 'x')->call('send')->assertNotFound();
+        // The tab row says what waits behind a customer tab; an empty tab carries no number.
+        Livewire::test(BrandShow::class, ['brand' => (string) $this->brandA->id])
+            ->assertSeeHtml('data-tab-count="dosyalar">1<')->assertDontSeeHtml('data-tab-count="talepler"');
+        Livewire::test(BrandShow::class, ['brand' => (string) $this->brandB->id])->assertDontSeeHtml('data-tab-count');
     }
 
     public function test_a_report_reaches_the_panel_only_when_published_and_without_the_lines_left_out(): void
