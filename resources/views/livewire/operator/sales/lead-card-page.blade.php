@@ -347,7 +347,16 @@
                             <span @class(['row-icon text-sm', 'bg-accent-soft text-accent-ink border-transparent' => $out, 'bg-gray-900 text-white dark:bg-white dark:text-gray-900 border-transparent' => $in])>{{ $kindIcon[$kind] ?? '·' }}</span>
                             <div class="min-w-0 flex-1">
                                 <p class="text-xs text-gray-500"><span class="font-medium text-gray-700 dark:text-gray-300">{{ $in ? ($lead->title()) : ($out ? 'Sen' : (SalesLeadEvent::KINDS[$kind] ?? $kind)) }}</span> · {{ $row['at']->timezone('Europe/Istanbul')->format('d.m.Y H:i') }}@if (! empty($row['meta']['whatsapp'])) · WhatsApp @endif</p>
-                                <p class="mt-0.5 whitespace-pre-wrap text-sm text-gray-800 dark:text-gray-200">{{ $row['body'] !== '' ? $row['body'] : '(ek: '.($row['meta']['type'] ?? 'dosya').')' }}</p>
+                                @php $covered = \App\Support\Sales\SecretMask::mask($row['body']); @endphp
+                                @if ($covered['masked'])
+                                    <div x-data="{ open: false }" data-lead-secret>
+                                        <p class="mt-0.5 whitespace-pre-wrap text-sm text-gray-800 dark:text-gray-200" x-show="!open">{{ $covered['text'] }}</p>
+                                        <p class="mt-0.5 whitespace-pre-wrap text-sm text-gray-800 dark:text-gray-200" x-show="open" x-cloak>{{ $row['body'] }}</p>
+                                        <p class="mt-1 text-xs text-gray-500">Bu mesajda şifre var, kapalı gösteriliyor. <button type="button" class="link-neutral" x-on:click="open = !open" x-text="open ? 'Kapat' : 'Göster'">Göster</button> · Şifreler yazışmada kalmasın; markanın erişim bağlantısından istenir.</p>
+                                    </div>
+                                @else
+                                    <p class="mt-0.5 whitespace-pre-wrap text-sm text-gray-800 dark:text-gray-200">{{ $row['body'] !== '' ? $row['body'] : '(ek: '.($row['meta']['type'] ?? 'dosya').')' }}</p>
+                                @endif
                             </div>
                         </div>
                     @empty
