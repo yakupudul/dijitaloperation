@@ -44,6 +44,12 @@
         </x-slot:tabs>
     </x-operator.asset-context>
 
+    @if (($staleDays ?? null) !== null && $staleDays >= 2)
+        <p class="rounded-lg border border-warning-200 bg-white px-3 py-2 text-sm text-gray-800 dark:border-warning-800 dark:bg-transparent dark:text-gray-200" data-ads-stale>
+            Bu hesabın verisi {{ $staleDays }} gün eski. Aşağıdaki öneriler o günün rakamlarıyla yazıldı; karar vermeden önce "Verileri yenile" ile güncelle.
+        </p>
+    @endif
+
     @if (! $bound)
         <div class="card">
             <div class="card-row flex-wrap sm:flex-nowrap">

@@ -677,7 +677,12 @@ final class GoogleAdsScreenTest extends TestCase
     {
         $this->seedAccount();
         $this->page('overview')->assertOk()->assertSee('Genel Bakış')->assertSee('Kampanya Stratejisi')->assertSee('Ölçümleme');
-        $this->page('todo')->assertOk()->assertSee('Arama terimlerini incele');
+        $this->page('todo')->assertOk()->assertSee('Arama terimlerini incele')->assertDontSeeHtml('data-ads-stale');
+        $this->assertSame(0, app(GoogleAdsScreen::class)->staleDays($this->asset));
+        $this->travel(3)->days();
+        $this->assertSame(3, app(GoogleAdsScreen::class)->staleDays($this->asset));
+        $this->page('todo')->assertSeeHtml('data-ads-stale')->assertSee('verisi 3 gün eski');
+        $this->travelBack();
         $this->page('terms')->assertOk()->assertSee('ücretsiz implant')->assertSee('Diş İmplantı')->assertSee('Negatif öner');
         $this->page('strategy')->assertOk()->assertSee('Kampanya yapısı öner')->assertSee('Reklam metni yaz');
         $this->page('measurement')->assertOk()->assertSee('Form')->assertSee('Birincil')->assertSee(CarbonImmutable::parse($this->day(70))->format('d.m.Y'));

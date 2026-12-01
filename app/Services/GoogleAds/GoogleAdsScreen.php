@@ -47,6 +47,21 @@ final class GoogleAdsScreen
         return self::contextOf($asset, $this->bindings->resolve((string) $asset->id));
     }
 
+    /**
+     * How many days the stored numbers are behind the day they should reach (yesterday in the account's time zone); null
+     * when the account has no stored day at all. A proposal read from old numbers has to say so next to it.
+     */
+    public function staleDays(DigitalAsset $asset): ?int
+    {
+        $ctx = $this->context($asset);
+        if ($ctx === null) {
+            return null;
+        }
+        $last = $ctx['scope']->daily('google_ads_campaign_daily', $ctx['end']->subDays(400)->toDateString(), $ctx['end']->addDay()->toDateString())->max('reporting_date');
+
+        return $last === null ? null : max(0, (int) round(CarbonImmutable::parse(substr((string) $last, 0, 10), $ctx['end']->getTimezone())->diffInDays($ctx['end']->startOfDay())));
+    }
+
     /** @return array{scope: GoogleAdsRowScope, currency: ?string, timezone: string, end: CarbonImmutable, customer_id: string}|null */
     private static function contextOf(DigitalAsset $asset, GoogleAdsBindingContext $binding): ?array
     {

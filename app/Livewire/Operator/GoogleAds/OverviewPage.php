@@ -460,6 +460,7 @@ class OverviewPage extends Component
             'analysis' => $this->tab === 'analysis' && $bound ? $screen->analysis($asset, $this->level, $range) : [],
             'levels' => GoogleAdsScreen::LEVELS,
             'settings' => $this->tab === 'settings' ? $screen->settings($asset) : null,
+            'staleDays' => in_array($this->tab, ['todo', 'strategy', 'terms'], true) && $bound ? rescue(fn (): ?int => $screen->staleDays($asset), null, false) : null,
             'range' => $range,
             'lastDay' => ($context['end'] ?? CarbonImmutable::yesterday())->toDateString(),
             'ranged' => in_array($this->tab, ['overview', 'terms', 'analysis'], true),
