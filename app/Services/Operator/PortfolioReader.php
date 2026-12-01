@@ -6,8 +6,10 @@ use App\Models\AssetAlert;
 use App\Models\Brand;
 use App\Models\BrandTarget;
 use App\Models\DigitalAsset;
+use App\Services\Brand\ClientStanding;
 use App\Services\Goals\BrandTargets;
 use App\Services\Repair\RepairDesk;
+use App\Support\AssetIntent;
 use App\Support\SchemaState;
 use Throwable;
 
@@ -38,8 +40,9 @@ final class PortfolioReader
             report($error);
         }
         $health = $this->health($brands->modelKeys());
+        $standing = rescue(fn (): array => app(ClientStanding::class)->all(), [], false);
 
-        $rows = $brands->map(function (Brand $brand) use ($targets, $clicks, $waiting, $health): array {
+        $rows = $brands->map(function (Brand $brand) use ($targets, $clicks, $waiting, $health, $standing): array {
             $target = $targets->get($brand->id);
             $progress = BrandTargets::progress($target);
             $channels = $health[$brand->id] ?? array_fill_keys(array_keys(self::CHANNEL_TYPES), 'none');
@@ -75,11 +78,13 @@ final class PortfolioReader
                 'waiting' => $wait,
                 'attention' => $score,
                 'reasons' => $reasons,
+                'standing' => $standing[$brand->id] ?? null,
             ];
         });
 
         return $rows->sortBy(match ($sort) {
             'ad' => [['name', 'asc']],
+            'risk' => [fn (array $a, array $b): int => [$a['standing']['score'] ?? 999, $a['name']] <=> [$b['standing']['score'] ?? 999, $b['name']]],
             'amac' => [fn (array $a, array $b): int => ($a['progress']['gap_pct'] ?? 999) <=> ($b['progress']['gap_pct'] ?? 999)],
             default => [['attention', 'desc'], ['name', 'asc']],
         })->values()->all();
@@ -111,7 +116,7 @@ final class PortfolioReader
             foreach ($alerts as $alert) {
                 $asset = $assetById[$alert->digital_asset_id] ?? null;
                 // Bilinen niyet (AssetIntent): an asset the operator marked as paused / old never turns its brand red.
-                if ($asset === null || \App\Support\AssetIntent::quiet((int) $asset->id)) {
+                if ($asset === null || AssetIntent::quiet((int) $asset->id)) {
                     continue;
                 }
                 $channel = $channelOf[$asset->type];

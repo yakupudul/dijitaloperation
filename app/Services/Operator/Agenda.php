@@ -3,11 +3,13 @@
 namespace App\Services\Operator;
 
 use App\Models\AgreementPayment;
+use App\Models\Brand;
 use App\Models\BrandFinding;
 use App\Models\BrandSession;
 use App\Models\Reminder;
 use App\Models\SalesLead;
 use App\Models\User;
+use App\Services\Brand\ClientStanding;
 use App\Services\Brand\FirstMonth;
 use App\Services\Calendar\CalendarFeed;
 use App\Services\Calendar\PromiseBook;
@@ -198,7 +200,21 @@ final class Agenda
                 'line' => $short->take(3)->pluck('brand')->implode(', ').($short->count() > 3 ? ' ve '.($short->count() - 3).' marka daha' : ''), 'url' => route('operator.delivery'), 'late' => true]];
         }
 
-        return [...$young, ...array_map(fn (array $row): array => array_diff_key($row, ['weight' => 0]), $out), ...$behind];
+        // Brands whose payment, result and delivery together say they may leave: one line, weakest first.
+        $leaving = rescue(function (): array {
+            $risk = app(ClientStanding::class)->atRisk();
+            if ($risk === []) {
+                return [];
+            }
+            $names = Brand::query()->whereIn('id', array_column($risk, 'brand_id'))->pluck('name', 'id');
+            $first = $risk[0];
+
+            return [['key' => 'standing', 'kind' => 'brand', 'when' => null, 'title' => count($risk) === 1 ? $names[$first['brand_id']].' ayrılabilir' : count($risk).' marka ayrılabilir',
+                'line' => (count($risk) === 1 ? '' : $names[$first['brand_id']].': ').ucfirst(implode(', ', $first['reasons'])).'. '.$first['step'],
+                'url' => route('operator.portfolio', ['sira' => 'risk']), 'late' => true]];
+        }, [], false);
+
+        return [...$young, ...$leaving, ...array_map(fn (array $row): array => array_diff_key($row, ['weight' => 0]), $out), ...$behind];
     }
 
     /** Söz defteri (Günlük Düzen 4.2): promises caught in his own messages that wait for "işe ekle?", one line. */

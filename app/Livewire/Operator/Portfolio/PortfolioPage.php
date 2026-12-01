@@ -22,7 +22,7 @@ use Livewire\Component;
 #[Title('Portföy')]
 final class PortfolioPage extends Component
 {
-    public const array SORTS = ['dikkat' => 'Dikkat isteyen önce', 'amac' => 'Amaca en uzak önce', 'ad' => 'Ada göre'];
+    public const array SORTS = ['dikkat' => 'Dikkat isteyen önce', 'amac' => 'Amaca en uzak önce', 'risk' => 'Ayrılma riski önce', 'ad' => 'Ada göre'];
 
     #[Url(as: 'sira', except: 'dikkat')]
     public string $sort = 'dikkat';

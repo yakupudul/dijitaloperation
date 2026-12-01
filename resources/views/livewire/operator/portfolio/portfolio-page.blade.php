@@ -63,6 +63,13 @@
                     <div class="min-w-0">
                         <a href="{{ route('operator.brand', ['brand' => $row['id']]) }}" wire:navigate class="block truncate text-sm font-semibold text-gray-900 hover:underline dark:text-white">{{ $row['name'] }}</a>
                         <p class="truncate text-[13px] text-gray-500">{{ $row['reasons'] !== [] ? \Illuminate\Support\Str::ucfirst(implode(' · ', $row['reasons'])) : 'Sorun yok' }}</p>
+                        @if ($isAdmin && ($st = $row['standing']) !== null)
+                            <p class="mt-0.5 truncate text-xs text-gray-500" data-portfolio-standing title="{{ $st['reasons'] !== [] ? \Illuminate\Support\Str::ucfirst(implode(' · ', $st['reasons'])).($st['step'] ? ' Önce: '.$st['step'] : '') : 'Ödeme, sonuç ve teslim yerinde.' }}">
+                                {{ $n($st['fee']) }} TL · {{ $st['months'] }}. ay ·
+                                @if ($st['late'] > 0)<span class="text-error-600">{{ $n($st['late']) }} TL {{ $st['late_days'] }} gün gecikti</span>@else ödeme zamanında @endif
+                                · <span @class(['font-medium', 'text-error-600' => $st['score'] < \App\Services\Brand\ClientStanding::RISK_BELOW, 'text-gray-700 dark:text-gray-300' => $st['score'] >= \App\Services\Brand\ClientStanding::RISK_BELOW])>durum {{ $st['score'] }}</span>
+                            </p>
+                        @endif
                     </div>
                 </div>
 
