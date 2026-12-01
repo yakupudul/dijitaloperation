@@ -26,7 +26,7 @@
                         <td class="min-w-[11rem] text-xs" data-map>
                             <span class="font-medium tabular-nums text-gray-900 dark:text-white" title="{{ $row['ok'] }} / {{ $row['clusters'] }} konunun yeterli sayfası var, {{ $row['weak'] }} sayfa zayıf">%{{ $filled }} dolu</span>
                             <span class="mt-1 block h-1.5 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800"><span class="block h-full rounded-full bg-second" style="width: {{ $filled }}%"></span></span>
-                            @if ($row['missing'] > 0)<span class="mt-1 block text-gray-500">{{ $row['missing'] }} konunun sayfası yok</span>@endif
+                            @if ($row['missing'] > 0)<a href="{{ route('operator.website', ['assetId' => $row['site']->id, 'tab' => 'kumeler', 'eslesme' => 'eslenmedi']) }}" wire:navigate class="mt-1 block text-gray-500 hover:underline" title="En çok aranan boş konular üstte" data-coverage-gaps>{{ $row['missing'] }} konunun sayfası yok, en değerlilerini aç</a>@endif
                         </td>
                         <td class="min-w-40 text-xs" data-week>
                             <span class="font-medium tabular-nums">{{ $row['rhythm']['new'] }} yeni + {{ $row['rhythm']['update'] }} güncelleme</span>
