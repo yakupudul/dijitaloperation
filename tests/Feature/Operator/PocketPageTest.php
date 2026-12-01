@@ -52,6 +52,20 @@ final class PocketPageTest extends TestCase
         $this->assertSame('2026-11-13', $second->fresh()->next_step_at->toDateString());
     }
 
+    public function test_a_call_from_the_phone_is_written_on_the_card(): void
+    {
+        $reached = SalesLead::query()->create(['name' => 'Ayşe Yılmaz', 'stage' => 'new', 'source' => 'whatsapp', 'phone' => '905550001122', 'last_incoming_at' => now()->subMinutes(42)]);
+        $missed = SalesLead::query()->create(['name' => 'Mehmet Kaya', 'stage' => 'new', 'source' => 'whatsapp', 'phone' => '905550001133', 'last_incoming_at' => now()->subMinutes(5)]);
+
+        $page = Livewire::test(PocketPage::class)->assertSee('Arama nasıl geçti?');
+        $page->call('called', $reached->id, 'reached')->assertSee('görüşme karta yazıldı');
+        $this->assertSame(['talking', 'Telefon: görüşüldü.'], [$reached->fresh()->stage, $reached->events()->where('kind', 'call')->value('body')]);
+        $this->assertNotNull($reached->fresh()->last_contact_at);
+
+        $page->call('called', $missed->id, 'missed')->assertSee('yeniden aranacak')->assertSee('Cevap bekleyen kimse yok.');
+        $this->assertSame(['Tekrar ara', '2026-11-13'], [$missed->fresh()->next_step, $missed->fresh()->next_step_at->toDateString()]);
+    }
+
     public function test_an_unfilled_text_is_not_marked_sent(): void
     {
         $lead = SalesLead::query()->create(['name' => 'Ali Demir', 'stage' => 'new', 'source' => 'whatsapp', 'draft' => 'Merhaba, [tarih] günü uygun musunuz?', 'last_incoming_at' => now()->subMinutes(20)]);

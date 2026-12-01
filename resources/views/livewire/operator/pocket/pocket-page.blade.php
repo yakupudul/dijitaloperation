@@ -26,7 +26,7 @@
         <ul class="space-y-4">
             @foreach ($waiting as $lead)
                 @php $phone = $lead->waNumber(); @endphp
-                <li class="card p-4" wire:key="pocket-lead-{{ $lead->id }}" data-pocket-lead="{{ $lead->id }}" x-data="{ copied: false }">
+                <li class="card p-4" wire:key="pocket-lead-{{ $lead->id }}" data-pocket-lead="{{ $lead->id }}" x-data="{ copied: false, called: false }">
                     <div class="flex items-baseline justify-between gap-3">
                         <a href="{{ $lead->workUrl() }}" wire:navigate class="min-w-0 truncate text-[17px] font-semibold text-gray-900 dark:text-white">{{ $lead->title() }}</a>
                         <span class="shrink-0 text-[13px] {{ $lead->last_incoming_at->lt(now()->subMinutes(15)) ? 'text-error-600 dark:text-error-400' : 'text-gray-500' }}">{{ $since($lead->last_incoming_at) }}</span>
@@ -49,8 +49,17 @@
                     @endif
                     <div class="mt-2 flex items-center justify-between">
                         <button type="button" wire:click="later({{ $lead->id }})" class="h-11 px-1 text-sm text-gray-500 underline decoration-gray-300 underline-offset-2">Yarına bırak</button>
-                        @if ($phone)<a href="tel:+{{ $phone }}" class="h-11 px-1 text-sm leading-[44px] text-gray-700 underline decoration-gray-300 underline-offset-2 dark:text-gray-300">Ara</a>@endif
+                        @if ($phone)<a href="tel:+{{ $phone }}" x-on:click="called = true" class="h-11 px-1 text-sm leading-[44px] text-gray-700 underline decoration-gray-300 underline-offset-2 dark:text-gray-300" data-pocket-call>Ara</a>@endif
                     </div>
+                    @if ($phone)
+                        <div class="mt-2 border-t border-gray-200 pt-3 dark:border-gray-800" x-show="called" x-cloak data-pocket-called>
+                            <p class="text-[13px] text-gray-500">Arama nasıl geçti?</p>
+                            <div class="mt-2 flex gap-2">
+                                <button type="button" wire:click="called({{ $lead->id }}, 'reached')" class="{{ $big }} border border-gray-300 text-gray-900 dark:border-gray-700 dark:text-white">Görüştük</button>
+                                <button type="button" wire:click="called({{ $lead->id }}, 'missed')" class="{{ $big }} border border-gray-300 text-gray-900 dark:border-gray-700 dark:text-white">Ulaşamadım</button>
+                            </div>
+                        </div>
+                    @endif
                 </li>
             @endforeach
         </ul>

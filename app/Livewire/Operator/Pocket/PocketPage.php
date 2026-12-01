@@ -75,6 +75,31 @@ final class PocketPage extends Component
         $this->message = $lead->title().': '.$day->format('d.m').' gününe bırakıldı.';
     }
 
+    /** After a call from the phone: what happened is written on the card without opening it. */
+    public function called(int $id, string $outcome, SalesLeads $leads): void
+    {
+        $lead = SalesLead::query()->findOrFail($id);
+        if ($outcome === 'reached') {
+            $leads->event($lead, 'call', 'Telefon: görüşüldü.', meta: ['by' => auth()->id(), 'channel' => 'phone']);
+            $lead->last_contact_at = now();
+            if ($lead->isOpen()) {
+                $lead->advanceTo('talking');
+            }
+            $lead->save();
+            $this->message = $lead->title().': görüşme karta yazıldı. Ne konuştuğunu karta bir cümleyle ekleyebilirsin.';
+
+            return;
+        }
+        $leads->event($lead, 'call', 'Telefon: ulaşılamadı.', meta: ['by' => auth()->id(), 'channel' => 'phone']);
+        $day = CarbonImmutable::now('Europe/Istanbul')->addDay();
+        while ($day->isWeekend()) {
+            $day = $day->addDay();
+        }
+        $leads->setNextStep($lead, 'Tekrar ara', $day->toDateString(), auth()->user());
+        Cache::put('pocket-later:'.$lead->id, true, $day->setTime(7, 0));
+        $this->message = $lead->title().': ulaşılamadı, '.$day->format('d.m').' günü yeniden aranacak.';
+    }
+
     public function sendDaily(DailySend $daily): void
     {
         if (Cache::has(DailySend::RUNNING_KEY)) {
