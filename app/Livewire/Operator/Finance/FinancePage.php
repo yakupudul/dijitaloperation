@@ -649,6 +649,7 @@ final class FinancePage extends Component
             $data['jobs'] = $this->view === 'isler' ? $board->jobs($this->show) : collect();
             $data['profit'] = $this->view === 'kar' ? $outlook->profit() : null;
             $data['cash'] = $this->view === 'nakit' ? $outlook->cash() : null;
+            $data['vatAside'] = $this->view === 'nakit' ? $outlook->vatAside() : null;
             $data['raises'] = $this->view === 'zam' ? $board->raises() : null;
             if ($data['raises'] !== null) {
                 $data['raises']['rows'] = $data['raises']['rows']->map(fn (array $r): array => $r + ['text' => $r['due'] ? $outlook->raiseText($r) : null, 'phone' => $r['due'] ? $board->phoneOf($r['agreement']) : null]);

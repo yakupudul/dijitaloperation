@@ -110,6 +110,22 @@ final class FinanceOutlook
     }
 
     /**
+     * KDV kenara: the money that came in this month from invoiced agreements carried KDV that is not the agency's.
+     * What to keep aside for the month's declaration, before the KDV of the month's own expenses is taken off.
+     *
+     * @return array{received: int, vat: int, rate: int}
+     */
+    public function vatAside(?CarbonImmutable $now = null): array
+    {
+        $now ??= CarbonImmutable::now(self::TZ);
+        $received = (int) AgreementPayment::query()->whereBetween('paid_on', [$now->startOfMonth()->toDateString(), $now->endOfMonth()->toDateString()])
+            ->whereHas('agreement', fn ($q) => $q->where('no_invoice', false))->get(['amount', 'paid_amount', 'paid_on'])->sum(fn (AgreementPayment $p): int => $p->received());
+        $rate = (int) round((app(FinanceSettings::class)->vatFactor() - 1) * 100);
+
+        return ['received' => $received, 'vat' => (int) round($received * $rate / 100), 'rate' => $rate];
+    }
+
+    /**
      * @return array{rows: list<array<string, mixed>>, fee: int, ai: int, minutes: int}
      */
     public function profit(?CarbonImmutable $now = null): array

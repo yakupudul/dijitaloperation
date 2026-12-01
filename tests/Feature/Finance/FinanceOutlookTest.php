@@ -83,8 +83,10 @@ final class FinanceOutlookTest extends TestCase
         $this->assertStringContainsString('1 Aralık itibarıyla '.number_format($raise['same'], 0, ',', '.').' TL + KDV', $text);
         $this->assertStringNotContainsString('[', $text);
 
+        // October's fee came on 4 November: its KDV is kept aside this month.
+        $this->assertSame(['received' => 10000, 'vat' => 2000, 'rate' => 20], app(FinanceOutlook::class)->vatAside());
         $page = Livewire::test(FinancePage::class)->set('tab', 'anlasmalar');
-        $page->set('view', 'nakit')->assertSee('Önümüzdeki üç ay')->assertSee('Aralık 2026')->assertSee('önceki aydan kayan')->assertSee('Akasya Polikliniği ortalama 10 gün');
+        $page->set('view', 'nakit')->assertSee('Önümüzdeki üç ay')->assertSee('Aralık 2026')->assertSee('önceki aydan kayan')->assertSee('Akasya Polikliniği ortalama 10 gün')->assertSeeHtml('data-finance-vat-aside');
         $page->set('view', 'kar')->assertSee('Marka başına ne kalıyor')->assertSee('Akasya Polikliniği')->assertSee('1 sa 30 dk');
         $page->set('view', 'zam')->assertSee('Zam metnini göster')->assertSee('Mayıs 2025 tarihinden beri');
     }

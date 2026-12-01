@@ -518,6 +518,7 @@
                     </table>
                 </div>
                 <div class="space-y-1 px-4 pb-4 pt-3 text-[13px] text-gray-600 dark:text-gray-400">
+                    @if (($vatAside['vat'] ?? 0) > 0)<p data-finance-vat-aside>Bu ay faturalı işlerden {{ $tlf($vatAside['received']) }} geldi; üstüne aldığın yaklaşık <span class="font-medium text-gray-900 dark:text-white">{{ $tlf($vatAside['vat']) }}</span> KDV senin değil, beyanname gününe kadar kenarda dursun. Bu ayın gider faturalarındaki KDV bundan düşülür.</p>@endif
                     @if ($cash['late_now'] > 0)<p>Bugün itibarıyla {{ $tlf($cash['late_now']) }} gecikmiş alacak var; yukarıda geliş alışkanlığına göre yerleştirildi.</p>@endif
                     @if ($cash['later'] > 0)<p>{{ $tlf($cash['later']) }} bu üç aydan sonraya kayıyor.</p>@endif
                     @if ($cash['habits'] !== [])<p>Geç ödeme alışkanlığı: {{ collect($cash['habits'])->take(5)->map(fn ($h) => $h['name'].' ortalama '.$h['days'].' gün')->implode(', ') }}.</p>@endif
