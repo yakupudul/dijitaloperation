@@ -57,6 +57,14 @@ final class SeoFieldsBatch
     /** Content words a value must share with the page's title / H1 / URL slug. */
     public const int GROUNDING_WORDS = 2;
 
+    /** A description may close with the same words on this many pages of a site, not more. */
+    public const int SAME_TAIL_MAX = 3;
+
+    public const int TAIL_WORDS = 6;
+
+    /** @var array<string, int> */
+    private array $tails = [];
+
     public function __construct(
         private readonly SiteAi $ai,
         private readonly StoredHtmlReader $html,
@@ -113,6 +121,13 @@ final class SeoFieldsBatch
             ->map(fn ($t): string => SeoText::fold((string) $t))->filter()->flip()->all();
         $siteExcerpts = Page::query()->where('website_asset_id', $site->id)->whereNotIn('id', $suggestions->pluck('page_id'))->whereNotNull('excerpt')->pluck('excerpt')
             ->map(fn ($t): string => SeoText::fold((string) $t))->filter()->flip()->all();
+        $this->tails = [];
+        foreach (array_keys($siteDescriptions) as $known) {
+            $tail = self::tail((string) $known);
+            if ($tail !== '') {
+                $this->tails[$tail] = ($this->tails[$tail] ?? 0) + 1;
+            }
+        }
         $compliance = BriefCompliance::forBrand($brand);
         $forbidden = ForbiddenTerms::forBrand($brand);
         $answers = collect((array) ($result['data']['pages'] ?? []))->filter(fn ($p): bool => is_array($p) && is_int($p['id'] ?? null))->keyBy('id');
@@ -344,7 +359,8 @@ final class SeoFieldsBatch
                 ! $evidence->grounded($value) => 'sayfada olmayan sayı ya da iddia',
                 ! $compliance->isCompliant($value) || $forbidden->blocking($value) !== [] => 'yasaklı ya da uyumsuz ifade',
                 $field === 'seo_title' && ! self::keepsNames($page, $value, $names) => 'marka ya da bölge adı düştü',
-                default => null,
+                default => self::languageProblem($field, $page, $value)
+                    ?? ($field === 'meta_description' && ($this->tails[self::tail($folded)] ?? 0) >= self::SAME_TAIL_MAX ? 'aynı kalıp cümle '.self::SAME_TAIL_MAX.' sayfadan fazlasında' : null),
             };
             if ($problem !== null) {
                 $refused[] = $labels[$field].': '.$problem;
@@ -352,6 +368,9 @@ final class SeoFieldsBatch
                 continue;
             }
             $new[$field] = $value;
+            if ($field === 'meta_description' && ($tail = self::tail($folded)) !== '') {
+                $this->tails[$tail] = ($this->tails[$tail] ?? 0) + 1;
+            }
             match ($field) {
                 'seo_title' => $siteTitles[$folded] = 1,
                 'meta_description' => $siteDescriptions[$folded] = 1,
@@ -360,6 +379,32 @@ final class SeoFieldsBatch
         }
 
         return [$new, $refused];
+    }
+
+    /**
+     * The wording of a prepared value: a title of a question keeps its question particle ("kullanışlı mı" does not become
+     * "kullanışlı"), and a value starts with a capital letter.
+     */
+    public static function languageProblem(string $field, Page $page, string $value): ?string
+    {
+        if (preg_match('/^\p{Ll}/u', $value) === 1) {
+            return 'küçük harfle başlıyor';
+        }
+        $particle = '/(?<![\p{L}])m[iıuü](?:d[iıuü]r|y[iıuü]z|s[iıuü]n[iıuü]z)?(?![\p{L}])/iu';
+        if ($field === 'seo_title' && preg_match($particle, (string) $page->title.' '.(string) $page->h1) === 1
+            && preg_match($particle, $value) !== 1 && ! str_contains($value, '?')) {
+            return 'soru eki düştü';
+        }
+
+        return null;
+    }
+
+    /** The closing words of a description: the part a template repeats from page to page. */
+    public static function tail(string $folded): string
+    {
+        $words = preg_split('/\s+/u', trim($folded), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return count($words) < self::TAIL_WORDS + 3 ? '' : implode(' ', array_slice($words, -self::TAIL_WORDS));
     }
 
     /**
