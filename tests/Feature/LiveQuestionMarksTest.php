@@ -78,6 +78,15 @@ final class LiveQuestionMarksTest extends TestCase
         $this->assertNotContains('get_content', array_column($this->calls, 0));
     }
 
+    public function test_english_posts_are_left_alone(): void
+    {
+        $items = [['id' => 9, 'type' => 'post', 'builder' => 'classic', 'modified' => 'z', 'language' => 'en', 'title' => 'How the results emerge', 'seo_title' => '']];
+        $done = $this->sweeper($items, [9 => ['editable' => true, 'source' => '<h2>What spider web aesthetics is, in brief</h2>']])->sweep($this->site);
+
+        $this->assertSame(0, $done['fixed']);
+        $this->assertNotContains('update_content', array_column($this->calls, 0));
+    }
+
     public function test_dry_run_and_builder_pages_write_nothing(): void
     {
         Cache::flush();

@@ -158,6 +158,10 @@ final class QuestionMarks
         }
         $whole = self::lower($text);
         $firstWords = preg_split('/\s+/u', trim($whole)) ?: [];
+        // "Nasıl çalışıyoruz", "Neden buradayız": a first-person section title, not a question.
+        if (in_array($firstWords[0] ?? '', self::FIRST_WORDS, true) && preg_match('/(yoruz|yız|yiz|yuz|yüz)$/u', $last) === 1) {
+            return false;
+        }
         if (in_array($firstWords[0] ?? '', self::FIRST_WORDS, true) && count($firstWords) >= 2) {
             return true;
         }

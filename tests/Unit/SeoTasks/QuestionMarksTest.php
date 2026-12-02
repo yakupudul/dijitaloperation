@@ -31,6 +31,7 @@ final class QuestionMarksTest extends TestCase
             // Burcu Kısa 2026-12-02.
             'aorist in -ler' => ['Miyom cinsel hayatı hangi yollarla etkiler', true],
             'neden + adjective' => ['İletişim ve açık bilgilendirme neden belirleyici', true],
+            'we-statement' => ['Nasıl ilerliyoruz', false],
             'indirect question' => ['İlaç ve tahlil giderleri pakete dahil mi diye sorulacaklar', false],
             // Not questions, or already marked.
             'has mark' => ['Kist tekrar oluşur mu?', false],

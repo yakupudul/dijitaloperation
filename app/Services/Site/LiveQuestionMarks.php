@@ -181,6 +181,10 @@ final class LiveQuestionMarks
             }
         }
 
+        // English headings like "How the results emerge" read as questions to the rule; the live sweep stays Turkish.
+        if ($language !== 'tr') {
+            return [];
+        }
         $lines = [];
         $newTitle = QuestionMarks::fix($title, $language);
         if ($newTitle !== $title) {
