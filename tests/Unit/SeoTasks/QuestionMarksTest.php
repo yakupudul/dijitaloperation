@@ -28,6 +28,10 @@ final class QuestionMarksTest extends TestCase
             'first word neden' => ['Neden önce İşletme Profili', true],
             'kimin + -malı' => ['Hesaplar kimin adına açılmalı', true],
             'capital I' => ['İMPLANT NE KADAR DAYANIR', true],
+            // Burcu Kısa 2026-12-02.
+            'aorist in -ler' => ['Miyom cinsel hayatı hangi yollarla etkiler', true],
+            'neden + adjective' => ['İletişim ve açık bilgilendirme neden belirleyici', true],
+            'indirect question' => ['İlaç ve tahlil giderleri pakete dahil mi diye sorulacaklar', false],
             // Not questions, or already marked.
             'has mark' => ['Kist tekrar oluşur mu?', false],
             'mark inside' => ['İmplant nedir? Kısa rehber', false],

@@ -33,6 +33,10 @@ final class QuestionMarks
     private const array NOT_VERBS = ['kadar', 'zaman', 'doktor', 'lazer', 'faktör', 'demir', 'bakır', 'kontür', 'tümör', 'süper', 'skor', 'sektör',
         'filler', 'laser', 'hiçbir', 'birer', 'ikişer', 'ister', 'hurdalar', 'türler', 'kürler', 'eserler'];
 
+    /** Aorist verbs ending in -ler / -lar; only read as verbs in a line that already asks (question word or particle). */
+    private const array LER_VERBS = ['etkiler', 'engeller', 'ilerler', 'geriler', 'izler', 'bekler', 'söyler', 'gizler', 'hazırlar', 'başlar', 'anlar',
+        'sağlar', 'dinler', 'temizler', 'işler', 'gerektirir', 'besler', 'kapatır', 'yükler', 'destekler', 'güçlendirir', 'iyileştirir'];
+
     /** Words after which an -ler / -lar word is a verb. */
     private const array BEFORE_VERB = ['ne', 'nasıl', 'neden', 'niçin', 'niye', 'neyi', 'neye', 'kimi', 'kime', 'nerede', 'nereye', 'nereden', 'zaman', 'kadar'];
 
@@ -178,7 +182,12 @@ final class QuestionMarks
     private static function verb(string $word): bool
     {
         if (in_array($word, ['var', 'yok', 'gerek', 'lazım', 'mümkün', 'olası', 'yasak', 'şart', 'önemli', 'uygun', 'güvenli', 'normal', 'olağan',
-            'gerekli', 'zararlı', 'etkili', 'mantıklı', 'doğru', 'yeterli', 'riskli', 'ağrılı', 'kalıcı', 'farklı', 'mümkündür'], true)) {
+            'gerekli', 'zararlı', 'etkili', 'mantıklı', 'doğru', 'yeterli', 'riskli', 'ağrılı', 'kalıcı', 'farklı', 'mümkündür', 'belirleyici',
+            'tehlikeli', 'sakıncalı', 'faydalı', 'yararlı', 'zor', 'kolay', 'ciddi'], true)) {
+            return true;
+        }
+        // Aorist verbs in -ler / -lar that read like plurals ("Miyom cinsel hayatı hangi yollarla etkiler", Burcu Kısa 2026-12-02).
+        if (in_array($word, self::LER_VERBS, true)) {
             return true;
         }
         if (mb_strlen($word) < 4 || in_array($word, self::NOT_VERBS, true)) {
