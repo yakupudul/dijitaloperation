@@ -150,8 +150,7 @@ final class DailyBlog
 
     /**
      * Branş konuları (2026-12-01): the fixed list ran dry twice (21 Nov, 30 Nov: no post for a day), so every clinic
-     * branch is paired with each regulation subject. Branch first, then subject, so two posts in a row never share a
-     * branch; about 70 more articles before the list needs new words.
+     * branch is paired with each regulation subject; about 70 more articles before the list needs new words.
      */
     public const array MOXIMU_BRANCHES = ['diş kliniği', 'estetik cerrahi', 'dermatoloji kliniği', 'göz kliniği', 'psikolog',
         'psikiyatrist', 'fizyoterapi merkezi', 'diyetisyen', 'saç ekimi merkezi', 'tüp bebek merkezi', 'ortodonti', 'kadın doğum uzmanı'];
@@ -163,9 +162,11 @@ final class DailyBlog
     public static function moximuTopics(): array
     {
         $topics = self::MOXIMU_TOPICS;
-        foreach (self::MOXIMU_ANGLES as $angle) {
-            foreach (self::MOXIMU_BRANCHES as $branch) {
-                $topics[] = sprintf($angle, $branch);
+        $branches = count(self::MOXIMU_BRANCHES);
+        // Diagonal order: two topics in a row differ in branch AND subject (2 Dec: six "web sitesinde" posts in a row).
+        for ($shift = 0; $shift < $branches; $shift++) {
+            foreach (self::MOXIMU_ANGLES as $a => $angle) {
+                $topics[] = sprintf($angle, self::MOXIMU_BRANCHES[($a + $shift) % $branches]);
             }
         }
 
