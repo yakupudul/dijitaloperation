@@ -2105,7 +2105,7 @@ Schedule::command('moxdop:panel:watch')
 
 // Canlı soru işareti denetimi (yakup 2026-12-02, Burcu Kısa): published posts of every serviced site whose question
 // title, SEO title or heading has no "?" get it back over the connector (only the mark changes; logged and undoable).
-Artisan::command('moxdop:sites:question-marks {--site= : Only this website id} {--dry : List, write nothing}', function () {
+Artisan::command('moxdop:sites:soru-isareti {--site= : Only this website id} {--dry : List, write nothing}', function () {
     $sweep = app(\App\Services\Site\LiveQuestionMarks::class);
     $dry = (bool) $this->option('dry');
     $done = $this->option('site') !== null
@@ -2118,14 +2118,14 @@ Artisan::command('moxdop:sites:question-marks {--site= : Only this website id} {
         $this->warn($error);
     }
     $this->info(($dry ? 'Bulunan' : 'Düzeltilen').': '.$done['fixed'].' içerik, '.$done['lines'].' satır ('.$done['checked'].' içerik okundu, '.$done['sites'].' site).');
-})->purpose('Put the missing "?" back on question titles, SEO titles and headings of published posts on serviced sites.');
+})->purpose('Put the missing "?" back on titles, SEO titles and headings of published posts on serviced sites (soru işareti).');
 
-Schedule::command('moxdop:sites:question-marks')
+Schedule::command('moxdop:sites:soru-isareti')
     ->dailyAt('04:40')
     ->timezone('Europe/Istanbul')
     ->withoutOverlapping(240)
     ->runInBackground()
-    ->name('sites-question-marks');
+    ->name('sites-soru-isareti');
 
 // Bağlantı Düzeni 2.4: a job the operator switched off on Ayarlar › Zamanlanmış işler is skipped (it stays on the
 // schedule, so switching it on again needs no deploy). Keep this block at the end of the file: it covers every job above.
