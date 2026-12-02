@@ -336,6 +336,12 @@ final class DailyBlogTest extends SiteTestCase
         $this->assertSame($topics, array_values(array_unique($topics)), 'no topic twice');
         $this->assertContains('göz kliniği reklam kuralları', $topics);
         $paired = array_slice($topics, count(DailyBlog::MOXIMU_TOPICS));
-        $this->assertNotSame(explode(' ', $paired[0])[0], explode(' ', $paired[1])[0], 'two in a row are different branches');
+        foreach (array_keys($paired) as $i) {
+            if ($i === 0) {
+                continue;
+            }
+            $this->assertNotSame(explode(' ', $paired[$i - 1])[0], explode(' ', $paired[$i])[0], 'two in a row are different branches');
+            $this->assertNotSame(preg_replace('/^\\S+ \\S+ /u', '', $paired[$i - 1]), preg_replace('/^\\S+ \\S+ /u', '', $paired[$i]), 'and different subjects');
+        }
     }
 }
