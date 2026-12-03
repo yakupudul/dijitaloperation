@@ -608,6 +608,13 @@ body:has(#burger[aria-expanded="true"]) :is(.bub,.mbar){display:none}
 .prose .author a{border-bottom:0}
 .pg-rel .bl-grid{margin-top:32px}
 .bl-nav{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 44px}
+.pagination{margin-top:64px}
+.pagination .screen-reader-text{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.pagination .nav-links{display:flex;flex-wrap:wrap;gap:8px}
+.pagination .page-numbers{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px;padding:0 16px;border:1px solid #c9ced8;border-radius:999px;font-size:15px;color:var(--ink)}
+.pagination a.page-numbers:hover{border-color:var(--ink)}
+.pagination .page-numbers.current{border-color:var(--ink);font-weight:600}
+.pagination .page-numbers.dots{border-color:transparent;min-width:24px;padding:0}
 .bl-nav a[aria-current]{border-color:var(--ink);font-weight:600}
 .bl-card.txt{border-top:1px solid var(--line);padding-top:20px}
 .bl-card.txt .mt{margin-top:0}
