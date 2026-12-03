@@ -256,7 +256,7 @@ function mxp_post_card(int $id, string $tag = 'h2'): string
 		$cover ? '<div class="pic"><img src="' . esc_url($cover) . '" alt="" loading="lazy" width="960" height="660"></div>' : '',
 		esc_html(get_the_title($id)),
 		$tag,
-		esc_html(wp_trim_words(wp_strip_all_tags((string) get_post_field('post_content', $id)), $cover ? 20 : 34)),
+		esc_html(has_excerpt($id) ? (string) get_post_field('post_excerpt', $id) : wp_trim_words(wp_strip_all_tags((string) get_post_field('post_content', $id)), $cover ? 20 : 34)),
 		$cover ? '' : ' txt',
 		$cat ? '<span class="mt">' . esc_html($cat->name) . '</span>' : ''
 	);
