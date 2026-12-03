@@ -6,12 +6,18 @@ get_header();
 ?>
 <main>
 <section class="pg-hero slim"><div class="wrap">
+<?php $mxp_blog = (int) get_option('page_for_posts'); if (is_category()) { ?>
+<nav class="crumb" aria-label="Sayfa yolu"><a href="<?php echo esc_url(home_url('/')); ?>">Ana sayfa</a><svg class="ico"><use href="#i-arrow"/></svg><a href="<?php echo esc_url($mxp_blog ? get_permalink($mxp_blog) : home_url('/blog/')); ?>">Blog</a><svg class="ico"><use href="#i-arrow"/></svg><span><?php single_cat_title(); ?></span></nav>
+<span class="eyebrow">Blog</span>
+<h1><?php single_cat_title(); ?></h1>
+<?php } else { ?>
 <nav class="crumb" aria-label="Sayfa yolu"><a href="<?php echo esc_url(home_url('/')); ?>">Ana sayfa</a><svg class="ico"><use href="#i-arrow"/></svg><span>Blog</span></nav>
 <span class="eyebrow">Uzm. Klinik Psikolog Ali Akbulut yazıyor</span>
 <h1>Blog</h1>
 <p class="lead">Çocuk, ergen, ilişki ve kaygı üzerine yazılar.</p>
+<?php } ?>
 </div></section>
-<section class="pg-body"><div class="wrap"><div class="bl-grid">
+<section class="pg-body"><div class="wrap"><?php echo mxp_cat_nav(); // phpcs:ignore ?><div class="bl-grid">
 <?php
 if (have_posts()) {
 	while (have_posts()) {

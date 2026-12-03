@@ -8,7 +8,7 @@ if (! defined('ABSPATH')) {
 	exit;
 }
 
-define('MXP_VER', '1.6.0');
+define('MXP_VER', '1.7.0');
 define('MXP_DIR', get_template_directory());
 define('MXP_URI', get_template_directory_uri());
 
@@ -166,7 +166,7 @@ add_action('wp_head', function () {
 	if ($url) {
 		printf('<meta property="og:url" content="%s">' . "\n", esc_url($url));
 	}
-	$img = is_singular('post') ? mxp_cover(get_queried_object_id()) : MXP_URI . '/assets/img/' . ($page['image'] ?? 'hero.webp');
+	$img = is_singular('post') ? (mxp_cover(get_queried_object_id()) ?: MXP_URI . '/assets/img/hero.webp') : MXP_URI . '/assets/img/' . ($page['image'] ?? 'hero.webp');
 	printf('<meta property="og:image" content="%s">' . "\n", esc_url($img));
 	if ($page && $page['schema'] !== '') {
 		echo '<script type="application/ld+json">' . mxp_fill($page['schema'], true) . '</script>' . "\n"; // phpcs:ignore
@@ -208,7 +208,34 @@ function mxp_cover(int $id): string
 		return MXP_URI . '/assets/img/st_' . $slug . '.webp';
 	}
 	$thumb = get_the_post_thumbnail_url($id, 'large');
-	return $thumb ? (string) $thumb : MXP_URI . '/assets/img/hero.webp';
+	return $thumb ? (string) $thumb : '';
+}
+
+/** Yazının ilk konusu (Uncategorized hariç). */
+function mxp_post_cat(int $id): ?WP_Term
+{
+	foreach ((array) get_the_category($id) as $t) {
+		if ($t instanceof WP_Term && $t->slug !== 'uncategorized') {
+			return $t;
+		}
+	}
+	return null;
+}
+
+/** Blog konuları satırı. */
+function mxp_cat_nav(): string
+{
+	$terms = get_terms(['taxonomy' => 'category', 'hide_empty' => true, 'exclude' => [(int) get_option('default_category')], 'orderby' => 'count', 'order' => 'DESC']);
+	if (! is_array($terms) || ! $terms) {
+		return '';
+	}
+	$blog = (int) get_option('page_for_posts');
+	$cur = is_category() ? (int) get_queried_object_id() : 0;
+	$out = sprintf('<a href="%s"%s>Tümü</a>', esc_url($blog ? get_permalink($blog) : home_url('/blog/')), $cur ? '' : ' aria-current="page"');
+	foreach ($terms as $t) {
+		$out .= sprintf('<a href="%s"%s>%s</a>', esc_url(get_term_link($t)), $cur === (int) $t->term_id ? ' aria-current="page"' : '', esc_html($t->name));
+	}
+	return '<nav class="lst-nav bl-nav" aria-label="Konular">' . $out . '</nav>';
 }
 
 /** Okuma süresi (dakika). */
@@ -221,13 +248,17 @@ function mxp_read_min(int $id): int
 /** Blog kartı. */
 function mxp_post_card(int $id, string $tag = 'h2'): string
 {
+	$cover = mxp_cover($id);
+	$cat = mxp_post_cat($id);
 	return sprintf(
-		'<a class="bl-card rv" href="%1$s"><div class="pic"><img src="%2$s" alt="" loading="lazy" width="960" height="660"></div><%4$s>%3$s</%4$s><p>%5$s</p></a>',
+		'<a class="bl-card rv%6$s" href="%1$s">%2$s%7$s<%4$s>%3$s</%4$s><p>%5$s</p></a>',
 		esc_url(get_permalink($id)),
-		esc_url(mxp_cover($id)),
+		$cover ? '<div class="pic"><img src="' . esc_url($cover) . '" alt="" loading="lazy" width="960" height="660"></div>' : '',
 		esc_html(get_the_title($id)),
 		$tag,
-		esc_html(wp_trim_words(wp_strip_all_tags((string) get_post_field('post_content', $id)), 20))
+		esc_html(wp_trim_words(wp_strip_all_tags((string) get_post_field('post_content', $id)), $cover ? 20 : 34)),
+		$cover ? '' : ' txt',
+		$cat ? '<span class="mt">' . esc_html($cat->name) . '</span>' : ''
 	);
 }
 
