@@ -589,7 +589,7 @@ final class DailyBlog
     {
         $action = (array) $suggestion->action;
         $html = (string) data_get($action, 'article.html', '');
-        if ($html === '' || str_contains($html, 'data-moxdop="sonraki-adim"')) {
+        if ($html === '' || str_contains($html, '="sonraki-adim"')) {
             return;
         }
         $pages = Page::query()->where('website_asset_id', $site->id)->where('is_indexable', true)->get(['id', 'url', 'path', 'title']);
@@ -622,7 +622,7 @@ final class DailyBlog
         if ($free !== null) {
             $parts[] = 'Önce kliniğinizin bugünkü durumunu görmek isterseniz <a href="'.e((string) $free->url).'">ücretsiz ön değerlendirme</a> isteyebilirsiniz; klinik adınız yeterlidir.';
         }
-        $action['article']['html'] = rtrim($html)."\n".'<h2 data-moxdop="sonraki-adim">Kliniğiniz için sıradaki adım</h2>'."\n".'<p>'.implode(' ', $parts).'</p>';
+        $action['article']['html'] = rtrim($html)."\n".'<h2 data-block="sonraki-adim">Kliniğiniz için sıradaki adım</h2>'."\n".'<p>'.implode(' ', $parts).'</p>';
         $suggestion->forceFill(['action' => $action])->save();
     }
 
