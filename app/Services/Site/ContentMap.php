@@ -38,6 +38,14 @@ final class ContentMap
     /** Two titles say the same thing from this share of shared topic words (Dice). */
     private const float SAME_TITLE = 0.8;
 
+    /**
+     * Branch stems (moximu.com, 2026-12-03): "Dermatoloji kliniği web sitesinde neler yazılabilir?" shares four of five
+     * words with "Klinik web sitesinde fiyat yazılır mı?" and overwrote that page. A title naming a branch the other
+     * title does not name is another subject.
+     */
+    private const array BRANCHES = ['dis', 'estet', 'plast', 'derma', 'cildi', 'goz', 'psiko', 'fizyo', 'fizik', 'diyet', 'sac', 'tup', 'ortod',
+        'kadin', 'jinek', 'cocuk', 'sunne', 'urolo', 'kardi', 'onkol', 'kulak', 'ortop', 'nopro', 'beyin', 'veter'];
+
     /** @var array<int, Collection<int, Page>> */
     private array $pages = [];
 
@@ -56,6 +64,9 @@ final class ContentMap
         $x = self::stems($a);
         $y = self::stems($b);
         if (count($x) < 2 || count($y) < 2) {
+            return false;
+        }
+        if (array_intersect(array_diff($x, $y), self::BRANCHES) !== [] || array_intersect(array_diff($y, $x), self::BRANCHES) !== []) {
             return false;
         }
         $shared = count(array_intersect($x, $y));

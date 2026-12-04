@@ -55,6 +55,8 @@ final class ContentClusterMapTest extends SiteTestCase
         $this->assertFalse(ContentMap::covers($needle, 'kanal tedavisi'), 'a narrower page does not own the whole subject');
         $this->assertTrue(ContentMap::sameSubject('All-on-4 ve All-on-6 farkları neler?', 'All-on-4 ile All-on-6 farkları'));
         $this->assertFalse(ContentMap::sameSubject('İmplant sonrası beslenme', 'İmplant sonrası sigara'));
+        $this->assertFalse(ContentMap::sameSubject('Dermatoloji kliniği web sitesinde neler yazılabilir?', 'Klinik web sitesinde fiyat yazılır mı?'));
+        $this->assertTrue(ContentMap::sameSubject('Diş kliniği web sitesinde neler yazılabilir?', 'Diş kliniği web sitesinde hangi içerikler yazılabilir?'));
 
         $map = app(ContentMap::class);
         $this->assertSame($process->id, $map->owner($this->site, 'kanal tedavisi nasıl yapılır', 'Kanal tedavisi nasıl yapılır, sinir alınır mı?')?->id);
