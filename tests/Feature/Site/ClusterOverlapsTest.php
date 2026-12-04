@@ -166,6 +166,27 @@ final class ClusterOverlapsTest extends SiteTestCase
         $this->assertSame([$this->copy->id => ClusterOverlaps::REDIRECT], $this->recommendations());
     }
 
+    public function test_a_branch_page_is_never_301d_into_its_own_child_page(): void
+    {
+        // yakup, 2026-12-04: Avrupadent /tedaviler/endodonti/ was merged into /tedaviler/endodonti/izmir-kanal-tedavisi-endodonti/.
+        $child = $this->page('/tedaviler/endodonti/izmir-kanal-tedavisi-endodonti/', 'Kanal Tedavisi (Endodonti)', ['category' => 'hizmet']);
+        $branch = $this->page('/tedaviler/endodonti/', 'Endodonti', ['category' => 'hizmet']);
+        $this->row('tr', $child, [$branch->id]);
+
+        app(ClusterOverlaps::class)->sync($this->site, $this->brand);
+
+        $this->assertSame([$branch->id => ClusterOverlaps::DIFFERENTIATE], $this->recommendations());
+        $suggestion = Suggestion::query()->where('decision_key', ClusterOverlaps::DECISION)->where('page_id', $branch->id)->sole();
+        $this->assertSame('parent', data_get($suggestion->action, 'basis'));
+        $this->assertTrue(ClusterOverlaps::isHub($branch));
+        $this->assertFalse(ClusterOverlaps::isHub($child));
+
+        // An old 301 proposal for the branch page is refused before anything is sent.
+        $suggestion->forceFill(['status' => Suggestion::OPEN, 'action' => array_merge((array) $suggestion->action, ['recommendation' => ClusterOverlaps::REDIRECT])])->save();
+        $this->expectException(ValidationException::class);
+        app(ClusterOverlaps::class)->redirect($suggestion->fresh(), $this->admin);
+    }
+
     public function test_one_page_is_proposed_for_a_301_to_one_main_page_only(): void
     {
         $second = $this->cluster($this->implant, 'İmplant fiyatları', ['implant fiyatları']);

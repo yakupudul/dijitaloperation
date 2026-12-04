@@ -86,6 +86,7 @@ final class ClusterOverlaps
             ->get(['cluster_id', 'page_id'])->groupBy('page_id')->map(fn ($group): array => $group->pluck('cluster_id')->map(fn ($id): int => (int) $id)->all())->all();
         $pageServices = BrandAudit::pageServices($site);
         $primary = SiteScope::primaryLanguage($site);
+        $hubs = self::hubPaths($pages->map(fn (Page $p): string => self::path($p))->all());
         $found = [];
         foreach ($rows as $row) {
             $main = $pages->get((int) $row->page_id);
@@ -113,7 +114,8 @@ final class ClusterOverlaps
                 }
                 $share = $gsc[$pageId] ?? 0.0;
                 $otherTarget = array_diff($targets[$pageId] ?? [], [(int) $row->cluster_id]) !== [];
-                [$recommendation, $basis] = self::checked(self::recommend($main, $page, $share, $gsc[(int) $main->id] ?? 0.0, $otherTarget), $checks[self::pairKey((int) $main->id, $pageId)] ?? null);
+                $hub = isset($hubs[self::hubKey(self::path($page))]);
+                [$recommendation, $basis] = self::checked(self::recommend($main, $page, $share, $gsc[(int) $main->id] ?? 0.0, $otherTarget, $hub), $checks[self::pairKey((int) $main->id, $pageId)] ?? null);
                 $found[] = ['row' => $row, 'main' => $main, 'page' => $page, 'share' => $share, 'recommendation' => $recommendation, 'basis' => $basis];
             }
         }
@@ -344,6 +346,7 @@ final class ClusterOverlaps
             ($action['basis'] ?? null) === 'checked_different' => 'Claude iki sayfayı okudu: '.$p.' aynı konunun başka bir sorusunu cevaplıyor, birleştirilmez. Öneri: ikisi de kalsın, bu sayfa kendi sorusuna odaklansın'.$link,
             ($action['basis'] ?? null) === 'location' => $p.' kendi bölgesini anlatan bir sayfa, birleştirilmez. Öneri: bölgesine odaklansın'.$link,
             ($action['basis'] ?? null) === 'distinct' => $p.' aynı konunun başka bir sorusunu cevaplıyor. Öneri: ikisi de kalsın, bu sayfa kendi sorusuna odaklansın'.$link,
+            ($action['basis'] ?? null) === 'parent' => $p.' bir hizmet dalının üst sayfası (altında başka sayfalar var), alt sayfasına ya da başka bir sayfaya birleştirilmez. Öneri: dalın genel sayfası olarak kalsın'.$link,
             ($action['basis'] ?? null) === 'other_target' => $p.' başka bir konunun ana sayfası, birleştirilmez. Öneri: kendi konusuna odaklansın'.$link,
             default => $p.' bu konuda kendi ziyaretçisini alıyor (gösterimlerin %'.$percent.'\'i), birleştirilmez. Öneri: metni kendi sorusuna odaklansın'.$link,
         };
@@ -412,6 +415,10 @@ final class ClusterOverlaps
         $main = Page::query()->find((int) ($action['main_page_id'] ?? 0));
         if ($page === null || $site === null || $main === null || (int) $main->website_asset_id !== (int) $site->id) {
             throw ValidationException::withMessages(['write' => 'Sayfalar artık sitede yok.']);
+        }
+        // A branch page (a page other pages sit under, e.g. /tedaviler/endodonti/) is never merged (yakup, 2026-12-04).
+        if (self::isHub($page)) {
+            throw ValidationException::withMessages(['write' => self::path($page).' bir hizmet dalının üst sayfası; altındaki sayfaya ya da başka bir sayfaya 301 ile birleştirilmez.']);
         }
         // A redirect to a page that itself redirects elsewhere would be a chain.
         $mainRedirected = Suggestion::query()->where('decision_key', self::DECISION)->where('page_id', $main->id)
@@ -505,9 +512,10 @@ final class ClusterOverlaps
     }
 
     /** @return array{0: string, 1: string} recommendation and its basis */
-    private static function recommend(Page $main, Page $page, float $share, float $mainShare, bool $otherTarget): array
+    private static function recommend(Page $main, Page $page, float $share, float $mainShare, bool $otherTarget, bool $hub = false): array
     {
         return match (true) {
+            $hub => [self::DIFFERENTIATE, 'parent'],
             self::isMoney($page) && ! self::isMoney($main) => [self::REVIEW, 'service'],
             $share >= ClusterPageShares::LEAD && $share > $mainShare => [self::REVIEW, 'share'],
             $otherTarget => [self::DIFFERENTIATE, 'other_target'],
@@ -698,6 +706,44 @@ final class ClusterOverlaps
     private static function otherService(array $services, int $serviceId): bool
     {
         return $services !== [] && ! in_array($serviceId, $services, true);
+    }
+
+    /**
+     * Paths that other pages of the site sit under ("/tedaviler/endodonti/" for "/tedaviler/endodonti/izmir-kanal-tedavisi/"):
+     * branch pages. yakup, 2026-12-04: the Endodonti branch page of Avrupadent was 301d into its own child page because
+     * its slug words were a subset of the child's. A branch page is never merged, whatever its traffic.
+     *
+     * @param  list<string>  $paths
+     * @return array<string, true>
+     */
+    public static function hubPaths(array $paths): array
+    {
+        $hubs = [];
+        foreach ($paths as $path) {
+            $segments = array_values(array_filter(explode('/', trim($path, '/')), fn (string $s): bool => $s !== ''));
+            for ($i = 1; $i < count($segments); $i++) {
+                $hubs[self::hubKey('/'.implode('/', array_slice($segments, 0, $i)).'/')] = true;
+            }
+        }
+
+        return $hubs;
+    }
+
+    public static function hubKey(string $path): string
+    {
+        return mb_strtolower('/'.trim(rawurldecode($path), '/').'/');
+    }
+
+    /** The page is a branch page: another page of its site lives under its address. */
+    public static function isHub(Page $page): bool
+    {
+        $key = self::hubKey(self::path($page));
+        if ($key === '//' || $page->website_asset_id === null) {
+            return false;
+        }
+
+        return Page::query()->where('website_asset_id', $page->website_asset_id)->whereKeyNot($page->id)->get(['id', 'url', 'path'])
+            ->contains(fn (Page $other): bool => str_starts_with(self::hubKey(self::path($other)), $key) && self::hubKey(self::path($other)) !== $key);
     }
 
     private static function isMoney(Page $page): bool
