@@ -8,7 +8,7 @@ if (! defined('ABSPATH')) {
 	exit;
 }
 
-define('MXP_VER', '1.7.0');
+define('MXP_VER', '1.7.1');
 define('MXP_DIR', get_template_directory());
 define('MXP_URI', get_template_directory_uri());
 
@@ -166,7 +166,7 @@ add_action('wp_head', function () {
 	if ($url) {
 		printf('<meta property="og:url" content="%s">' . "\n", esc_url($url));
 	}
-	$img = is_singular('post') ? (mxp_cover(get_queried_object_id()) ?: MXP_URI . '/assets/img/hero.webp') : MXP_URI . '/assets/img/' . ($page['image'] ?? 'hero.webp');
+	$img = is_singular('post') ? (mxp_cover(get_queried_object_id()) ?: mxp_blog_gorsel()) : MXP_URI . '/assets/img/' . ($page['image'] ?? 'hero.webp');
 	printf('<meta property="og:image" content="%s">' . "\n", esc_url($img));
 	if ($page && $page['schema'] !== '') {
 		echo '<script type="application/ld+json">' . mxp_fill($page['schema'], true) . '</script>' . "\n"; // phpcs:ignore
@@ -211,6 +211,14 @@ function mxp_cover(int $id): string
 	return $thumb ? (string) $thumb : '';
 }
 
+/** Kendi görseli olmayan yazının kartta görünen görseli: Site bilgileri › Blog, yoksa temanınki. */
+function mxp_blog_gorsel(): string
+{
+	$id = (int) mxp_ayar('blog_gorsel');
+	$u = $id ? wp_get_attachment_image_url($id, 'large') : '';
+	return $u ? (string) $u : MXP_URI . '/assets/img/blog-varsayilan.webp';
+}
+
 /** Yazının ilk konusu (Uncategorized hariç). */
 function mxp_post_cat(int $id): ?WP_Term
 {
@@ -248,7 +256,7 @@ function mxp_read_min(int $id): int
 /** Blog kartı. */
 function mxp_post_card(int $id, string $tag = 'h2'): string
 {
-	$cover = mxp_cover($id);
+	$cover = mxp_cover($id) ?: mxp_blog_gorsel();
 	$cat = mxp_post_cat($id);
 	return sprintf(
 		'<a class="bl-card rv%6$s" href="%1$s">%2$s%7$s<%4$s>%3$s</%4$s><p>%5$s</p></a>',

@@ -335,6 +335,9 @@ function mxp_ayar_alanlari(): array
 			'ilkeler' => ['Çalışma yaklaşımı', 'textarea', 'Her satıra bir ilke: <code>başlık | açıklama</code>.'],
 			'alt_metin' => ['Alt bilgideki tanıtım cümlesi', 'text', ''],
 		],
+		'Blog' => [
+			'blog_gorsel' => ['Varsayılan blog görseli', 'image', 'Kendi görseli olmayan yazılarda gösterilir. Bir yazıya öne çıkan görsel eklenirse o yazıda kendi görseli görünür. Boş bırakılırsa temanın görseli kullanılır.'],
+		],
 		'Köşe videosu' => [
 			'kose_acik' => ['Sağ alttaki video', 'checkbox', 'Açık'],
 			'kose_video' => ['Hangi video', 'video', 'Videolar bölümünde dosyası yüklenmiş videolardan biri.'],
@@ -372,13 +375,14 @@ function mxp_ayar_temizle($in): array
 					$v = empty($v) ? 0 : 1;
 					break;
 				case 'video':
+				case 'image':
 					$v = absint($v);
 					break;
 				default:
 					$v = sanitize_text_field((string) $v);
 			}
 			/* Varsayılanla aynıysa saklama: ileride varsayılan değişirse kendiliğinden güncellenir. */
-			if ($type !== 'checkbox' && $type !== 'video' && (string) $v === (string) ($def[$k] ?? '')) {
+			if ($type !== 'checkbox' && $type !== 'video' && $type !== 'image' && (string) $v === (string) ($def[$k] ?? '')) {
 				continue;
 			}
 			$out[$k] = $v;
@@ -414,6 +418,9 @@ function mxp_ayar_ekrani(): void
 					printf('<option value="%d"%s>%s</option>', $p->ID, selected((int) $v, $p->ID, false), esc_html(get_the_title($p)));
 				}
 				echo '</select>';
+			} elseif ($type === 'image') {
+				$src = (int) $v ? wp_get_attachment_image_url((int) $v, 'medium') : '';
+				printf('<div class="mxp-img"><img src="%s" alt="" style="display:%s;max-width:320px;height:auto;border:1px solid #dcdcde;margin-bottom:8px"><br><input type="hidden" id="%s" name="%s" value="%d"><button type="button" class="button mxp-img-sec">Görsel seç</button> <button type="button" class="button-link mxp-img-sil"%s>Temanın görseline dön</button></div>', esc_url((string) $src), $src ? 'block' : 'none', esc_attr($id), esc_attr($name), (int) $v, $src ? '' : ' style="display:none"');
 			} else {
 				printf('<input class="regular-text" type="%s" id="%s" name="%s" value="%s">', $type === 'email' ? 'email' : ($type === 'url' ? 'url' : 'text'), esc_attr($id), esc_attr($name), esc_attr((string) $v));
 			}
@@ -426,6 +433,25 @@ function mxp_ayar_ekrani(): void
 	}
 	submit_button('Kaydet');
 	echo '</form></div>';
+	wp_enqueue_media();
+	?>
+<script>
+document.addEventListener('click', function (e) {
+	var w = e.target.closest('.mxp-img');
+	if (!w) { return; }
+	var inp = w.querySelector('input'), img = w.querySelector('img'), sil = w.querySelector('.mxp-img-sil');
+	if (e.target.classList.contains('mxp-img-sec')) {
+		var fr = wp.media({ title: 'Varsayılan blog görseli', library: { type: 'image' }, multiple: false, button: { text: 'Bu görseli kullan' } });
+		fr.on('select', function () {
+			var a = fr.state().get('selection').first().toJSON();
+			inp.value = a.id; img.src = (a.sizes && a.sizes.medium ? a.sizes.medium.url : a.url); img.style.display = 'block'; sil.style.display = '';
+		});
+		fr.open();
+	}
+	if (e.target.classList.contains('mxp-img-sil')) { inp.value = 0; img.style.display = 'none'; sil.style.display = 'none'; }
+});
+</script>
+	<?php
 }
 
 /* ------------------------------------------------------------------ sayfa başlığı, giriş metni ve SSS */

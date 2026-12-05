@@ -58,6 +58,7 @@ Gizlilik ve meslek etiği | Görüşmelerde konuşulanlar danışanla terapist a
 Aileyi sürece katmak | Çocuk ve ergenlerle çalışırken ebeveynlerle düzenli görüşür; evde neyin değişebileceğini aileyle birlikte konuşur.',
 		'kose_acik' => 1,
 		'kose_video' => 0,
+		'blog_gorsel' => 0,
 		'saatler' => '',
 	],
 	'menuler' => [
