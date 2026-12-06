@@ -56,6 +56,26 @@ final class SocialInsightsTest extends TestCase
         $this->assertSame(1, app(SocialInsights::class)->run()['read']);
     }
 
+    public function test_a_full_month_of_posts_does_not_leave_the_newest_without_numbers(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-06 12:00'));
+        $ig = SocialAccount::query()->create(['platform' => 'instagram', 'external_id' => 'IG1', 'username' => 'moximucom', 'access_token' => 't', 'page_id' => 'P1']);
+        $make = function (string $id, string $at, ?string $readAt) use ($ig): SocialPostTarget {
+            $post = SocialPost::query()->create(['kind' => 'reels', 'caption' => 'x', 'status' => SocialPost::PUBLISHED, 'publish_at' => $at, 'media' => []]);
+
+            return SocialPostTarget::query()->create(['social_post_id' => $post->id, 'social_account_id' => $ig->id, 'status' => SocialPostTarget::PUBLISHED, 'external_id' => $id, 'published_at' => $at, 'insights_at' => $readAt]);
+        };
+        // More old posts than one run reads, all due for their daily re-read, and one new post never read.
+        for ($i = 0; $i < SocialInsights::PER_RUN + 10; $i++) {
+            $make('OLD'.$i, '2026-11-20 10:00', '2026-12-04 10:00');
+        }
+        $new = $make('NEW', '2026-12-06 09:00', null);
+        Http::fake(fn () => Http::response(['data' => [['name' => 'reach', 'values' => [['value' => 120]]]]]));
+
+        $this->assertSame(SocialInsights::PER_RUN, app(SocialInsights::class)->run()['read']);
+        $this->assertSame(['reach' => 120], $new->fresh()->insights);
+    }
+
     public function test_linkedin_page_and_threads_posts_are_measured_too(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-11-18 14:00'));

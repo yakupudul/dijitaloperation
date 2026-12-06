@@ -16,6 +16,9 @@ final class SocialInsights
 {
     public const int DAYS = 30;
 
+    /** Posts read in one hourly run. */
+    public const int PER_RUN = 150;
+
     /** Metrics the Graph API gives per media type (v22+; "impressions" and "plays" are gone). */
     private const array METRICS = [
         'feed' => 'reach,saved,shares,likes,comments,total_interactions,views',
@@ -37,8 +40,12 @@ final class SocialInsights
             ->where('status', SocialPostTarget::PUBLISHED)->whereNotNull('external_id')
             ->where('published_at', '>=', $now->subDays(self::DAYS))
             ->whereHas('account', fn ($q) => $q->whereIn('platform', self::PLATFORMS))
-            ->orderBy('published_at')->limit(200)->get()
+            ->orderByDesc('published_at')->get()
             ->filter(fn (SocialPostTarget $t): bool => $this->due($t, $now))
+            // Newest first and never-read before re-reads: a full month holds more posts than one run reads, and
+            // the old "oldest 200" cut left every new post without numbers (2026-12-06).
+            ->sortBy(fn (SocialPostTarget $t): int => $t->insights_at === null ? 0 : 1)
+            ->take(self::PER_RUN)
             ->each(function (SocialPostTarget $target) use (&$stats): void {
                 try {
                     $values = match ($target->account?->platform) {
