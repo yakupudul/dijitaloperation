@@ -199,6 +199,12 @@ final class MeasurementSetup
             if (preg_match('#^accounts/\d+$#', $account) !== 1) {
                 throw new RuntimeException('Bu markaya bağlı GA4 mülkü yok: yeni mülk için ga4_account (accounts/N) ver; hesaplar için action=accounts.');
             }
+            $property = $this->propertyForHost($account, $host);
+        }
+        if ($property !== null && $property !== '' && ! isset($options['property_id']) && $bound['ga4'] === null) {
+            $log['skipped'][] = 'GA4 mülkü properties/'.$property.' (bu site için açılmış olan kullanıldı)';
+        } elseif ($property === null || $property === '') {
+            $account = (string) ($options['ga4_account'] ?? '');
             $created = $this->ok($this->write('post', self::GA.'properties', [
                 'parent' => $account, 'displayName' => $host, 'timeZone' => 'Europe/Istanbul', 'currencyCode' => 'TRY',
             ]), 'GA4 mülkü');
@@ -602,6 +608,11 @@ final class MeasurementSetup
 
         $names = collect($tags)->pluck('name')->all();
         $hasGoogleTag = collect($tags)->contains(fn (array $t): bool => ($t['type'] ?? '') === 'googtag' && collect($t['parameter'] ?? [])->contains(fn (array $p): bool => ($p['key'] ?? '') === 'tagId' && ($p['value'] ?? '') === $measurementId));
+        $ourGoogleTag = collect($tags)->first(fn (array $t): bool => ($t['name'] ?? '') === self::PREFIX.'Google etiketi (GA4)' && ($t['type'] ?? '') === 'googtag');
+        if ($ourGoogleTag !== null && ! $hasGoogleTag) {
+            $other = collect($ourGoogleTag['parameter'] ?? [])->firstWhere('key', 'tagId')['value'] ?? '';
+            $log['warnings'][] = 'GTM etiketi "'.self::PREFIX.'Google etiketi (GA4)" başka bir kimliğe gidiyor ('.$other.'), bu kurulum '.$measurementId.' ile; sayfa görüntülemeleri ayrı mülke düşer, etiketi düzelt.';
+        }
         $wanted = [];
         if (! $hasGoogleTag && ! $hardCoded) {
             $wanted[] = ['name' => self::PREFIX.'Google etiketi (GA4)', 'type' => 'googtag', 'parameter' => [$this->tpl('tagId', $measurementId)], 'firingTriggerId' => [self::ALL_PAGES]];
@@ -797,6 +808,24 @@ HTML;
         $strip = fn (string $h): string => preg_replace('/^www\./', '', strtolower($h)) ?? $h;
 
         return $other !== '' && $strip($other) === $strip($host);
+    }
+
+    /**
+     * The property an earlier run already opened for this site in the account (yakup 2026-12-08, Ali Akbulut: a run
+     * paused by the Tag Manager quota was repeated, the brand had no GA4 binding yet, and a second empty property was
+     * created). A property named after the host (the name every run gives it) is reused instead of a new one.
+     */
+    private function propertyForHost(string $account, string $host): ?string
+    {
+        $properties = $this->list(self::GA.'properties', 'properties', ['filter' => 'parent:'.$account, 'pageSize' => 200]);
+        $strip = fn (string $h): string => preg_replace('/^www\./', '', strtolower(trim($h))) ?? $h;
+        foreach ($properties as $p) {
+            if ($strip((string) ($p['displayName'] ?? '')) === $strip($host)) {
+                return $this->propertyId((string) ($p['name'] ?? '')) ?: null;
+            }
+        }
+
+        return null;
     }
 
     private function propertyId(string $property): string

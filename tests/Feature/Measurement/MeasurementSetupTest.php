@@ -59,6 +59,9 @@ final class MeasurementSetupTest extends TestCase
     /** @var list<string> Tag Manager read urls */
     private array $gtmReads = [];
 
+    /** @var list<array<string, string>> */
+    private array $accountProperties = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -119,6 +122,7 @@ final class MeasurementSetupTest extends TestCase
 
         return match (true) {
             $method === 'post' && str_ends_with($url, 'v1beta/properties') => ['name' => 'properties/777'],
+            $method === 'get' && str_contains($url, 'v1beta/properties?') => ['properties' => $this->accountProperties],
             str_ends_with($url, '/dataStreams') => $method === 'post' ? ['webStreamData' => ['measurementId' => 'G-NEW12345', 'defaultUri' => 'https://ornekklinik.com']] : ['dataStreams' => []],
             str_ends_with($url, '/keyEvents') => $method === 'post' ? ['eventName' => $body['eventName']] : ['keyEvents' => array_map(fn (string $e): array => ['eventName' => $e], $this->keyEvents)],
             str_ends_with($url, '/googleAdsLinks') => $method === 'post' ? ['customerId' => '1112223333'] : ['googleAdsLinks' => []],
@@ -170,6 +174,28 @@ final class MeasurementSetupTest extends TestCase
         $this->assertSame('tel1', collect($awct[2]['parameter'])->firstWhere('key', 'conversionLabel')['value']);
         $this->assertTrue(collect($this->writes)->contains(fn ($w): bool => $w[0] === 'put' && str_contains($w[1], 'webmasters/v3/sites/https%3A%2F%2Fornekklinik.com%2F')));
         $this->assertFalse($result['site_has_container']);
+    }
+
+    public function test_a_repeated_run_reuses_the_property_it_opened_for_the_site_instead_of_a_second_one(): void
+    {
+        // yakup 2026-12-08 (Ali Akbulut): the paused call was repeated before the brand had a GA4 binding and a second,
+        // empty property was created; page views went to one property and the events to the other.
+        $this->accountProperties = [['name' => 'properties/555', 'displayName' => 'Başka site'], ['name' => 'properties/778', 'displayName' => 'www.ornekklinik.com']];
+
+        $result = app(MeasurementSetup::class)->apply($this->brand, ['ga4_account' => 'accounts/123', 'gtm_account' => '42', 'skip_ads' => true]);
+
+        $this->assertSame('properties/778', $result['property']);
+        $this->assertFalse(collect($this->writes)->contains(fn ($w): bool => $w[0] === 'post' && str_ends_with($w[1], 'v1beta/properties')));
+        $this->assertContains('GA4 mülkü properties/778 (bu site için açılmış olan kullanıldı)', $result['skipped']);
+    }
+
+    public function test_our_google_tag_pointing_at_another_property_is_reported(): void
+    {
+        $this->existingTags = [['name' => 'MoxDOP · Google etiketi (GA4)', 'type' => 'googtag', 'parameter' => [['type' => 'template', 'key' => 'tagId', 'value' => 'G-OLD99999']]]];
+
+        $result = app(MeasurementSetup::class)->apply($this->brand, ['ga4_account' => 'accounts/123', 'gtm_account' => '42', 'skip_ads' => true]);
+
+        $this->assertTrue(collect($result['warnings'])->contains(fn (string $w): bool => str_contains($w, 'G-OLD99999') && str_contains($w, 'G-NEW12345')));
     }
 
     public function test_tag_manager_calls_are_paced_under_the_per_minute_quota(): void
