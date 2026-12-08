@@ -297,9 +297,14 @@ final class GbpPostQueue
             $changed = $page->changed_at ?? $page->created_at;
             $candidates[] = ['page' => $page, 'angle' => $angles[0], 'last' => $last ?? '', 'group' => $last === null && $changed !== null && $changed->greaterThan($fresh) ? 'new' : ($category === 'hizmet' ? 'service' : 'other')];
         }
-        $byLast = fn (array $a, array $b): int => [$a['last'], $a['page']->id] <=> [$b['last'], $b['page']->id];
+        // A brand with several profiles plans them at the same hour: with one shared order every profile would ask for
+        // the same pages and all but one would be dropped when saved. Each profile gets its own order of equal candidates.
+        $spread = self::locations()->where('digital_assets.brand_id', $location->brand_id)->count() > 1;
+        $rank = fn (array $c): int => $spread ? crc32($location->id.':'.$c['page']->id) : (int) $c['page']->id;
+        $byLast = fn (array $a, array $b): int => [$a['last'], $rank($a)] <=> [$b['last'], $rank($b)];
         $group = fn (string $name): array => collect($candidates)->where('group', $name)->sort($byLast)->values()->all();
-        $new = collect($candidates)->where('group', 'new')->sortByDesc(fn (array $c): string => (string) ($c['page']->changed_at ?? $c['page']->created_at))->values()->all();
+        $new = collect($candidates)->where('group', 'new');
+        $new = ($spread ? $new->sortBy($rank) : $new->sortByDesc(fn (array $c): string => (string) ($c['page']->changed_at ?? $c['page']->created_at)))->values()->all();
         [$service, $other] = [$group('service'), $group('other')];
         $ordered = $new;
         // Two service pages, then one blog / other page, in turn.
