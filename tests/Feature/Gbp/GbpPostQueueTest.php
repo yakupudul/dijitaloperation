@@ -173,6 +173,23 @@ final class GbpPostQueueTest extends TestCase
         $this->assertSame('kimler', collect($slots)->firstWhere('page.id', $this->pages['implant']->id)['angle']);
     }
 
+    public function test_profiles_of_one_brand_do_not_ask_for_the_same_pages_in_the_same_order(): void
+    {
+        $sibling = $this->profile('Panorama Keçiören', 'accounts/11/locations/33');
+        foreach (range(1, 8) as $n) {
+            Page::query()->create(['website_asset_id' => $this->site->id, 'url' => 'https://panorama.test/hizmet-'.$n.'/', 'url_hash' => hash('sha256', '/hizmet-'.$n.'/'),
+                'path' => '/hizmet-'.$n.'/', 'title' => 'Hizmet '.$n, 'category' => 'hizmet', 'language' => 'tr', 'is_indexable' => true,
+                'content_text' => $this->pages['implant']->content_text, 'word_count' => 300, 'changed_at' => now()->subMonths(3), 'created_at' => now()->subMonths(6)]);
+        }
+        $queue = app(GbpPostQueue::class);
+        $order = fn (DigitalAsset $l): array => array_map(fn (array $s): int => (int) $s['page']->id, $queue->slots($l, $queue->emptyDays($l)));
+        [$own, $other] = [$order($this->location), $order($sibling)];
+
+        $this->assertNotSame([], $own);
+        $this->assertEqualsCanonicalizing($own, $other, 'both profiles still use the same pages');
+        $this->assertNotSame($own, $other, 'each profile has its own order, so the packs do not collide when saved');
+    }
+
     public function test_a_pack_waiting_for_claude_is_asked_once_although_sibling_profiles_fill_their_days_meanwhile(): void
     {
         config(['moxdop-mcp.token' => 'test-mcp-token', 'moxdop-mcp.takes_all' => true]);
