@@ -189,6 +189,37 @@ final class MeasurementSetupTest extends TestCase
         $this->assertContains('GA4 mülkü properties/778 (bu site için açılmış olan kullanıldı)', $result['skipped']);
     }
 
+    public function test_a_second_website_of_the_brand_gets_its_own_property_and_not_the_first_sites(): void
+    {
+        // yakup 2026-12-08: izmirdeperde.com belongs to the same brand as deccoperde.com.tr, whose GA4 property is bound.
+        $integration = CoreIntegration::query()->firstOrFail();
+        $first = DigitalAsset::query()->where('brand_id', $this->brand->id)->where('type', 'website')->firstOrFail();
+        $ga4 = CoreExternalResource::factory()->create(['integration_id' => $integration->id, 'provider' => 'google', 'resource_type' => GoogleResourceType::GA4_PROPERTY,
+            'external_id' => 'properties/440', 'status' => CoreExternalResource::STATUS_AVAILABLE]);
+        CoreAssetBinding::factory()->create(['digital_asset_id' => $first->id, 'external_resource_id' => $ga4->id, 'capability' => 'ga4', 'status' => CoreAssetBinding::STATUS_ACTIVE]);
+        $second = DigitalAsset::factory()->create(['brand_id' => $this->brand->id, 'type' => 'website', 'domain' => 'ikincisite.com', 'primary_url' => 'https://ikincisite.com', 'status' => DigitalAssetStatus::Active]);
+        $setup = app(MeasurementSetup::class);
+
+        $this->assertSame('properties/440', $setup->bindings($this->brand)['ga4']);
+        $this->assertNull($setup->bindings($this->brand, $second->id)['ga4']);
+        $this->assertSame('1112223333', $setup->bindings($this->brand, $second->id)['google_ads']['customer_id']);
+
+        $result = $setup->apply($this->brand, ['site_id' => $second->id, 'ga4_account' => 'accounts/123', 'gtm_account' => '42', 'skip_ads' => true]);
+
+        $this->assertFalse($result['stopped']);
+        $this->assertSame('properties/777', $result['property']);
+        $this->assertTrue(collect($this->writes)->contains(fn ($w): bool => $w[0] === 'post' && str_ends_with($w[1], 'v1beta/properties')));
+        $this->assertFalse(collect($this->writes)->contains(fn ($w): bool => str_contains($w[1], 'properties/440')));
+    }
+
+    public function test_a_site_id_of_another_brand_is_refused(): void
+    {
+        $other = DigitalAsset::factory()->create(['type' => 'website', 'domain' => 'baska.com', 'primary_url' => 'https://baska.com', 'status' => DigitalAssetStatus::Active]);
+
+        $this->expectException(RuntimeException::class);
+        app(MeasurementSetup::class)->status($this->brand, $other->id);
+    }
+
     public function test_our_google_tag_pointing_at_another_property_is_reported(): void
     {
         $this->existingTags = [['name' => 'MoxDOP · Google etiketi (GA4)', 'type' => 'googtag', 'parameter' => [['type' => 'template', 'key' => 'tagId', 'value' => 'G-OLD99999']]]];

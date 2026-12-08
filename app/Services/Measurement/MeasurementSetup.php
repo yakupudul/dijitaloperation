@@ -81,10 +81,10 @@ final class MeasurementSetup
      *
      * @return array<string, mixed>
      */
-    public function status(Brand $brand): array
+    public function status(Brand $brand, ?int $siteId = null): array
     {
-        $site = $this->website($brand);
-        $bound = $this->bindings($brand);
+        $site = $this->website($brand, $siteId);
+        $bound = $this->bindings($brand, $siteId);
         $url = $site !== null ? $this->siteUrl($site) : null;
         $out = [
             'brand' => ['id' => $brand->id, 'name' => $brand->name],
@@ -182,10 +182,11 @@ final class MeasurementSetup
         if (($missing = $this->measurement->missing()) !== []) {
             throw new RuntimeException('Google bağlantısında ölçüm yetkileri eksik; önce "Ölçüm kurulumunu bağla": '.$this->measurement->connectUrl());
         }
-        $site = $this->website($brand) ?? throw new RuntimeException('Markanın web sitesi kaydı yok.');
+        $siteId = isset($options['site_id']) ? (int) $options['site_id'] : null;
+        $site = $this->website($brand, $siteId) ?? throw new RuntimeException('Markanın web sitesi kaydı yok.');
         $url = $this->siteUrl($site);
         $host = (string) parse_url($url, PHP_URL_HOST);
-        $bound = $this->bindings($brand);
+        $bound = $this->bindings($brand, $siteId);
         $allowExisting = (bool) ($options['allow_existing'] ?? false);
         // `events` narrows the run to some of the standard (a site that already counts WhatsApp gets only the rest).
         $only = array_values(array_intersect((array) ($options['events'] ?? []), array_keys(self::EVENTS)));
@@ -417,9 +418,9 @@ final class MeasurementSetup
      *
      * @return array<string, mixed>
      */
-    public function verify(Brand $brand): array
+    public function verify(Brand $brand, ?int $siteId = null): array
     {
-        $site = $this->website($brand) ?? throw new RuntimeException('Markanın web sitesi kaydı yok.');
+        $site = $this->website($brand, $siteId) ?? throw new RuntimeException('Markanın web sitesi kaydı yok.');
         $host = (string) parse_url($this->siteUrl($site), PHP_URL_HOST);
         $errors = [];
         foreach (['TAG_MANAGER', 'ANALYTICS'] as $method) {
@@ -750,11 +751,13 @@ HTML;
     }
 
     /**
-     * The brand's bound GA4 property, Search Console site and Google Ads account (null each when none).
+     * The brand's bound GA4 property, Search Console site and Google Ads account (null each when none). With a site id
+     * (a brand with a second website, yakup 2026-12-08: izmirdeperde.com next to deccoperde.com.tr) GA4 and Search
+     * Console come only from that website's own bindings; the Google Ads account stays the brand's.
      *
      * @return array{ga4: ?string, search_console: ?string, google_ads: ?array{customer_id: string, login_customer_id: string}}
      */
-    public function bindings(Brand $brand): array
+    public function bindings(Brand $brand, ?int $siteId = null): array
     {
         $rows = DB::table('core_asset_bindings as b')
             ->join('digital_assets as a', 'a.id', '=', 'b.digital_asset_id')
@@ -772,6 +775,9 @@ HTML;
             if ($out[$row->capability] !== null) {
                 continue;
             }
+            if ($siteId !== null && $row->capability !== 'google_ads' && (int) $row->asset_id !== $siteId) {
+                continue;
+            }
             if ($row->capability === 'google_ads') {
                 $meta = is_string($row->metadata) ? (array) json_decode($row->metadata, true) : (array) $row->metadata;
                 $customer = preg_replace('/\D+/', '', (string) $row->external_id) ?: '';
@@ -785,8 +791,13 @@ HTML;
         return $out;
     }
 
-    public function website(Brand $brand): ?DigitalAsset
+    public function website(Brand $brand, ?int $siteId = null): ?DigitalAsset
     {
+        if ($siteId !== null) {
+            return DigitalAsset::query()->where('brand_id', $brand->id)->where('type', 'website')->whereKey($siteId)->first()
+                ?? throw new RuntimeException('Site '.$siteId.' bu markanın web sitesi değil (list-sites).');
+        }
+
         return DigitalAsset::query()->where('brand_id', $brand->id)->where('type', 'website')
             ->where(fn ($q) => $q->whereNotNull('primary_url')->orWhereNotNull('domain'))->orderBy('id')->first();
     }
