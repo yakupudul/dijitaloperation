@@ -335,6 +335,9 @@ function mxp_ayar_alanlari(): array
 			'ilkeler' => ['Çalışma yaklaşımı', 'textarea', 'Her satıra bir ilke: <code>başlık | açıklama</code>.'],
 			'alt_metin' => ['Alt bilgideki tanıtım cümlesi', 'text', ''],
 		],
+		'Ölçüm' => [
+			'gtm' => ['Google Tag Manager kimliği', 'text', 'Ör. GTM-ABC1234. Kod her sayfaya kendiliğinden eklenir; boş bırakılırsa eklenmez.'],
+		],
 		'Blog' => [
 			'blog_gorsel' => ['Varsayılan blog görseli', 'image', 'Kendi görseli olmayan yazılarda gösterilir. Bir yazıya öne çıkan görsel eklenirse o yazıda kendi görseli görünür. Boş bırakılırsa temanın görseli kullanılır.'],
 		],

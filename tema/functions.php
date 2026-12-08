@@ -8,7 +8,7 @@ if (! defined('ABSPATH')) {
 	exit;
 }
 
-define('MXP_VER', '1.7.1');
+define('MXP_VER', '1.7.2');
 define('MXP_DIR', get_template_directory());
 define('MXP_URI', get_template_directory_uri());
 
@@ -146,6 +146,26 @@ add_action('wp_enqueue_scripts', function () {
 		wp_dequeue_style($h);
 	}
 }, 20);
+
+/* Google Tag Manager: Site bilgileri › Ölçüm. */
+function mxp_gtm_id(): string
+{
+	$id = strtoupper(trim((string) mxp_ayar('gtm')));
+	return preg_match('/^GTM-[A-Z0-9]{4,12}$/', $id) ? $id : '';
+}
+add_action('wp_head', function () {
+	$id = mxp_gtm_id();
+	if ($id === '') {
+		return;
+	}
+	echo "<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','" . esc_js($id) . "');</script>\n"; // phpcs:ignore
+}, 1);
+add_action('wp_body_open', function () {
+	$id = mxp_gtm_id();
+	if ($id !== '') {
+		printf('<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=%s" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>' . "\n", esc_attr($id));
+	}
+}, 1);
 
 add_action('wp_head', function () {
 	echo '<meta name="theme-color" content="#0a1c3a">' . "\n";

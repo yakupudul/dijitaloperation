@@ -59,6 +59,7 @@ Aileyi sürece katmak | Çocuk ve ergenlerle çalışırken ebeveynlerle düzenl
 		'kose_acik' => 1,
 		'kose_video' => 0,
 		'blog_gorsel' => 0,
+		'gtm' => '',
 		'saatler' => '',
 	],
 	'menuler' => [
