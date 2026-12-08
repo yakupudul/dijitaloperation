@@ -721,7 +721,7 @@ final class ExternalWriteService
     /**
      * ADR-080: the Admin adds one video to the profile from an https MP4 / MOV address (Google fetches it itself).
      */
-    public function requestVideo(User $user, DigitalAsset $asset, string $sourceUrl): ExternalWriteAction
+    public function requestVideo(User $user, DigitalAsset $asset, string $sourceUrl, ?int $photoId = null): ExternalWriteAction
     {
         $this->guard($user, ExternalWriteAction::CHANNEL_GBP);
         $sourceUrl = trim($sourceUrl);
@@ -733,7 +733,7 @@ final class ExternalWriteService
         return $this->queue(ExternalWriteAction::query()->create([
             'channel' => ExternalWriteAction::CHANNEL_GBP, 'action' => ExternalWriteAction::ACTION_MEDIA_UPLOAD,
             'digital_asset_id' => $asset->id, 'brand_id' => $asset->brand_id, 'status' => 'queued',
-            'request_payload' => ['source_url' => $sourceUrl, 'category' => 'ADDITIONAL', 'media_format' => 'VIDEO', 'label' => 'Video ekleme'],
+            'request_payload' => array_filter(['source_url' => $sourceUrl, 'category' => 'ADDITIONAL', 'media_format' => 'VIDEO', 'photo_id' => $photoId, 'label' => 'Video ekleme'], fn (mixed $v): bool => $v !== null),
             'requested_by' => $user->id,
         ]));
     }

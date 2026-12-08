@@ -38,6 +38,7 @@
                                 $s['days'] !== null ? 'son: '.$s['days'].' gün önce' : 'tarih yok',
                                 $s['logo'] ? null : 'Logo yok',
                                 $s['cover'] ? null : 'Kapak yok',
+                                isset($planned[$location->id]) ? $planned[$location->id]['count'].' planlı paylaşım' : null,
                             ]));
                         @endphp
                         <div wire:key="ph-{{ $location->id }}" class="border-t border-gray-200 first:border-t-0 dark:border-gray-800">
@@ -94,18 +95,44 @@
 
                                     @if ($canWrite)
                                         <form wire:submit="uploadPhoto" class="card flex flex-wrap items-end gap-3 p-4">
-                                            <label class="block min-w-0 basis-full text-[13px] sm:flex-1 sm:basis-0"><span class="font-medium text-gray-900 dark:text-white">Şube fotoğrafı yükle</span> <span class="text-gray-500">(JPG / PNG, en çok 5 MB, önerilen 720 × 720 ve üstü)</span>
-                                                <input type="file" wire:model="photo" accept="image/jpeg,image/png" class="mt-2 block w-full max-w-full text-[13px] text-gray-600 file:mr-3 file:h-8 file:cursor-pointer file:rounded-lg file:border file:border-gray-300/80 file:bg-white file:px-3 file:text-[13px] file:font-medium file:text-gray-900 hover:file:bg-gray-50 dark:text-gray-300 dark:file:border-gray-700 dark:file:bg-white/[0.04] dark:file:text-gray-200">
+                                            <label class="block min-w-0 basis-full text-[13px] sm:flex-1 sm:basis-0"><span class="font-medium text-gray-900 dark:text-white">Şube fotoğrafı ya da videosu yükle</span> <span class="text-gray-500">(JPG / PNG en çok 5 MB, MP4 / MOV en çok 12 MB)</span>
+                                                <input type="file" wire:model="photo" accept="image/jpeg,image/png,video/mp4,video/quicktime" class="mt-2 block w-full max-w-full text-[13px] text-gray-600 file:mr-3 file:h-8 file:cursor-pointer file:rounded-lg file:border file:border-gray-300/80 file:bg-white file:px-3 file:text-[13px] file:font-medium file:text-gray-900 hover:file:bg-gray-50 dark:text-gray-300 dark:file:border-gray-700 dark:file:bg-white/[0.04] dark:file:text-gray-200">
                                             </label>
                                             <label class="block text-[13px]"><span class="text-gray-500">Tür</span>
                                                 <select wire:model="photoCategory" class="mt-1 block h-8 {{ $input }} py-0 text-[13px]">
                                                     @foreach ($labels as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
                                                 </select>
                                             </label>
+                                            <label class="block text-[13px]"><span class="text-gray-500">Paylaşım günü</span>
+                                                <input type="date" wire:model="photoDate" min="{{ now('Europe/Istanbul')->toDateString() }}" class="mt-1 block h-8 {{ $input }} py-0 text-[13px]">
+                                            </label>
                                             <button type="submit" wire:loading.attr="disabled" wire:target="photo,uploadPhoto" class="btn">Yükle ve gönder</button>
                                             <span wire:loading wire:target="photo" class="text-[13px] text-gray-500">Yükleniyor…</span>
+                                            <p class="w-full text-[13px] text-gray-500">Gün boş kalırsa hemen gönderilir; ileri bir gün seçilirse o sabah kendiliğinden paylaşılır.</p>
                                             @error('photo')<p class="w-full text-[13px] text-error-600 dark:text-error-400">{{ $message }}</p>@enderror
+                                            @error('photoDate')<p class="w-full text-[13px] text-error-600 dark:text-error-400">{{ $message }}</p>@enderror
                                         </form>
+                                    @endif
+
+                                    @if ($scheduled->isNotEmpty())
+                                        <div>
+                                            <h3 class="mb-2 text-sm font-semibold text-gray-900 dark:text-white">Takvimde bekleyenler <span class="font-normal text-gray-500">({{ $scheduled->count() }})</span></h3>
+                                            <ul class="card">
+                                                @foreach ($scheduled as $item)
+                                                    <li wire:key="plan-{{ $item->id }}" class="card-row flex-wrap gap-3 py-2.5 text-[13px]">
+                                                        @if ($item->isVideo())
+                                                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-gray-100 text-gray-500 dark:bg-gray-800"><svg viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4"><path d="M6 4.5v11l9-5.5-9-5.5z"/></svg></span>
+                                                        @else
+                                                            <img src="{{ $item->source_url }}" alt="" loading="lazy" class="h-10 w-10 shrink-0 rounded-md bg-gray-100 object-cover dark:bg-gray-800">
+                                                        @endif
+                                                        <span class="min-w-0 flex-1 truncate text-gray-900 dark:text-white">{{ $item->title ?: basename((string) $item->source_url) }}<span class="text-gray-500">, {{ $item->isVideo() ? 'Video' : ($labels[$item->category] ?? $item->category) }}</span></span>
+                                                        <span class="tabular-nums text-gray-500">{{ $item->publish_at?->timezone('Europe/Istanbul')->locale('tr')->translatedFormat('d M Y, D') }}</span>
+                                                        <x-ta.pill tone="info">Planlı</x-ta.pill>
+                                                        @if ($canWrite)<button type="button" wire:click="cancelPlanned({{ $item->id }})" wire:confirm="Bu paylaşım takvimden kaldırılsın mı?" class="btn-quiet h-7! px-2!">Kaldır</button>@endif
+                                                    </li>
+                                                @endforeach
+                                            </ul>
+                                        </div>
                                     @endif
 
                                     @if ($history->isNotEmpty())
@@ -115,8 +142,12 @@
                                                 @foreach ($history as $item)
                                                     @php $write = $item->writeAction; @endphp
                                                     <li wire:key="hist-{{ $item->id }}" class="card-row flex-wrap gap-3 py-2.5 text-[13px]" @if (in_array($write?->status, ['queued', 'running', 'undoing'], true)) wire:poll.5s @endif>
-                                                        <img src="{{ $item->source_url }}" alt="" loading="lazy" class="h-10 w-10 shrink-0 rounded-md bg-gray-100 object-cover dark:bg-gray-800">
-                                                        <span class="min-w-0 flex-1 truncate text-gray-900 dark:text-white">{{ $item->title ?: basename((string) $item->source_url) }}<span class="text-gray-500">, {{ $labels[$item->category] ?? $item->category }}, {{ $item->source === 'upload' ? 'yüklendi' : 'siteden' }}</span></span>
+                                                        @if ($item->isVideo())
+                                                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-gray-100 text-gray-500 dark:bg-gray-800"><svg viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4"><path d="M6 4.5v11l9-5.5-9-5.5z"/></svg></span>
+                                                        @else
+                                                            <img src="{{ $item->source_url }}" alt="" loading="lazy" class="h-10 w-10 shrink-0 rounded-md bg-gray-100 object-cover dark:bg-gray-800">
+                                                        @endif
+                                                        <span class="min-w-0 flex-1 truncate text-gray-900 dark:text-white">{{ $item->title ?: basename((string) $item->source_url) }}<span class="text-gray-500">, {{ $item->isVideo() ? 'Video' : ($labels[$item->category] ?? $item->category) }}, {{ $item->source === 'upload' ? 'yüklendi' : 'siteden' }}</span></span>
                                                         <span class="tabular-nums text-gray-500">{{ $item->created_at?->locale('tr')->translatedFormat('d M Y') }}</span>
                                                         @php $tone = ['uploaded' => 'ok', 'failed' => 'look'][$item->status] ?? 'info'; @endphp
                                                         <x-ta.pill :tone="$tone">{{ ['sending' => 'Gönderiliyor', 'uploaded' => 'Profilde', 'failed' => 'Gönderilemedi', 'removed' => 'Kaldırıldı'][$item->status] ?? $item->status }}</x-ta.pill>

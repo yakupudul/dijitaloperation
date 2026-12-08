@@ -48,9 +48,11 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -253,6 +255,53 @@ final class GbpDeskTest extends TestCase
 
         $this->assertSame(GbpPhoto::REMOVED, $photo->refresh()->status);
         $this->assertSame(['DELETE', 'https://mybusiness.googleapis.com/v4/accounts/11/locations/22/media/m1'], array_slice(collect($this->writes())->last(), 0, 2));
+    }
+
+    public function test_uploaded_branch_photos_and_videos_wait_for_their_day_and_go_out_by_themselves(): void
+    {
+        Storage::fake('public');
+        config(['app.url' => 'https://app.test']);
+        $plan = app(PhotoPlan::class);
+        $day = CarbonImmutable::parse('2026-10-09 10:30', 'Europe/Istanbul');
+        $media = fn (): array => array_values(array_filter($this->writes(), fn (array $c): bool => str_ends_with($c[1], '/media')));
+
+        $plan->upload($this->admin, $this->location, UploadedFile::fake()->image('cephe.jpg', 800, 600)->size(200), 'EXTERIOR', $day);
+        $plan->upload($this->admin, $this->location, UploadedFile::fake()->create('giris.mp4', 900, 'video/mp4'), 'INTERIOR', $day->addDay());
+
+        $this->assertSame(['cephe.jpg', 'giris.mp4'], $plan->scheduled($this->location)->pluck('title')->all());
+        $this->assertSame(2, $plan->plannedCounts([$this->location->id])[$this->location->id]['count']);
+        $this->assertTrue($plan->history($this->location)->isEmpty());
+        $this->assertSame(0, $plan->releaseDue());
+        $this->assertSame([], $media());
+
+        $this->travelTo($day->addMinute());
+        $this->assertSame(1, $plan->releaseDue());
+        $photo = GbpPhoto::query()->where('title', 'cephe.jpg')->sole();
+        $this->assertSame(GbpPhoto::UPLOADED, $photo->status);
+        $this->assertSame(['mediaFormat' => 'PHOTO', 'locationAssociation' => ['category' => 'EXTERIOR'], 'sourceUrl' => $photo->source_url], $media()[0][2]);
+        $this->assertStringStartsWith('https://app.test/storage/gbp-photos/'.$this->location->id.'/', $photo->source_url);
+        $this->assertSame(0, $plan->releaseDue());
+
+        $video = GbpPhoto::query()->where('title', 'giris.mp4')->sole();
+        $this->assertTrue($video->isVideo());
+        $plan->cancelScheduled($this->admin, $this->location, (int) $video->id);
+        $this->assertTrue($plan->scheduled($this->location)->isEmpty());
+        $this->assertCount(1, Storage::disk('public')->allFiles('gbp-photos'));
+
+        $plan->upload($this->admin, $this->location, UploadedFile::fake()->create('koridor.mp4', 900, 'video/mp4'), 'INTERIOR');
+        $sent = GbpPhoto::query()->where('title', 'koridor.mp4')->sole();
+        $this->assertSame(GbpPhoto::UPLOADED, $sent->status);
+        $this->assertSame(['mediaFormat' => 'VIDEO', 'locationAssociation' => ['category' => 'ADDITIONAL'], 'sourceUrl' => $sent->source_url], $media()[1][2]);
+        $this->assertStringEndsWith('.mp4', $sent->source_url);
+
+        $this->actingAs($this->admin);
+        $page = Livewire::test(PhotosPage::class)->call('toggle', $this->location->id)
+            ->set('photo', UploadedFile::fake()->image('bekleme.jpg', 800, 600)->size(200))->set('photoCategory', 'INTERIOR')->set('photoDate', '2026-10-20')
+            ->call('uploadPhoto')->assertHasNoErrors()->assertSee('Takvimde bekleyenler')->assertSee('bekleme.jpg')->assertSee('1 planlı paylaşım');
+        $planned = GbpPhoto::query()->where('status', GbpPhoto::SCHEDULED)->sole();
+        $this->assertSame('2026-10-20 10:30', $planned->publish_at->timezone('Europe/Istanbul')->format('Y-m-d H:i'));
+        $page->call('cancelPlanned', $planned->id)->assertDontSee('Takvimde bekleyenler');
+        $this->assertSame(0, GbpPhoto::query()->where('status', GbpPhoto::SCHEDULED)->count());
     }
 
     public function test_branch_page_is_written_from_the_profile_and_the_profile_is_linked_to_the_page_with_utm(): void
@@ -701,7 +750,7 @@ final class GbpDeskTest extends TestCase
         $this->get(route('operator.gbp-reviews', ['bolum' => 'iste']))->assertOk()->assertSee('writereview?placeid=ChIJtest123', false);
         $this->get(route('operator.gbp-desk', ['isletme' => $this->location->id]))->assertOk();
 
-        Livewire::test(PhotosPage::class)->call('toggle', $this->location->id)->assertSee('Sitedeki fotoğraflar')->assertSee('Şube fotoğrafı yükle');
+        Livewire::test(PhotosPage::class)->call('toggle', $this->location->id)->assertSee('Sitedeki fotoğraflar')->assertSee('Şube fotoğrafı ya da videosu yükle')->assertSee('Paylaşım günü');
 
         Livewire::test(ProfileFieldsPage::class)
             ->call('startEdit', $this->location->id)
