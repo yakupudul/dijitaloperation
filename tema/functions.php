@@ -167,6 +167,7 @@ add_filter('rank_math/opengraph/slack_enhanced_sharing', '__return_false');
 add_action('wp', function () {
 	if (mxp_rm() && (is_singular('video') || is_post_type_archive('video'))) {
 		remove_all_actions('rank_math/head');
+		add_action('wp_head', '_wp_render_title_tag', 1);
 	}
 });
 /* Sayfaların kayıtlı SEO başlık ve açıklamaları Rank Math alanlarına bir kez aktarılır. */
