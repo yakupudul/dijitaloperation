@@ -298,6 +298,9 @@ function mxv_head(): void
 	$v = mxv_veri(get_queried_object_id());
 	$desc = $v['ozet'] !== '' ? $v['ozet'] : rtrim($v['baslik'], '.') . (preg_match('/[?!.]$/u', $v['baslik']) ? '' : '.') . ' Uzm. Klinik Psikolog Ali Akbulut anlatıyor.';
 	printf('<meta name="description" content="%s">' . "\n", esc_attr($desc));
+	if (function_exists('mxp_rm') && mxp_rm()) {
+		printf('<link rel="canonical" href="%s">' . "\n", esc_url($v['url']));
+	}
 	echo '<meta property="og:locale" content="tr_TR">' . "\n" . '<meta property="og:type" content="video.other">' . "\n";
 	printf('<meta property="og:site_name" content="%s">' . "\n", esc_attr('Uzm. Klinik Psikolog Ali Akbulut'));
 	printf('<meta property="og:title" content="%s">' . "\n", esc_attr($v['baslik']));

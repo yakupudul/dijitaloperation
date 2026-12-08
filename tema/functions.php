@@ -8,7 +8,7 @@ if (! defined('ABSPATH')) {
 	exit;
 }
 
-define('MXP_VER', '1.7.3');
+define('MXP_VER', '1.7.4');
 define('MXP_DIR', get_template_directory());
 define('MXP_URI', get_template_directory_uri());
 
@@ -156,9 +156,40 @@ add_action('template_redirect', function () {
 		exit;
 	}
 });
+/* Rank Math etkinken başlık, açıklama, robots, kanonik, paylaşım etiketleri ve site haritası onda;
+   yapılandırılmış veri (işletme, kişi, SSS, yazı, video) temada kalır, iki kez basılmaz. */
+function mxp_rm(): bool
+{
+	return defined('RANK_MATH_VERSION');
+}
+add_filter('rank_math/json_ld', static fn () => [], 99);
+add_filter('rank_math/opengraph/slack_enhanced_sharing', '__return_false');
+add_action('wp', function () {
+	if (mxp_rm() && (is_singular('video') || is_post_type_archive('video'))) {
+		remove_all_actions('rank_math/head');
+	}
+});
+/* Sayfaların kayıtlı SEO başlık ve açıklamaları Rank Math alanlarına bir kez aktarılır. */
+add_action('init', function () {
+	if (! mxp_rm() || get_option('mxp_rm_aktarim') === '1') {
+		return;
+	}
+	$ids = get_posts(['post_type' => 'any', 'post_status' => ['publish', 'draft', 'pending', 'future', 'private'], 'numberposts' => -1, 'fields' => 'ids', 'suppress_filters' => true]);
+	foreach ($ids as $id) {
+		foreach (['_moxdop_seo_title' => 'rank_math_title', '_moxdop_seo_description' => 'rank_math_description'] as $from => $to) {
+			$v = trim((string) get_post_meta($id, $from, true));
+			if ($v !== '' && trim((string) get_post_meta($id, $to, true)) === '') {
+				update_post_meta($id, $to, $v);
+			}
+		}
+	}
+	flush_rewrite_rules(false);
+	update_option('mxp_rm_aktarim', '1', false);
+}, 99);
+
 /* Blog ve konu sayfalarında kanonik adres. */
 add_action('wp_head', function () {
-	if (! is_home() && ! is_category()) {
+	if (mxp_rm() || (! is_home() && ! is_category())) {
 		return;
 	}
 	$blog = (int) get_option('page_for_posts');
@@ -206,14 +237,21 @@ add_action('wp_head', function () {
 	}
 	$page = mxp_current();
 	$url = is_front_page() ? home_url('/') : (is_singular() ? get_permalink() : '');
-	echo '<meta property="og:locale" content="tr_TR">' . "\n" . '<meta property="og:type" content="website">' . "\n";
-	printf('<meta property="og:site_name" content="%s">' . "\n", esc_attr('Uzm. Klinik Psikolog Ali Akbulut'));
-	printf('<meta property="og:title" content="%s">' . "\n", esc_attr(wp_get_document_title()));
-	if ($url) {
-		printf('<meta property="og:url" content="%s">' . "\n", esc_url($url));
-	}
 	$img = is_singular('post') ? (mxp_cover(get_queried_object_id()) ?: mxp_blog_gorsel()) : MXP_URI . '/assets/img/' . ($page['image'] ?? 'hero.webp');
-	printf('<meta property="og:image" content="%s">' . "\n", esc_url($img));
+	if (mxp_rm()) {
+		/* Rank Math görseli yalnız öne çıkan görselden bulur; temanın görseli kalan sayfalara eklenir. */
+		if (! (is_singular() && has_post_thumbnail())) {
+			printf('<meta property="og:image" content="%s">' . "\n" . '<meta name="twitter:image" content="%s">' . "\n", esc_url($img), esc_url($img));
+		}
+	} else {
+		echo '<meta property="og:locale" content="tr_TR">' . "\n" . '<meta property="og:type" content="website">' . "\n";
+		printf('<meta property="og:site_name" content="%s">' . "\n", esc_attr('Uzm. Klinik Psikolog Ali Akbulut'));
+		printf('<meta property="og:title" content="%s">' . "\n", esc_attr(wp_get_document_title()));
+		if ($url) {
+			printf('<meta property="og:url" content="%s">' . "\n", esc_url($url));
+		}
+		printf('<meta property="og:image" content="%s">' . "\n", esc_url($img));
+	}
 	if ($page && $page['schema'] !== '') {
 		echo '<script type="application/ld+json">' . mxp_fill($page['schema'], true) . '</script>' . "\n"; // phpcs:ignore
 	}
