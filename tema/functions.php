@@ -8,7 +8,7 @@ if (! defined('ABSPATH')) {
 	exit;
 }
 
-define('MXP_VER', '1.7.2');
+define('MXP_VER', '1.7.3');
 define('MXP_DIR', get_template_directory());
 define('MXP_URI', get_template_directory_uri());
 
@@ -146,6 +146,32 @@ add_action('wp_enqueue_scripts', function () {
 		wp_dequeue_style($h);
 	}
 }, 20);
+
+/* Yazar sayfası ve kullanıcı site haritası yok; yazar adresi Hakkımda'ya gider. */
+add_filter('wp_sitemaps_add_provider', static fn ($p, $name) => $name === 'users' ? false : $p, 10, 2);
+add_action('template_redirect', function () {
+	if (is_author()) {
+		$p = get_page_by_path('ali-akbulut');
+		wp_safe_redirect($p ? get_permalink($p) : home_url('/'), 301);
+		exit;
+	}
+});
+/* Blog ve konu sayfalarında kanonik adres. */
+add_action('wp_head', function () {
+	if (! is_home() && ! is_category()) {
+		return;
+	}
+	$blog = (int) get_option('page_for_posts');
+	$url = is_category() ? get_term_link(get_queried_object()) : ($blog ? get_permalink($blog) : home_url('/'));
+	if (is_wp_error($url) || ! $url) {
+		return;
+	}
+	$n = (int) get_query_var('paged');
+	if ($n > 1) {
+		$url = trailingslashit($url) . 'page/' . $n . '/';
+	}
+	printf('<link rel="canonical" href="%s">' . "\n", esc_url($url));
+}, 3);
 
 /* Google Tag Manager: Site bilgileri › Ölçüm. */
 function mxp_gtm_id(): string
