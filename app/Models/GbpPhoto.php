@@ -11,6 +11,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class GbpPhoto extends Model
 {
+    /** Uploaded, waiting for its day (publish_at). */
+    public const string SCHEDULED = 'scheduled';
+
     public const string SENDING = 'sending';
 
     public const string UPLOADED = 'uploaded';
@@ -20,6 +23,17 @@ class GbpPhoto extends Model
     public const string REMOVED = 'removed';
 
     protected $guarded = [];
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return ['publish_at' => 'datetime'];
+    }
+
+    public function isVideo(): bool
+    {
+        return $this->media_format === 'VIDEO';
+    }
 
     /** @return BelongsTo<DigitalAsset, $this> */
     public function digitalAsset(): BelongsTo

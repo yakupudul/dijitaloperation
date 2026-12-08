@@ -6,6 +6,7 @@ use App\Models\ExternalWriteAction;
 use App\Services\ExternalWrites\ExternalWriteService;
 use App\Services\Gbp\Desk\PhotoPlan;
 use App\Services\Gbp\GbpDailyWorkspace;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
@@ -18,7 +19,8 @@ use Livewire\WithFileUploads;
 /**
  * İşletme profilleri › Fotoğraflar (`/gbp/fotograflar`, ADR-079): per profile the photo count, the age of the newest
  * photo and logo / cover. A profile opens the brand's own site photos it does not have yet (service images first,
- * photos another branch already shows marked) and an upload box for branch photos; the Admin picks and sends them. One
+ * photos another branch already shows marked) and an upload box for branch photos and short videos, sent now or on a
+ * chosen day (the profile's calendar); the Admin picks and sends them. One
  * click per brand gives every profile without a photo in 30 days its best unused site photo.
  */
 #[Layout('operator.layouts.app')]
@@ -44,6 +46,9 @@ final class PhotosPage extends Component
     public $photo = null;
 
     public string $photoCategory = 'EXTERIOR';
+
+    /** The day the upload is shared (Y-m-d); empty or today = now. */
+    public string $photoDate = '';
 
     public function mount(): void
     {
@@ -83,12 +88,29 @@ final class PhotosPage extends Component
     public function uploadPhoto(PhotoPlan $plan): void
     {
         abort_unless($this->canWrite() && $this->open !== null, 403);
-        $this->validate(['photo' => ['required', 'image', 'mimes:jpg,jpeg,png', 'max:5000'], 'photoCategory' => ['required', 'in:'.implode(',', array_keys(PhotoPlan::CATEGORIES))]],
-            ['photo.required' => 'Fotoğraf seçin.', 'photo.image' => 'Dosya fotoğraf olmalı.', 'photo.mimes' => 'JPG ya da PNG seçin.', 'photo.max' => 'Fotoğraf en çok 5 MB olabilir.']);
+        $this->validate([
+            'photo' => ['required', 'file', 'mimetypes:image/jpeg,image/png,video/mp4,video/quicktime', 'max:12000'],
+            'photoCategory' => ['required', 'in:'.implode(',', array_keys(PhotoPlan::CATEGORIES))],
+            'photoDate' => ['nullable', 'date_format:Y-m-d'],
+        ], ['photo.required' => 'Fotoğraf ya da video seçin.', 'photo.file' => 'Dosya yüklenemedi.', 'photo.mimetypes' => 'JPG, PNG, MP4 ya da MOV seçin.', 'photo.max' => 'Dosya en çok 12 MB olabilir.', 'photoDate.date_format' => 'Paylaşım günü geçersiz.']);
+        // A later day waits in the calendar and goes out that morning; today or a past day goes now.
+        $publishAt = $this->photoDate !== '' ? CarbonImmutable::parse($this->photoDate.' 10:30', 'Europe/Istanbul') : null;
+        $planned = $publishAt !== null && $publishAt->greaterThan(now());
         try {
-            $plan->upload(auth()->user(), $this->location($this->open), $this->photo, $this->photoCategory);
+            $plan->upload(auth()->user(), $this->location($this->open), $this->photo, $this->photoCategory, $planned ? $publishAt : null);
             $this->photo = null;
-            $this->say('Fotoğraf yüklendi ve Google’a gönderiliyor.');
+            $this->say($planned ? 'Yüklendi; '.$publishAt->locale('tr')->translatedFormat('j F').' günü paylaşılacak.' : 'Yüklendi ve Google’a gönderiliyor.');
+        } catch (ValidationException $exception) {
+            $this->sayError($exception);
+        }
+    }
+
+    public function cancelPlanned(int $photoId, PhotoPlan $plan): void
+    {
+        abort_unless($this->canWrite() && $this->open !== null, 403);
+        try {
+            $plan->cancelScheduled(auth()->user(), $this->location($this->open), $photoId);
+            $this->say('Planlı paylaşım kaldırıldı.');
         } catch (ValidationException $exception) {
             $this->sayError($exception);
         }
@@ -140,6 +162,8 @@ final class PhotosPage extends Component
             'staleCount' => $staleCount,
             'candidates' => $candidates,
             'history' => $openLocation !== null ? $plan->history($openLocation) : collect(),
+            'scheduled' => $openLocation !== null ? $plan->scheduled($openLocation) : collect(),
+            'planned' => $plan->plannedCounts($locations->pluck('id')->map(fn ($id): int => (int) $id)->all()),
             'labels' => PhotoPlan::CATEGORIES,
             'canWrite' => $this->canWrite(),
             'brandOptions' => $this->brandOptions(),

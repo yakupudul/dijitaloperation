@@ -17,6 +17,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
+use Throwable;
 
 /**
  * Fotoğraflar (ADR-079): profiles with fresh, real photos rank and convert better. Per location the desk shows what the
@@ -31,6 +33,9 @@ final class PhotoPlan
     public const int MIN_SIDE = 480;
 
     public const int MAX_BYTES = 5_000_000;
+
+    /** A profile video: a short MP4 / MOV clip (the upload box takes up to 12 MB). */
+    public const int MAX_VIDEO_BYTES = 12_000_000;
 
     public const int CANDIDATES = 24;
 
@@ -184,7 +189,7 @@ final class PhotoPlan
     /**
      * Admin: sends the chosen photos to one profile (each its own write; at most 10 per click).
      *
-     * @param  list<array{url: string, category?: string, title?: string, source?: string}>  $photos
+     * @param  list<array{url: string, category?: string, title?: string, source?: string, format?: string}>  $photos
      */
     public function send(User $user, DigitalAsset $location, array $photos): int
     {
@@ -199,13 +204,17 @@ final class PhotoPlan
             if (GbpPhoto::query()->where('digital_asset_id', $location->id)->where('source_hash', $hash)->whereIn('status', [GbpPhoto::SENDING, GbpPhoto::UPLOADED])->exists()) {
                 continue;
             }
-            $category = isset(self::CATEGORIES[$photo['category'] ?? '']) ? (string) $photo['category'] : 'ADDITIONAL';
+            $video = ($photo['format'] ?? 'PHOTO') === 'VIDEO';
+            $category = ! $video && isset(self::CATEGORIES[$photo['category'] ?? '']) ? (string) $photo['category'] : 'ADDITIONAL';
             $row = GbpPhoto::query()->updateOrCreate(['digital_asset_id' => $location->id, 'source_hash' => $hash], [
                 'brand_id' => $location->brand_id, 'source_url' => $url, 'source' => ($photo['source'] ?? 'site') === 'upload' ? 'upload' : 'site', 'category' => $category,
                 'title' => mb_substr((string) ($photo['title'] ?? ''), 0, 200), 'status' => GbpPhoto::SENDING, 'created_by' => $user->id, 'external_write_action_id' => null,
+                'media_format' => $video ? 'VIDEO' : 'PHOTO', 'publish_at' => null,
             ]);
             try {
-                $action = app(ExternalWriteService::class)->requestPhoto($user, $location, $url, $category, (int) $row->id);
+                $action = $video
+                    ? app(ExternalWriteService::class)->requestVideo($user, $location, $url, (int) $row->id)
+                    : app(ExternalWriteService::class)->requestPhoto($user, $location, $url, $category, (int) $row->id);
             } catch (ValidationException $exception) {
                 $row->delete();
 
@@ -248,25 +257,111 @@ final class PhotoPlan
         return ['sent' => $sent, 'skipped' => $skipped];
     }
 
-    /** Operator upload (branch photos the site does not have): stored publicly so Google can fetch it, then sent. */
-    public function upload(User $user, DigitalAsset $location, UploadedFile $file, string $category): int
+    /**
+     * Operator upload (branch photos and short videos the site does not have): stored publicly so Google can fetch it,
+     * then sent. With a later day it waits in the profile's calendar and goes out by itself on that day.
+     */
+    public function upload(User $user, DigitalAsset $location, UploadedFile $file, string $category, ?CarbonImmutable $publishAt = null): int
     {
         $this->guard($user);
-        $extension = strtolower($file->getClientOriginalExtension() === 'png' ? 'png' : 'jpg');
-        if (! in_array($file->getMimeType(), ['image/jpeg', 'image/png'], true) || $file->getSize() > self::MAX_BYTES || $file->getSize() < 10_000) {
-            throw ValidationException::withMessages(['photos' => 'JPG ya da PNG, 10 KB – 5 MB arası bir fotoğraf seçin.']);
-        }
-        [$width, $height] = @getimagesize((string) $file->getRealPath()) ?: [0, 0];
-        if ($width < 250 || $height < 250) {
-            throw ValidationException::withMessages(['photos' => 'Fotoğraf en az 250 × 250 piksel olmalı (önerilen 720 × 720).']);
+        $mime = (string) $file->getMimeType();
+        $video = in_array($mime, ['video/mp4', 'video/quicktime'], true);
+        if ($video) {
+            if ($file->getSize() > self::MAX_VIDEO_BYTES || $file->getSize() < 10_000) {
+                throw ValidationException::withMessages(['photos' => 'Video en çok 12 MB olabilir.']);
+            }
+            $extension = $mime === 'video/quicktime' ? 'mov' : 'mp4';
+        } else {
+            $extension = strtolower($file->getClientOriginalExtension() === 'png' ? 'png' : 'jpg');
+            if (! in_array($mime, ['image/jpeg', 'image/png'], true) || $file->getSize() > self::MAX_BYTES || $file->getSize() < 10_000) {
+                throw ValidationException::withMessages(['photos' => 'JPG ya da PNG, 10 KB – 5 MB arası bir fotoğraf ya da en çok 12 MB bir MP4 / MOV video seçin.']);
+            }
+            [$width, $height] = @getimagesize((string) $file->getRealPath()) ?: [0, 0];
+            if ($width < 250 || $height < 250) {
+                throw ValidationException::withMessages(['photos' => 'Fotoğraf en az 250 × 250 piksel olmalı (önerilen 720 × 720).']);
+            }
         }
         $path = $file->storeAs('gbp-photos/'.$location->id, Str::uuid().'.'.$extension, 'public');
         $url = Storage::disk('public')->url((string) $path);
         if (! str_starts_with($url, 'https://')) {
             $url = rtrim((string) config('app.url'), '/').'/'.ltrim(parse_url($url, PHP_URL_PATH) ?: '', '/');
         }
+        $title = mb_substr($file->getClientOriginalName(), 0, 200);
+        if ($publishAt !== null && $publishAt->greaterThan(now())) {
+            GbpPhoto::query()->create([
+                'digital_asset_id' => $location->id, 'brand_id' => $location->brand_id, 'source_url' => $url, 'source_hash' => hash('sha256', $url), 'source' => 'upload',
+                'category' => $video || ! isset(self::CATEGORIES[$category]) ? 'ADDITIONAL' : $category, 'title' => $title, 'status' => GbpPhoto::SCHEDULED,
+                'media_format' => $video ? 'VIDEO' : 'PHOTO', 'publish_at' => $publishAt->setTimezone((string) config('app.timezone')), 'created_by' => $user->id,
+            ]);
 
-        return $this->send($user, $location, [['url' => $url, 'category' => $category, 'title' => $file->getClientOriginalName(), 'source' => 'upload']]);
+            return 1;
+        }
+
+        return $this->send($user, $location, [['url' => $url, 'category' => $category, 'title' => $title, 'source' => 'upload', 'format' => $video ? 'VIDEO' : 'PHOTO']]);
+    }
+
+    /** Sends the calendar's photos and videos whose day has come (in the name of the Admin who planned them). */
+    public function releaseDue(): int
+    {
+        $released = 0;
+        GbpPhoto::query()->where('status', GbpPhoto::SCHEDULED)->where('publish_at', '<=', now())->orderBy('publish_at')->orderBy('id')->limit(60)->get()
+            ->each(function (GbpPhoto $row) use (&$released): void {
+                if (GbpPhoto::query()->whereKey($row->id)->where('status', GbpPhoto::SCHEDULED)->update(['status' => GbpPhoto::SENDING, 'updated_at' => now()]) !== 1) {
+                    return;
+                }
+                $user = User::query()->find($row->created_by);
+                $location = DigitalAsset::query()->find($row->digital_asset_id);
+                try {
+                    if ($user === null || $location === null || ! ExternalWriteService::allowed($user, ExternalWriteAction::CHANNEL_GBP)) {
+                        throw new RuntimeException('Planlayan kullanıcı ya da profil artık yok.');
+                    }
+                    $writes = app(ExternalWriteService::class);
+                    $action = $row->isVideo()
+                        ? $writes->requestVideo($user, $location, (string) $row->source_url, (int) $row->id)
+                        : $writes->requestPhoto($user, $location, (string) $row->source_url, (string) $row->category, (int) $row->id);
+                    // The write may already have finished (sync queue) and set the row's final status.
+                    GbpPhoto::query()->whereKey($row->id)->update(['external_write_action_id' => $action->id]);
+                    $released++;
+                } catch (Throwable $exception) {
+                    GbpPhoto::query()->whereKey($row->id)->update(['status' => GbpPhoto::FAILED, 'updated_at' => now()]);
+                    report($exception);
+                }
+            });
+
+        return $released;
+    }
+
+    /** Admin takes a planned photo / video out of the calendar before its day (the stored file goes with it). */
+    public function cancelScheduled(User $user, DigitalAsset $location, int $photoId): void
+    {
+        $this->guard($user);
+        $row = GbpPhoto::query()->where('digital_asset_id', $location->id)->where('status', GbpPhoto::SCHEDULED)->find($photoId);
+        if ($row === null) {
+            throw ValidationException::withMessages(['photos' => 'Bu paylaşım artık planlı değil.']);
+        }
+        $path = ltrim((string) parse_url((string) $row->source_url, PHP_URL_PATH), '/');
+        $relative = Str::after($path, 'storage/');
+        if (str_starts_with($relative, 'gbp-photos/'.$location->id.'/')) {
+            Storage::disk('public')->delete($relative);
+        }
+        $row->delete();
+    }
+
+    /** @return Collection<int, GbpPhoto> what waits in the profile's calendar, next first */
+    public function scheduled(DigitalAsset $location): Collection
+    {
+        return GbpPhoto::query()->where('digital_asset_id', $location->id)->where('status', GbpPhoto::SCHEDULED)->orderBy('publish_at')->orderBy('id')->get();
+    }
+
+    /**
+     * @param  list<int>  $assetIds
+     * @return array<int, array{count: int, next: ?string}> planned shares per profile
+     */
+    public function plannedCounts(array $assetIds): array
+    {
+        return GbpPhoto::query()->whereIn('digital_asset_id', $assetIds)->where('status', GbpPhoto::SCHEDULED)
+            ->selectRaw('digital_asset_id, count(*) as n, min(publish_at) as next')->groupBy('digital_asset_id')->get()
+            ->mapWithKeys(fn (GbpPhoto $row): array => [(int) $row->digital_asset_id => ['count' => (int) $row->n, 'next' => $row->next !== null ? (string) $row->next : null]])->all();
     }
 
     /** Keeps the photo row in step with its write (uploaded / failed / removed by undo). */
@@ -287,7 +382,7 @@ final class PhotoPlan
     /** @return Collection<int, GbpPhoto> photos MoxDOP sent to a profile, newest first */
     public function history(DigitalAsset $location): Collection
     {
-        return GbpPhoto::query()->where('digital_asset_id', $location->id)->with('writeAction:id,status,error')->latest('id')->limit(30)->get();
+        return GbpPhoto::query()->where('digital_asset_id', $location->id)->where('status', '!=', GbpPhoto::SCHEDULED)->with('writeAction:id,status,error')->latest('id')->limit(30)->get();
     }
 
     private function guard(User $user): void

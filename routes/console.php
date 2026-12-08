@@ -79,6 +79,7 @@ use App\Services\Finance\BillingInfo;
 use App\Services\Finance\FinanceReminders;
 use App\Services\Finance\GmailInvoices;
 use App\Services\Finance\MissingAgreements;
+use App\Services\Gbp\Desk\PhotoPlan;
 use App\Services\Gbp\GbpPostQueue;
 use App\Services\Gbp\GbpPostReview;
 use App\Services\Gbp\ReviewReplyCheck;
@@ -123,6 +124,7 @@ use App\Services\Site\ContentPlanner;
 use App\Services\Site\ContentPosts;
 use App\Services\Site\ContentTopics;
 use App\Services\Site\DailyBlog;
+use App\Services\Site\LiveQuestionMarks;
 use App\Services\Site\PageCategorizer;
 use App\Services\Site\ServicePageMapper;
 use App\Services\Site\Showcase\SiteQuestions;
@@ -993,6 +995,16 @@ Schedule::command('moxdop:gbp:publish-scheduled')
     ->everyMinute()
     ->withoutOverlapping(5)
     ->name('gbp-publish-scheduled');
+
+// İşletme Profili fotoğraf / video takvimi: günü gelen planlı yüklemeler profile gönderilir.
+Artisan::command('moxdop:gbp:publish-scheduled-media', function (): void {
+    $this->info('Gönderilen: '.app(PhotoPlan::class)->releaseDue());
+})->purpose('Send the planned Business Profile photos and videos whose day has come.');
+
+Schedule::command('moxdop:gbp:publish-scheduled-media')
+    ->everyFiveMinutes()
+    ->withoutOverlapping(10)
+    ->name('gbp-publish-scheduled-media');
 
 // ADR-078: otomatik İşletme Profili gönderileri — her işletme için önümüzdeki 30 gün dolu tutulur (23 günün altına
 // inince doldurulur), onaylananlar günü gelince yayınlanır, onaylanmamışların günü geçince düşer.
@@ -2106,7 +2118,7 @@ Schedule::command('moxdop:panel:watch')
 // Canlı soru işareti denetimi (yakup 2026-12-02, Burcu Kısa): published posts of every serviced site whose question
 // title, SEO title or heading has no "?" get it back over the connector (only the mark changes; logged and undoable).
 Artisan::command('moxdop:sites:soru-isareti {--site= : Only this website id} {--dry : List, write nothing}', function () {
-    $sweep = app(\App\Services\Site\LiveQuestionMarks::class);
+    $sweep = app(LiveQuestionMarks::class);
     $dry = (bool) $this->option('dry');
     $done = $this->option('site') !== null
         ? ['sites' => 1] + $sweep->sweep((int) $this->option('site'), $dry)
