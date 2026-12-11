@@ -20,4 +20,5 @@ add_action( 'wp_head', function () {
 		$bf[]  = 'html body .elementor .elementor-element.elementor-element-' . $id . '::before';
 	}
 	echo '<style id="b1-r18b">' . implode( ',', $img ) . '{object-fit:cover!important;width:100%!important;height:100%!important}' . implode( ',', $bf ) . '{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}</style>' . "\n";
+	echo '<style id="b1-r18c">html body .elementor-691 a.e-con .elementor-widget-image img,html body .elementor-692 a.e-con .elementor-widget-image img{object-fit:cover!important}</style>' . "\n";
 }, 102 );
