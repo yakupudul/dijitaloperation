@@ -26,6 +26,8 @@ function b1r18_media() {
 		'rescue'     => 773,
 		'interschutz'=> 774,
 		'intersec'   => 775,
+		'tanker_man' => 779,
+		'tanker_rear'=> 780,
 	);
 }
 
@@ -323,7 +325,7 @@ function b1r18_data() {
 		),
 		'components' => array(
 			'en' => array(
-				array( 'Specification', 'Stratus', 'Stratus P8 / PB', 'Hose Reel Systems' ),
+				array( 'Specification', 'Stratus', 'Stratus PB', 'Hose Reel Systems' ),
 				array( 'Key Features', 'Compact electrical monitor for various environments. Easy to use and highly versatile.', 'Portable firefighting monitor with auto-scan, remote control and wide movement range.', 'Compact, durable hose reel system for reliable and long service life.' ),
 				array( 'Drive', 'Electric motor 12 V, 24 V (optional manual)', 'Electric mains driven (24 V)', 'Manual or electric drive systems (optional)' ),
 				array( 'Max. Flow Rate', '2,500 L/min at 7 bar', '2,000 L/min at 10 bar', 'Up to 400 L/min (dependent on hose size)' ),
@@ -340,7 +342,7 @@ function b1r18_data() {
 				array( 'Options', 'Camera, controller, position indicator; projector, foam barrel', 'Remote control (up to 300 m), folding mounting legs, quick battery replacement', 'Band brake system (spring loaded), horizontal / vertical installation, adjustable rewind, roller guide' ),
 			),
 			'tr' => array(
-				array( 'Teknik Özellik', 'Stratus', 'Stratus P8 / PB', 'Hortum Makarası Sistemleri' ),
+				array( 'Teknik Özellik', 'Stratus', 'Stratus PB', 'Hortum Makarası Sistemleri' ),
 				array( 'Temel Özellikler', 'Çeşitli ortamlar için kompakt elektrikli monitör. Kullanımı kolay ve son derece çok yönlüdür.', 'Otomatik tarama özellikli, uzaktan kumandalı ve geniş hareket aralığına sahip taşınabilir yangın söndürme monitörü.', 'Güvenilir ve uzun ömürlü kullanım sunan, kompakt ve dayanıklı hortum makarası sistemi.' ),
 				array( 'Tahrik', 'Elektrik motoru: 12 V, 24 V (isteğe bağlı manuel kullanım)', 'Elektrik şebekesiyle (24 V) çalışır', 'Manuel veya elektrikli tahrik sistemleri (isteğe bağlı)' ),
 				array( 'Maks. Akış Hızı', '7 bar basınçta 2.500 L/dak debi', '10 bar basınçta 2.000 L/dak debi', '400 L/dak\'ya kadar (hortum boyutuna bağlı)' ),
@@ -397,9 +399,20 @@ function b1r18_term_photos() {
 		123 => array( 'hazmat' ),
 		125 => array( 'ind8', 'x4' ),
 		127 => array( 'ind8', 'x4' ),
-		129 => array( 'tanker', 'municipal' ),
-		131 => array( 'tanker', 'municipal' ),
+		129 => array( 'tanker_man', 'tanker_rear' ),
+		131 => array( 'tanker_man', 'tanker_rear' ),
 	);
+}
+
+/* Categories whose photo strip is a fixed list (client's choice, 11 Dec 2026). */
+function b1r18_slide_override( $term_id ) {
+	$map = array(
+		18  => array( 768, 764, 387, 652, 388 ),
+		46  => array( 768, 764, 387, 652, 388 ),
+		129 => array( 779, 780 ),
+		131 => array( 779, 780 ),
+	);
+	return $map[ (int) $term_id ] ?? null;
 }
 
 function b1r18_first_slides( $term_id ) {
