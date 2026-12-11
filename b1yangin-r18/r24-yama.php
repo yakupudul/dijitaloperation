@@ -124,7 +124,7 @@ add_action( 'init', function () {
 		692 => array( 'b1-electrical-fire-monitor' => 784 ),
 	);
 	global $wpdb;
-	foreach ( $wpdb->get_col( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key='_elementor_data' AND meta_value LIKE '%lines-white%'" ) as $pid ) {
+	foreach ( $wpdb->get_col( "SELECT m.post_id FROM {$wpdb->postmeta} m JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE m.meta_key='_elementor_data' AND p.post_type <> 'revision' AND m.meta_value LIKE '%lines-white%'" ) as $pid ) {
 		$pid            = (int) $pid;
 		$jobs[ $pid ]   = ( $jobs[ $pid ] ?? array() ) + array( 'b1yangin-lines-white' => 786 );
 	}
