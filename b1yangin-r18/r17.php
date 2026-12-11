@@ -252,7 +252,7 @@ function b1r17_block( $term, $cfg ) {
 	$fixed  = function_exists( 'b1r18_slide_override' ) ? b1r18_slide_override( (int) $term->term_id ) : null;
 	$slides = is_array( $fixed )
 		? b1r17_slides( array(), array(), $fixed, $term->name )
-		: b1r17_slides( $ids, $cfg['extra'] ?? array(), function_exists( 'b1r18_first_slides' ) ? b1r18_first_slides( (int) $term->term_id ) : array(), $term->name );
+		: b1r17_slides( $ids, array_merge( $cfg['extra'] ?? array(), function_exists( 'b1r18_slide_extra' ) ? b1r18_slide_extra( (int) $term->term_id ) : array() ), function_exists( 'b1r18_first_slides' ) ? b1r18_first_slides( (int) $term->term_id ) : array(), $term->name );
 	if ( $slides ) {
 		$h .= '<div class="b1x-car" data-b1x-car><div class="b1x-track" tabindex="0" aria-label="' . esc_attr( ( $tr ? 'Fotoğraflar: ' : 'Photos: ' ) . $term->name ) . '">';
 		foreach ( $slides as $sl ) {

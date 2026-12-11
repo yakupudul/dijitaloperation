@@ -405,6 +405,16 @@ function b1r18_term_photos() {
 }
 
 /* Categories whose photo strip is a fixed list (client's choice, 11 Dec 2026). */
+function b1r18_slide_extra( $term_id ) {
+	$map = array(
+		7  => array( 787, 788, 789 ),
+		61 => array( 787, 788, 789 ),
+		20 => array( 790, 791 ),
+		51 => array( 790, 791 ),
+	);
+	return $map[ (int) $term_id ] ?? array();
+}
+
 function b1r18_slide_override( $term_id ) {
 	$map = array(
 		18  => array( 768, 764, 387, 652, 388 ),
