@@ -296,12 +296,12 @@ function b1r17_hero( $hero, $term, $cfg ) {
 	$link = get_term_link( $tid, 'product_category' );
 	if ( ! is_wp_error( $link ) && false === strpos( $hero, 'elementor-element-abc0009' ) && preg_match( '#<div class="elementor-element elementor-element-abc0003\b.*?</a>\s*</div>#s', $hero, $m ) ) {
 		$cur = ( (int) $term->term_id === $tid );
-		$btn = str_replace( 'abc0003', 'abc0009', $m[0] );
+		$btn = str_replace( array( 'elementor-element-abc0003', 'data-id="abc0003"' ), array( 'elementor-element-abc0009 elementor-element-abc0003', 'data-id="abc0009"' ), $m[0] );
 		$btn = str_replace( ' b1x-on', '', $btn );
 		$btn = str_replace( ' aria-current="page"', '', $btn );
 		$btn = preg_replace( '#href="[^"]*"#', 'href="' . esc_url( $link ) . '"' . ( $cur ? ' aria-current="page"' : '' ), $btn, 1 );
 		if ( $cur ) {
-			$btn = str_replace( 'class="elementor-button', 'class="elementor-button b1x-on', $btn );
+			$btn = preg_replace( '#class="elementor-button(?=[ "])#', 'class="elementor-button b1x-on', $btn, 1 );
 		}
 		$btn  = preg_replace( '#(<span class="elementor-button-text">).*?(</span>)#s', '${1}' . esc_html( $tr ? 'İtfaiye Tankerleri' : 'Tankers' ) . '${2}', $btn, 1 );
 		$hero = str_replace( $m[0], $m[0] . $btn, $hero );
