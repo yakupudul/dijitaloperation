@@ -20,5 +20,5 @@ add_action( 'wp_head', function () {
 		$bf[]  = 'html body .elementor .elementor-element.elementor-element-' . $id . '::before';
 	}
 	echo '<style id="b1-r18b">' . implode( ',', $img ) . '{object-fit:cover!important;width:100%!important;height:100%!important}' . implode( ',', $bf ) . '{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}</style>' . "\n";
-	echo '<style id="b1-r18c">html body .elementor-691 a.e-con .elementor-widget-image img,html body .elementor-692 a.e-con .elementor-widget-image img{object-fit:cover!important}@media(min-width:768px){html body .elementor-691 a.e-con .elementor-widget-image img,html body .elementor-692 a.e-con .elementor-widget-image img{height:260px!important}}</style>' . "\n";
+	echo '<style id="b1-r18c">html body .elementor-691 a.e-con .elementor-widget-image img,html body .elementor-692 a.e-con .elementor-widget-image img{object-fit:cover!important}@media(min-width:768px){html body .elementor-691 a.e-con .elementor-widget-image img,html body .elementor-692 a.e-con .elementor-widget-image img{height:260px!important}html body .elementor-691 a.e-con,html body .elementor-692 a.e-con{min-height:0!important}}</style>' . "\n";
 }, 102 );
