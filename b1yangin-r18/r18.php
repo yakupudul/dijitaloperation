@@ -406,19 +406,26 @@ function b1r18_term_photos() {
 
 /* Categories whose photo strip is a fixed list (client's choice, 11 Dec 2026). */
 function b1r18_slide_extra( $term_id ) {
-	$map = array(
-		7  => array( 787, 788, 789 ),
-		61 => array( 787, 788, 789 ),
-		20 => array( 790, 791 ),
-		51 => array( 790, 791 ),
-	);
-	return $map[ (int) $term_id ] ?? array();
+	return array();
 }
 
 function b1r18_slide_override( $term_id ) {
-	$map = array(
-		18  => array( 768, 764, 387, 652, 388 ),
-		46  => array( 768, 764, 387, 652, 388 ),
+	$riv  = array( 769, 773, 771, 397, 395, 398, 655, 396 );
+	$urb  = array( 767, 766, 765, 770, 383, 384, 386 );
+	$aer  = array( 763, 651, 391, 792, 393, 394, 790, 791 );
+	$ind  = array( 768, 764, 387, 652, 388, 783 );
+	$comp = array( 793, 794, 795, 145, 142, 144, 143, 787, 789, 788 );
+	$map  = array(
+		17  => $riv,
+		56  => $riv,
+		19  => $urb,
+		37  => $urb,
+		20  => $aer,
+		51  => $aer,
+		18  => $ind,
+		46  => $ind,
+		7   => $comp,
+		61  => $comp,
 		129 => array( 779, 780 ),
 		131 => array( 779, 780 ),
 	);
