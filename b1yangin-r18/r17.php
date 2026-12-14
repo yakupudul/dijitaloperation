@@ -207,6 +207,7 @@ function b1r17_slides( $ids, $extra = array(), $first = array(), $first_title = 
 				'src'   => $big,
 				'full'  => wp_get_attachment_image_url( $id, 'full' ),
 				'blur'  => wp_get_attachment_image_url( $id, 'medium' ),
+				'white' => in_array( (int) $id, b1r17_white_ids(), true ),
 				'title' => $first_title,
 			);
 		}
@@ -224,12 +225,18 @@ function b1r17_slides( $ids, $extra = array(), $first = array(), $first_title = 
 					'src'   => $big,
 					'full'  => wp_get_attachment_image_url( $id, 'full' ),
 					'blur'  => wp_get_attachment_image_url( $id, 'medium' ),
+					'white' => in_array( (int) $id, b1r17_white_ids(), true ),
 					'title' => $l['title'],
 				);
 			}
 		}
 	}
 	return $out;
+}
+
+/* Product shots on a white ground: shown whole on white, everything else fills the frame. */
+function b1r17_white_ids() {
+	return array( 793, 794, 795, 142, 143, 144, 145, 789 );
 }
 
 function b1r17_block( $term, $cfg ) {
@@ -256,8 +263,7 @@ function b1r17_block( $term, $cfg ) {
 	if ( $slides ) {
 		$h .= '<div class="b1x-car" data-b1x-car><div class="b1x-track" tabindex="0" aria-label="' . esc_attr( ( $tr ? 'Fotoğraflar: ' : 'Photos: ' ) . $term->name ) . '">';
 		foreach ( $slides as $sl ) {
-			$h .= '<a class="b1x-slide" href="' . esc_url( $sl['full'] ? $sl['full'] : $sl['src'] ) . '" target="_blank" rel="noopener">'
-				. '<span class="b1x-ph" style="background-image:url(\'' . esc_url( $sl['blur'] ? $sl['blur'] : $sl['src'] ) . '\')"></span>'
+			$h .= '<a class="b1x-slide' . ( ! empty( $sl['white'] ) ? ' b1x-w' : '' ) . '" href="' . esc_url( $sl['full'] ? $sl['full'] : $sl['src'] ) . '" target="_blank" rel="noopener">'
 				. '<img src="' . esc_url( $sl['src'] ) . '" alt="' . esc_attr( $sl['title'] ) . '" loading="lazy" decoding="async"></a>';
 		}
 		$h .= '</div>'
@@ -419,8 +425,9 @@ add_action( 'wp_head', function () {
 .b1x-track{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;padding:2px 0 4px;outline:0}
 .b1x-track::-webkit-scrollbar{display:none}
 .b1x-slide{position:relative;flex:0 0 calc((100% - 48px)/4);aspect-ratio:4/3;border-radius:12px;overflow:hidden;scroll-snap-align:start;background:#e9ebee;display:block}
-.b1x-ph{position:absolute;inset:-20px;background-size:cover;background-position:center;filter:blur(18px) brightness(.9);transform:scale(1.08)}
-.b1x-slide img{position:relative;width:100%;height:100%;object-fit:contain;display:block;transition:transform .5s ease}
+.b1x-slide img{position:relative;width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s ease}
+.b1x-slide.b1x-w{background:#fff;box-shadow:inset 0 0 0 1px #e5e7eb}
+.b1x-slide.b1x-w img{object-fit:contain;padding:6%}
 .b1x-slide:hover img{transform:scale(1.03)}
 .b1x-car .b1x-nav{position:absolute;top:calc(50% - 14px);transform:translateY(-50%);z-index:3;width:48px;height:48px;min-width:0;border-radius:50%!important;border:0!important;background:#fff!important;color:#1c1c1c!important;box-shadow:0 6px 20px rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0!important;transition:opacity .2s ease,color .2s ease}
 .b1x-car .b1x-nav:hover,.b1x-car .b1x-nav:focus{background:#fff!important;color:#ed1c24!important}
