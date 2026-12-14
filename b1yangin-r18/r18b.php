@@ -20,28 +20,31 @@ add_action( 'wp_head', function () {
 		$bf[]  = 'html body .elementor .elementor-element.elementor-element-' . $id . '::before';
 	}
 	echo '<style id="b1-r18b">' . implode( ',', $img ) . '{object-fit:cover!important;width:100%!important;height:100%!important}' . implode( ',', $bf ) . '{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}</style>' . "\n";
-	echo '<style id="b1-r18c">html body .elementor-691 a.e-con .elementor-widget-image img,html body .elementor-692 a.e-con .elementor-widget-image img{object-fit:cover!important}@media(min-width:768px){html body .elementor-691 a.e-con .elementor-widget-image img,html body .elementor-692 a.e-con .elementor-widget-image img{height:260px!important}html body .elementor-691 a.e-con,html body .elementor-692 a.e-con{min-height:0!important}}</style>' . "\n";
+	echo '<style id="b1-r18c">html body .elementor-691 a.e-con,html body .elementor-692 a.e-con{min-height:0!important}</style>' . "\n";
 }, 102 );
 
-/* Frames that filled empty space with a blurred copy of the photo: the photo now fills the frame. */
+/* Photos are shown whole: frames take the photo's shape or show it uncut (object-fit contain), never a blurred fill. */
 add_action( 'wp_head', function () {
-	$fill = array( '85bef5e', '9bb5b02', 'a5590a0', '312857c', 'd55889c', 'b4c8c91', '437f491', 'da968f4' );
-	$card = array( 'b048de2', 'e972481', '1a2799e', '566aea7', '46708ac', '20570ae', '02ac08e', '2e81c93', 'a7eba06', 'f5fffc7', '093ad36', 'a6abd92' );
 	$p    = 'html body .elementor .elementor-element.elementor-element-';
-	$img  = array();
-	$bf   = array();
-	$box  = array();
-	foreach ( array_merge( $fill, $card ) as $id ) {
-		$img[] = $p . $id . ' img';
-		$bf[]  = $p . $id . '::before';
-	}
-	foreach ( $card as $id ) {
-		$box[] = $p . $id;
-	}
-	$css  = implode( ',', $img ) . '{object-fit:cover!important;width:100%!important;height:100%!important}';
-	$css .= implode( ',', $bf ) . '{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;display:none!important}';
-	$css .= '@media(min-width:768px){' . implode( ',', $box ) . '{height:260px!important;min-height:0!important}}';
-	$css .= '@media(max-width:767px){' . implode( ',', $box ) . '{height:auto!important;min-height:0!important;aspect-ratio:4/3}}';
+	$sel  = function ( $ids, $suf = '' ) use ( $p ) {
+		return implode( ',', array_map( function ( $id ) use ( $p, $suf ) { return $p . $id . $suf; }, $ids ) );
+	};
+	$wide = array( 'da968f4' );
+	$flag = array( '312857c', 'd55889c', 'b4c8c91', '437f491' );
+	$hov  = array( '85bef5e', '9bb5b02', 'a5590a0' );
+	$card = array( 'b048de2', 'e972481', '1a2799e', '566aea7', '46708ac', '20570ae', '02ac08e', '2e81c93', 'a7eba06', 'f5fffc7', '093ad36', 'a6abd92' );
+	$all  = array_merge( $wide, $flag, $hov, $card );
+	$css  = $sel( $all, '::before' ) . '{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;display:none!important}';
+	$css .= $sel( $wide ) . '{height:auto!important;min-height:0!important;aspect-ratio:auto!important}';
+	$css .= $sel( $wide, ' .elementor-widget-image' ) . '{position:relative!important;height:auto!important}';
+	$css .= $sel( $wide, ' img' ) . '{width:100%!important;height:auto!important;object-fit:contain!important}';
+	$css .= $sel( array_merge( $flag, $card ) ) . '{height:auto!important;min-height:0!important;aspect-ratio:3/2!important}';
+	$css .= $sel( array_merge( $flag, $card ), ' img' ) . '{object-fit:contain!important;width:100%!important;height:100%!important}';
+	$css .= $sel( $flag ) . '{background:#262626!important}' . $p . '437f491{background:#fff!important}';
+	$css .= $sel( $card ) . '{background:#eceef1!important}';
+	$css .= '@media(min-width:1025px),(max-width:767px){' . $sel( $hov ) . '{height:auto!important;min-height:0!important;aspect-ratio:3/2!important;background:#1c1c1c!important;flex-shrink:0!important}' . $sel( $hov, ' img' ) . '{object-fit:contain!important;width:100%!important;height:100%!important}}';
+	$css .= '@media(min-width:1025px){' . $p . '437080f{height:auto!important;min-height:0!important}' . $p . '8a7a4db .elementor-element.elementor-element-c7f6a62.b1-fi{position:relative!important;inset:auto!important;height:auto!important;min-height:0!important}}';
+	$css .= 'html body .elementor-691 a.e-con .elementor-widget-image img,html body .elementor-692 a.e-con .elementor-widget-image img{height:100%!important}';
 	$css .= 'html body .elementor-691 a.e-con .e-con:has(>.elementor-widget-icon)>.e-con,html body .elementor-692 a.e-con .e-con:has(>.elementor-widget-icon)>.e-con{flex:1 1 0!important;min-width:0!important}';
 	$css .= 'html body .elementor-691 a.e-con .elementor-widget-icon,html body .elementor-692 a.e-con .elementor-widget-icon{flex:0 0 auto!important}';
 	$css .= '.tax-product_category .elementor-element-c81cf70 .elementor-heading-title,.tax-product_category .elementor-element-c81cf70 .elementor-widget-text-editor{text-shadow:0 1px 3px rgba(0,0,0,.55),0 0 18px rgba(0,0,0,.35)}.tax-product_category .elementor-element-c81cf70 .elementor-element-b56d378 .elementor-heading-title{color:#fff!important}';

@@ -234,7 +234,7 @@ function b1r17_slides( $ids, $extra = array(), $first = array(), $first_title = 
 	return $out;
 }
 
-/* Product shots on a white ground: shown whole on white, everything else fills the frame. */
+/* Every photo is shown whole; product shots on a white ground sit on white. */
 function b1r17_white_ids() {
 	return array( 793, 794, 795, 142, 143, 144, 145, 789 );
 }
@@ -424,8 +424,8 @@ add_action( 'wp_head', function () {
 .b1x-car{position:relative;width:100%}
 .b1x-track{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;padding:2px 0 4px;outline:0}
 .b1x-track::-webkit-scrollbar{display:none}
-.b1x-slide{position:relative;flex:0 0 calc((100% - 48px)/4);aspect-ratio:4/3;border-radius:12px;overflow:hidden;scroll-snap-align:start;background:#e9ebee;display:block}
-.b1x-slide img{position:relative;width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s ease}
+.b1x-slide{position:relative;flex:0 0 calc((100% - 48px)/4);aspect-ratio:4/3;border-radius:12px;overflow:hidden;scroll-snap-align:start;background:#eceef1;display:block}
+.b1x-slide img{position:relative;width:100%;height:100%;object-fit:contain;display:block;transition:transform .5s ease}
 .b1x-slide.b1x-w{background:#fff;box-shadow:inset 0 0 0 1px #e5e7eb}
 .b1x-slide.b1x-w img{object-fit:contain;padding:6%}
 .b1x-slide:hover img{transform:scale(1.03)}
