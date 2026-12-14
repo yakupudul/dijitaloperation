@@ -80,6 +80,25 @@ final class SaleAlertsTest extends SiteTestCase
         $this->assertStringContainsString("type: 'moxdop-sound'", (string) file_get_contents(public_path('sw.js')));
     }
 
+    public function test_a_page_claim_rings_and_puts_one_job_on_the_operators_list(): void
+    {
+        $event = $this->event('listing.claim', 77, 'Dr. Engin Duruk Muayenehanesi · Dr. Engin Duruk');
+        $this->send([$event])->assertOk();
+        $this->send([$event])->assertOk();
+        $this->send([$this->event('listing.claim', 77, 'Dr. Engin Duruk Muayenehanesi · Dr. Engin Duruk')])->assertOk(); // a second form send
+
+        $push = DB::table('push_notifications')->where('channel', 'browser')->orderBy('id')->first();
+        $this->assertSame('Yeni sayfa sahiplenme talebi', $push->title);
+        $this->assertSame('Dr. Engin Duruk Muayenehanesi · Dr. Engin Duruk · panorama.com.tr', $push->body);
+        $this->assertSame('high', $push->severity);
+
+        $jobs = DB::table('reminders')->where('user_id', $this->admin->id)->whereNull('done_at')->get();
+        $this->assertCount(1, $jobs);
+        $this->assertSame('Sayfa talebini doğrula (panorama.com.tr): Dr. Engin Duruk Muayenehanesi · Dr. Engin Duruk', $jobs[0]->title);
+        $this->assertSame('https://panorama.com.tr/wp-admin/post.php?post=77&action=edit', $jobs[0]->url);
+        $this->assertNull(DB::table('website_connector_delivery')->value('next_reconcile_at'), 'a claim changes no page');
+    }
+
     /** @return array<string, mixed> */
     private function event(string $type, int $orderId, string $title): array
     {
