@@ -41,7 +41,7 @@ add_action( 'wp_head', function () {
 	$css  = implode( ',', $img ) . '{object-fit:cover!important;width:100%!important;height:100%!important}';
 	$css .= implode( ',', $bf ) . '{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;display:none!important}';
 	$css .= '@media(min-width:768px){' . implode( ',', $box ) . '{height:260px!important;min-height:0!important}}';
-	$css .= '@media(max-width:767px){' . implode( ',', $box ) . '{height:auto!important;min-height:0!important}' . implode( ',', array_slice( $img, count( $fill ) ) ) . '{height:auto!important;aspect-ratio:4/3}}';
+	$css .= '@media(max-width:767px){' . implode( ',', $box ) . '{height:auto!important;min-height:0!important;aspect-ratio:4/3}}';
 	$css .= 'html body .elementor-691 a.e-con .e-con:has(>.elementor-widget-icon)>.e-con,html body .elementor-692 a.e-con .e-con:has(>.elementor-widget-icon)>.e-con{flex:1 1 0!important;min-width:0!important}';
 	$css .= 'html body .elementor-691 a.e-con .elementor-widget-icon,html body .elementor-692 a.e-con .elementor-widget-icon{flex:0 0 auto!important}';
 	$css .= '.tax-product_category .elementor-element-c81cf70 .elementor-heading-title,.tax-product_category .elementor-element-c81cf70 .elementor-widget-text-editor{text-shadow:0 1px 3px rgba(0,0,0,.55),0 0 18px rgba(0,0,0,.35)}.tax-product_category .elementor-element-c81cf70 .elementor-element-b56d378 .elementor-heading-title{color:#fff!important}';
