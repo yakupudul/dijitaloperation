@@ -211,8 +211,10 @@ final class QuickCapture
             $today[$i]['url'] = $urls[$item['id']] ?? null;
         }
 
+        // Newest undated jobs first and room for 500 (yakup 2026-12-14: with 180+ open jobs the oldest-first list cut off
+        // every new one, so a fresh job never showed up on Yapılacaklar).
         $asks = $late = $open = [];
-        Reminder::query()->with('brand:id,name')->openTodos($userId)->orderByRaw('remind_at is null')->orderBy('remind_at')->orderBy('id')->limit(200)->get()
+        Reminder::query()->with('brand:id,name')->openTodos($userId)->orderByRaw('remind_at is null')->orderBy('remind_at')->orderByDesc('id')->limit(500)->get()
             ->each(function (Reminder $row) use (&$asks, &$late, &$open, $now): void {
                 $item = self::row($row);
                 if ($row->waitsForApproval()) {
