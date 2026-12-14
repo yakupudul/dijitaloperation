@@ -44,7 +44,7 @@ add_action( 'wp_head', function () {
 	$css .= '@media(max-width:767px){' . implode( ',', $box ) . '{height:auto!important;min-height:0!important}' . implode( ',', array_slice( $img, count( $fill ) ) ) . '{height:auto!important;aspect-ratio:4/3}}';
 	$css .= 'html body .elementor-691 a.e-con .e-con:has(>.elementor-widget-icon)>.e-con,html body .elementor-692 a.e-con .e-con:has(>.elementor-widget-icon)>.e-con{flex:1 1 0!important;min-width:0!important}';
 	$css .= 'html body .elementor-691 a.e-con .elementor-widget-icon,html body .elementor-692 a.e-con .elementor-widget-icon{flex:0 0 auto!important}';
-	$css .= '.tax-product_category .elementor-element-c81cf70 .elementor-heading-title,.tax-product_category .elementor-element-c81cf70 .elementor-widget-text-editor{text-shadow:0 1px 3px rgba(0,0,0,.55),0 0 18px rgba(0,0,0,.35)}';
+	$css .= '.tax-product_category .elementor-element-c81cf70 .elementor-heading-title,.tax-product_category .elementor-element-c81cf70 .elementor-widget-text-editor{text-shadow:0 1px 3px rgba(0,0,0,.55),0 0 18px rgba(0,0,0,.35)}.tax-product_category .elementor-element-c81cf70 .elementor-element-b56d378 .elementor-heading-title{color:#fff!important}';
 	echo '<style id="b1-r18d">' . $css . '</style>' . "\n";
 }, 103 );
 
