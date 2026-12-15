@@ -3,10 +3,10 @@ Contributors: moxdop
 Tags: moxdop, website, inventory, seo
 Requires at least: 6.2
 Requires PHP: 7.4
-Stable tag: 1.38.1
+Stable tag: 1.38.2
 License: GPLv2 or later
 
-Signed Website connector for MoxDOP. Reads inventory and health; can create drafts (never publishes); optional one-click admin login and approved updates, both off until the site admin enables them.
+Siteyi MoxDOP'a bağlar; içerik, SEO ve bakım işleri panelden yönetilir.
 
 == Description ==
 
@@ -84,6 +84,9 @@ Daily inventory reconciliation complements activity delivery.
 Every remote action is written to the site's MoxDOP management log.
 
 == Changelog ==
+
+= 1.38.2 =
+* Short one-sentence plugin description in the plugin list.
 
 = 1.38.1 =
 * Akıllı tarih: the "geçmiş tarih yanıltabilir" warning comes only for a real amount (number + currency) or a real offer ("%20 indirim", "son gün", "kampanya süresince"); a post that only talks about prices or campaigns (a guide to the advertising rules) no longer gets it.
