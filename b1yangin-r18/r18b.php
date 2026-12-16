@@ -55,6 +55,19 @@ add_action( 'wp_head', function () {
 	echo '<style id="b1-r18d">' . $css . '</style>' . "\n";
 }, 103 );
 
+/* Explore cards on Company, About and Mission: plain rectangles, the photo whole on the card colour. */
+add_action( 'wp_head', function () {
+	$p     = 'html body .elementor .elementor-element.elementor-element-';
+	$cards = array( '68882f4', 'b516de4', 'ff9903c' );
+	$fr    = array( 'f558649', '894dfa2', 'c9aa86b', '63e4a35', 'bf877be', '2021556' );
+	$css   = implode( ',', array_map( function ( $id ) use ( $p ) { return $p . $id; }, $cards ) ) . '{border-radius:0!important}';
+	$css  .= implode( ',', array_map( function ( $id ) use ( $p ) { return $p . $id . '::before'; }, $fr ) ) . '{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;display:none!important}';
+	$css  .= implode( ',', array_map( function ( $id ) use ( $p ) { return $p . $id; }, $fr ) ) . '{aspect-ratio:4/3!important;height:auto!important;min-height:0!important;background:#2b2b2b!important;border-radius:0!important}';
+	$css  .= implode( ',', array_map( function ( $id ) use ( $p ) { return $p . $id . ' img'; }, $fr ) ) . '{object-fit:contain!important;width:100%!important;height:100%!important;border-radius:0!important}';
+	$css  .= $p . 'bdbe44f ul{margin:0 0 1em!important}';
+	echo '<style id="b1-r18e">' . $css . '</style>' . "\n";
+}, 104 );
+
 /* News: dates, category and author lists have no page of their own; they lead to the news page. */
 function b1r18b_news_url() {
 	$tr = function_exists( 'pll_current_language' ) && 'tr' === pll_current_language();
