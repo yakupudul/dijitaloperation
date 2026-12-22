@@ -1,5 +1,16 @@
 # PROJECT_MEMORY
 
+## 2026-12-22 — Site ölçümü kuralları
+
+yakup: "MESAJIN SONUNA BİR ŞEY EKLEME", "Hepsine bu özelliği panelde eklentiyi güncelleyerek göndereceğiz", "yap."
+- WhatsApp bağlantısına ve mesajına hiçbir zaman bir şey eklenmez; gerçek mesaj yalnız zamanla eşleştirilir.
+- "Kişi" = bir ziyarette ulaşan bir kişi. Aynı tarayıcının 24 saat içindeki ikinci basışı yeni temas sayılmaz; form, WhatsApp'tan; WhatsApp, aramadan önce gelir. Arama düğmesine basmak konuşma demek değildir, ekranda "Arama düğmesine bastı" yazar.
+- IP ve reklam tıklama numarası yalnız reklam tıklamasında ve 60 gün tutulur; sitenin kendi ekranında hiç gösterilmez (yönetici girişi olan müşteri görür). Mobil hat ya da siteden ulaşan adres engellemeye önerilmez.
+- Google Ads'e IP hariç tutma yazmak yakup'un ayrı onayını ister; ekran yalnız liste ve itiraz dosyası üretir.
+- Yeni ölçülecek olay için eklenti sürümü çıkarılmaz: `site_meters.rules` (olay adı + seçici) siteye komut cevabıyla gider.
+- Ziyaretçiye açık sayfalarda MoxDOP adı geçmez.
+- GA4 yerinde kalır: Google Ads teklifi ve karşılaştırma için.
+
 ## 2026-11-12 — Günlük blog: moximu.com günde 2 yazı, onaysız
 
 yakup: "Moximu.com için her gün 2 içerik paylaşır mısın otomatik … benden onay almana gerek yok", "Onaylıyorum yap", "fiyat verme".

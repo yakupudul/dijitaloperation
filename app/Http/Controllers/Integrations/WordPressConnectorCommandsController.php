@@ -6,6 +6,7 @@ use App\Models\CoreConnection;
 use App\Services\Integrations\WordPress\WordPressConnectorCommands;
 use App\Services\Integrations\WordPress\WordPressConnectorPairingService;
 use App\Services\Site\BrandlessSites;
+use App\Services\SiteAnalytics\SiteMeters;
 use App\Support\Integrations\WordPress\WordPressConnectorCanonicalJson;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -106,7 +107,9 @@ final class WordPressConnectorCommandsController
         // 1.21.0 (yakup 2026-10-20): a site without a brand is only being built, so the plugin tells no search engine
         // about its pages (IndexNow off) until it is given a brand (older plugins ignore it).
         $data = ['commands' => $handed, 'pull' => data_get($connection->fresh()?->config, 'rest_transport') === 'pull', 'waiting' => WordPressConnectorCommands::waiting($connection),
-            'serviced' => $connection->digital_asset_id !== null && BrandlessSites::serviced((int) $connection->digital_asset_id)];
+            'serviced' => $connection->digital_asset_id !== null && BrandlessSites::serviced((int) $connection->digital_asset_id),
+            // 1.39.0: whether the site's pages report visits and contacts, and where to (older plugins ignore it).
+            'measurement' => app(SiteMeters::class)->settings($connection)];
         $time = time();
 
         return response()->json(['data' => $data, 'meta' => [

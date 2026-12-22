@@ -1,0 +1,396 @@
+/*
+ * The Analiz screen: who reached the business, from where, over which page and how. One element with
+ * data-analiz="<address that ends with the period parameter>" becomes the screen. The same file draws it in the
+ * site's own MoxDOP menu and in the panel, so both always show the same thing.
+ */
+(function () {
+  if (window.siteAnaliz) { window.siteAnaliz(); return; }
+
+  var PERIODS = [['gun', 'Bugün'], ['hafta', '7 gün'], ['ay', 'Bu ay'], ['uc', '3 ay']];
+  var KINDS = ['WhatsApp', 'Arama', 'Form'];
+  var KIND_ICONS = ['wa', 'tel', 'form'];
+  var ICONS = {
+    wa: '<path d="M4 20l1.300-4.200A8 8 0 1 1 8.300 18.800z"/><path d="M9 9.500c.3 2.600 2.300 4.900 5.200 5.500"/>',
+    tel: '<path d="M6 4h3l1.500 4-2 1.500a11 11 0 0 0 6 6l1.500-2 4 1.500v3a1.800 1.800 0 0 1-2 1.800A15.500 15.500 0 0 1 4.200 6 1.800 1.800 0 0 1 6 4z"/>',
+    form: '<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8.500 9h7M8.500 12.500h7M8.500 16h4"/>',
+    dn: '<path d="M6 9.500l6 6 6-6"/>'
+  };
+  var SHORT = 7;
+  var LONG = 40;
+
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function icon(name, extra) { return '<svg class="anz-i' + (extra || '') + '" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[name] + '</svg>'; }
+  function whole(n) { return n.toLocaleString('tr-TR'); }
+  function one(n) { return n.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
+  function sum(rows) { return rows.reduce(function (all, r) { return all + r.n; }, 0); }
+  function by(rows, key) { var o = {}; rows.forEach(function (r) { o[r[key]] = (o[r[key]] || 0) + r.n; }); return o; }
+  function cut(s, n) { s = String(s); return s.length > n ? s.slice(0, n - 1).replace(/\s+$/, '') + '…' : s; }
+
+  function Screen(el) {
+    this.el = el;
+    this.url = el.getAttribute('data-analiz');
+    this.tag = el.getAttribute('data-heading') === 'h1' ? 'h1' : 'h2';
+    this.period = 'ay';
+    this.filter = null;
+    this.open = '';
+    this.long = false;
+    this.cache = {};
+    this.bind();
+    this.draw();
+    this.load();
+  }
+
+  Screen.prototype.bind = function () {
+    var self = this;
+    var el = this.el;
+    var width = el.clientWidth;
+    el.addEventListener('click', function (e) {
+      var hit = function (s) { return e.target.closest(s); };
+      var x;
+      if ((x = hit('[data-per]'))) {
+        self.period = x.getAttribute('data-per');
+        self.open = '';
+        self.long = false;
+        self.draw();
+        self.load();
+        self.focus('[data-per="' + self.period + '"]');
+      } else if ((x = hit('[data-f]'))) {
+        self.pick(x.getAttribute('data-f'));
+      } else if (hit('[data-clear]')) {
+        self.filter = null;
+        self.draw();
+      } else if ((x = hit('[data-row]'))) {
+        self.open = self.open === x.getAttribute('data-row') ? '' : x.getAttribute('data-row');
+        self.draw();
+        self.focus('[data-row="' + self.cssEscape(x.getAttribute('data-row')) + '"]');
+      } else if (hit('[data-all]')) {
+        self.long = !self.long;
+        self.draw();
+      } else if (hit('[data-again]')) {
+        self.load();
+      }
+    });
+    el.addEventListener('keydown', function (e) {
+      var node = e.target.closest ? e.target.closest('.anz-nd') : null;
+      if (node && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        self.pick(node.getAttribute('data-f'));
+      }
+    });
+    var resized = function () {
+      if (!el.isConnected) { window.removeEventListener('resize', resized); return; }
+      if (el.clientWidth !== width) { width = el.clientWidth; self.draw(); }
+    };
+    window.addEventListener('resize', resized);
+    var timer = window.setInterval(function () {
+      if (!el.isConnected) { window.clearInterval(timer); return; }
+      if (document.visibilityState === 'visible' && !el.matches(':hover')) { self.load(); }
+    }, 90000);
+    if (document.fonts && document.fonts.ready) { document.fonts.ready.then(function () { self.draw(); }); }
+  };
+
+  Screen.prototype.cssEscape = function (s) { return String(s).replace(/["\\]/g, '\\$&'); };
+  Screen.prototype.focus = function (selector) { var x = this.el.querySelector(selector); if (x) { x.focus({ preventScroll: true }); } };
+
+  Screen.prototype.pick = function (key) {
+    var next = [key.charAt(0), Number(key.slice(1))];
+    next.push(this.identity(this.cache[this.period], next[0], next[1]));
+    this.filter = this.filter && this.filter[0] === next[0] && this.filter[1] === next[1] ? null : next;
+    this.open = '';
+    this.long = false;
+    this.draw();
+    if (this.filter) { this.focus('[data-clear]'); }
+  };
+
+  Screen.prototype.load = function () {
+    var self = this;
+    var period = this.period;
+    fetch(this.url + period, { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (body) {
+        var data = body && body.success === true ? body.data : body;
+        if (!r.ok || !data || !data.buckets) { throw new Error((body && body.data && body.data.message) || 'Sayılar şu an alınamadı.'); }
+        return data;
+      });
+    }).then(function (data) {
+      self.cache[period] = self.read(data);
+      self.error = '';
+      if (self.period === period) { self.draw(); }
+    }).catch(function (e) {
+      if (self.period !== period || self.cache[period]) { return; }
+      self.error = e instanceof TypeError ? 'Bağlantı kurulamadı.' : e.message;
+      self.draw();
+    });
+  };
+
+  Screen.prototype.read = function (d) {
+    d.people = d.people.map(function (r) { return { b: r[0], s: r[1], p: r[2], k: r[3], n: r[4] }; });
+    d.visits = d.visits.map(function (r) { return { s: r[0], p: r[1], n: r[2] }; });
+    d.before = d.before ? d.before.map(function (r) { return { s: r[0], p: r[1], k: r[2], n: r[3] }; }) : null;
+    return d;
+  };
+
+  Screen.prototype.fits = function (r) { return !this.filter || r[this.filter[0]] === this.filter[1]; };
+
+  Screen.prototype.name = function (d, key, i) { return key === 's' ? d.sources[i] : key === 'p' ? d.pages[i][0] : KINDS[i]; };
+
+  /* Every answer numbers its sources and pages anew; a picked one is found again by what it is. */
+  Screen.prototype.identity = function (d, key, i) { return key === 'p' ? (d.pages[i] || [])[1] : this.name(d, key, i); };
+  Screen.prototype.settle = function (d) {
+    var f = this.filter;
+    var self = this;
+    if (!f) { return; }
+    var all = f[0] === 's' ? d.sources : f[0] === 'p' ? d.pages : KINDS;
+    f[1] = all.map(function (x, i) { return self.identity(d, f[0], i); }).indexOf(f[2]);
+    if (f[1] < 0) { this.filter = null; }
+  };
+
+  Screen.prototype.head = function () {
+    var self = this;
+    return '<div class="anz-head"><div><' + this.tag + '>Analiz</' + this.tag + '><p>Siteden arayan, WhatsApp\'tan yazan ve form gönderen kişiler. Botlar ve yönetici girişleri sayılmaz.</p></div>'
+      + '<div class="anz-seg" role="group" aria-label="Dönem">' + PERIODS.map(function (p) {
+        return '<button type="button" data-per="' + p[0] + '" aria-pressed="' + (self.period === p[0]) + '">' + p[1] + '</button>';
+      }).join('') + '</div></div>';
+  };
+
+  Screen.prototype.draw = function () {
+    var self = this;
+    var el = this.el;
+    var d = this.cache[this.period];
+    if (!d) {
+      el.innerHTML = this.head() + '<div class="anz-wait" role="status">' + (this.error ? '<p>' + esc(this.error) + '</p><button type="button" class="anz-btn" data-again>Yeniden dene</button>' : '<p>Sayılar geliyor.</p>') + '</div>';
+      return;
+    }
+    if (!d.since) {
+      el.innerHTML = this.head() + '<div class="anz-wait"><p>' + (d.state === 'off' ? 'Bu sitede ölçüm kapalı.' : 'Ölçüm açık. İlk ziyaret gelince sayılar burada görünür.') + '</p></div>';
+      return;
+    }
+    this.settle(d);
+
+    var f = this.filter;
+    var now = d.people.filter(function (r) { return self.fits(r); });
+    var total = sum(now);
+    var kinds = by(now, 'k');
+    var visits = sum(d.visits.filter(function (r) { return !f || f[0] === 'k' || r[f[0]] === f[1]; }));
+    var list = d.recent.filter(function (r) { return self.fits(r); });
+    var shown = list.slice(0, this.long ? LONG : SHORT);
+
+    el.innerHTML = this.head()
+      + (d.state === 'off' ? '<div class="anz-filt"><span>Ölçüm kapalı, sayılar kapandığı güne kadar.</span></div>' : '')
+      + (f ? '<div class="anz-filt"><span>Yalnız <b>' + esc(this.name(d, f[0], f[1])) + '</b> gösteriliyor.</span><button type="button" data-clear>Hepsini göster</button></div>' : '')
+      + '<div class="anz-lead"><div><div class="anz-big">' + whole(total) + '</div><p class="anz-what">kişi ulaştı</p><p class="anz-cmp">' + this.compare(d, total) + '</p>'
+      + '<div class="anz-kinds">' + KINDS.map(function (k, i) {
+        return '<button type="button" data-f="k' + i + '" aria-pressed="' + (!!f && f[0] === 'k' && f[1] === i) + '">' + icon(KIND_ICONS[i]) + k + '<b>' + whole(kinds[i] || 0) + '</b></button>';
+      }).join('') + '</div>'
+      + '<p class="anz-rate"><b>' + whole(visits) + '</b> ziyaret. Her 100 ziyaretten <b>' + one(visits ? Math.min(100, total / visits * 100) : 0) + '</b> kişi ulaştı.</p></div>'
+      + '<div class="anz-chart" data-chart></div></div>'
+      + (d.people.length ? '<section class="anz-s"><div class="anz-sh"><h2>Nereden geldi, neye baktı, nasıl ulaştı</h2><p>Birine dokun, bütün sayfa ona göre süzülsün.</p></div><div class="anz-flow" data-flow></div></section>' : '')
+      + '<section class="anz-s"><div class="anz-sh"><h2>Son temaslar</h2>' + (list.length ? '<p>Satırı açınca kişinin sitedeki yolu görünür.</p>' : '') + '</div><div class="anz-box">'
+      + (list.length ? shown.map(function (c) { return self.row(d, c); }).join('') : '<p class="anz-empty">Bu dönemde temas yok.</p>')
+      + (list.length > SHORT ? '<button type="button" class="anz-more" data-all>' + (this.long ? 'Kısa listeye dön' : 'Daha fazla göster') + '</button>' : '') + '</div></section>'
+      + this.pages(d, now);
+
+    this.chart(el.querySelector('[data-chart]'), d, now);
+    if (d.people.length) { this.flow(el.querySelector('[data-flow]'), d); }
+  };
+
+  Screen.prototype.compare = function (d, total) {
+    var self = this;
+    if (!d.before) { return esc(d.label) + '.' + (d.partial ? ' Ölçüm başlangıcı ' + esc(d.since) + '.' : ''); }
+    var before = sum(d.before.filter(function (r) { return self.fits(r); }));
+    var change = before >= 10 ? Math.round((total - before) / before * 100) : 0;
+    return esc(d.label) + '. ' + esc(d.before_label) + ' ' + whole(before)
+      + (change ? ', <b' + (change < 0 ? ' class="anz-dn"' : '') + '>%' + whole(Math.abs(change)) + ' ' + (change < 0 ? 'azaldı' : 'arttı') + '</b>' : '') + '.';
+  };
+
+  Screen.prototype.row = function (d, c) {
+    var key = [c.w, c.k, d.sources[c.s], d.pages[c.p][1]].join('|');
+    var open = this.open === key;
+    return '<div><button type="button" class="anz-ct" data-row="' + esc(key) + '" aria-expanded="' + open + '"><span class="anz-mut anz-t">' + esc(c.w) + '</span><b>' + icon(KIND_ICONS[c.k]) + KINDS[c.k] + '</b>'
+      + '<span class="anz-src">' + esc(d.sources[c.s]) + '</span><span class="anz-pg">' + esc(d.pages[c.p][0]) + '</span><span class="anz-st"><i class="anz-dot' + (c.ok ? ' anz-ok' : '') + '"></i>' + esc(c.t) + '</span>' + icon('dn', ' anz-ch') + '</button>'
+      + (open ? '<div class="anz-way"><ol>' + c.way.map(function (w) { return '<li><time>' + esc(w[0]) + '</time><span>' + esc(w[1]) + '</span></li>'; }).join('') + '</ol></div>' : '') + '</div>';
+  };
+
+  Screen.prototype.pages = function (d, now) {
+    var f = this.filter;
+    var seen = by(d.visits.filter(function (r) { return !f || f[0] !== 's' || r.s === f[1]; }), 'p');
+    var reached = by(now, 'p');
+    var rows = d.pages.map(function (p, i) { return { name: p[0], path: p[1], i: i, v: seen[i] || 0, c: reached[i] || 0 }; })
+      .filter(function (r) { return (r.v || r.c) && (!f || f[0] !== 'p' || f[1] === r.i); });
+    if (!rows.length) { return ''; }
+    rows.forEach(function (r) { r.v = Math.max(r.v, r.c); r.r = r.v ? r.c / r.v * 100 : 0; });
+    rows.sort(function (a, b) { return (a.path === '') - (b.path === '') || b.v - a.v; });
+    var most = Math.max.apply(null, rows.map(function (r) { return r.r; }).concat([1]));
+    var average = sum(rows.map(function (r) { return { n: r.c }; })) / Math.max(1, sum(rows.map(function (r) { return { n: r.v }; }))) * 100;
+    var names = {};
+    rows.forEach(function (r) { names[r.name] = (names[r.name] || 0) + 1; });
+    return '<section class="anz-s"><div class="anz-sh"><h2>Hangi sayfa temas getiriyor</h2><p>Ziyaretin ilk açtığı sayfaya göre.</p></div><div class="anz-box"><table class="anz-stk"><thead><tr><th>Sayfa</th><th class="anz-n">Ziyaret</th><th class="anz-n">Temas</th><th class="anz-n">100 ziyarette temas</th></tr></thead><tbody>'
+      + rows.map(function (r) {
+        var weak = r.path !== '' && r.v >= 60 && r.r < average / 2 && (!f || f[0] !== 'k');
+        return '<tr><td class="anz-k">' + esc(r.name) + (weak ? ' <span class="anz-tag">Çok bakılıyor, az arıyorlar</span>' : '') + (names[r.name] > 1 && r.path ? '<small>' + esc(r.path) + '</small>' : '') + '</td>'
+          + '<td class="anz-n anz-w"><span class="anz-lab">Ziyaret </span>' + whole(r.v) + '<span class="anz-lab">, temas ' + whole(r.c) + '</span></td><td class="anz-n anz-hidem">' + whole(r.c) + '</td>'
+          + '<td class="anz-n anz-w"><div class="anz-meter"><span><i style="width:' + (r.r / most * 100) + '%"></i></span><em>' + one(r.r) + '</em></div></td></tr>';
+      }).join('') + '</tbody></table></div></section>';
+  };
+
+  Screen.prototype.chart = function (el, d, rows) {
+    var bars = d.buckets.map(function (b) { return { short: b[0], full: b[1], n: 0, k: [0, 0, 0] }; });
+    rows.forEach(function (r) { if (bars[r.b]) { bars[r.b].n += r.n; bars[r.b].k[r.k] += r.n; } });
+    var W = el.clientWidth;
+    var H = el.clientHeight;
+    if (!W || !H) { return; }
+    var most = Math.max.apply(null, bars.map(function (b) { return b.n; }).concat([3]));
+    var step = most <= 4 ? 1 : most <= 8 ? 2 : most <= 20 ? 5 : most <= 40 ? 10 : most <= 80 ? 20 : most <= 200 ? 50 : most <= 400 ? 100 : Math.pow(10, Math.floor(Math.log10(most)));
+    var top = Math.ceil(most / step) * step;
+    var base = H - 26;
+    var y = function (v) { return base - v / top * (base - 14); };
+    var left = 14 + String(top).length * 8 + 6;
+    var slot = (W - left) / bars.length;
+    var w = Math.max(2, Math.min(22, slot - 3));
+    var every = Math.ceil(bars.length / (W < 460 ? 6 : 13));
+    var g = '';
+    for (var v = 0; v <= top; v += step) {
+      g += '<line x1="' + left + '" x2="' + W + '" y1="' + y(v) + '" y2="' + y(v) + '" class="anz-grid' + (v ? '' : ' anz-zero') + '"/><text x="' + (left - 10) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + '</text>';
+    }
+    g += bars.map(function (b, i) {
+      var x = left + i * slot + (slot - w) / 2;
+      var h = base - y(b.n);
+      var r = Math.min(4, h, w / 2);
+      return '<rect class="anz-hit" data-b="' + i + '" x="' + (left + i * slot) + '" y="0" width="' + slot + '" height="' + base + '"/>'
+        + (h ? '<path class="anz-bar" d="M' + x + ' ' + base + 'V' + (base - h + r) + 'q0-' + r + ' ' + r + '-' + r + 'H' + (x + w - r) + 'q' + r + ' 0 ' + r + ' ' + r + 'V' + base + 'z"/>' : '')
+        + ((bars.length - 1 - i) % every === 0 ? '<text x="' + Math.max(left + 12, Math.min(W - 16, left + i * slot + slot / 2)) + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(b.short) + '</text>' : '');
+    }).join('');
+    el.innerHTML = '<svg role="img" aria-label="Döneme göre temas sayısı, en çok ' + most + '">' + g + '</svg><div class="anz-tip" hidden></div>';
+    var tip = el.querySelector('.anz-tip');
+    el.querySelectorAll('.anz-hit').forEach(function (hit) {
+      var i = Number(hit.getAttribute('data-b'));
+      var b = bars[i];
+      hit.addEventListener('pointerenter', function () {
+        tip.hidden = false;
+        tip.innerHTML = '<b>' + esc(b.full) + '</b>' + whole(b.n) + ' kişi ulaştı' + (b.n ? '<br>' + KINDS.map(function (k, j) { return b.k[j] ? k + ' ' + b.k[j] : ''; }).filter(Boolean).join(', ') : '');
+        var half = tip.offsetWidth / 2;
+        tip.style.left = Math.max(half, Math.min(W - half, left + (i + 0.5) * slot)) + 'px';
+        tip.style.top = Math.max(tip.offsetHeight, y(b.n) - 8) + 'px';
+      });
+      hit.addEventListener('pointerleave', function () { tip.hidden = true; });
+    });
+  };
+
+  /* Columns of the drawing: the biggest ones by name, the rest in one that cannot be picked. */
+  Screen.prototype.columns = function (d) {
+    var self = this;
+    var f = this.filter;
+    return ['s', 'p', 'k'].map(function (key) {
+      var n = by(d.people, key);
+      var all = Object.keys(n).map(function (i) { return { k: key, i: Number(i), name: self.name(d, key, Number(i)), v: n[i], of: [Number(i)] }; }).sort(function (a, b) { return b.v - a.v; });
+      var most = key === 'p' ? 7 : 8;
+      if (all.length <= most) { return all; }
+      var keep = all.slice(0, most - 1);
+      if (f && f[0] === key && !keep.some(function (x) { return x.i === f[1]; })) {
+        keep[keep.length - 1] = all.filter(function (x) { return x.i === f[1]; })[0] || keep[keep.length - 1];
+      }
+      var rest = all.filter(function (x) { return keep.indexOf(x) < 0; });
+      keep.push({ k: key, i: -1, name: key === 'p' ? 'Diğer ' + rest.length + ' sayfa' : 'Diğerleri', v: sum(rest.map(function (x) { return { n: x.v }; })), of: rest.map(function (x) { return x.i; }) });
+      return keep;
+    });
+  };
+
+  Screen.prototype.flow = function (el, d) {
+    var self = this;
+    var f = this.filter;
+    var W = el.clientWidth;
+    var cols = this.columns(d);
+    var total = sum(d.people) || 1;
+    var chosen = function (x) { return !!f && x.i >= 0 && f[0] === x.k && f[1] === x.i; };
+    var inside = function (x) { return function (r) { return x.of.indexOf(r[x.k]) >= 0; }; };
+    if (!W) { return; }
+    if (W < 720) {
+      el.innerHTML = '<div class="anz-fcols">' + cols.map(function (c, j) {
+        return '<div><h3>' + ['Nereden geldi', 'Neye baktı', 'Nasıl ulaştı'][j] + '</h3>' + c.map(function (x) {
+          var tag = x.i < 0 ? 'div' : 'button type="button" data-f="' + x.k + x.i + '" aria-pressed="' + chosen(x) + '"';
+          return '<' + tag + ' class="anz-fr"><span>' + esc(x.name) + '</span><b>' + whole(x.v) + '</b><i style="width:' + (x.v / c[0].v * 100) + '%"></i></' + (x.i < 0 ? 'div' : 'button') + '>';
+        }).join('') + '</div>';
+      }).join('') + '</div>';
+      return;
+    }
+    var H = Math.max(240, Math.min(400, Math.max(cols[0].length, cols[1].length) * 58));
+    var gap = 12;
+    var least = 30;
+    var need = function (c, s) { return c.reduce(function (a, x) { return a + Math.max(least, x.v * s); }, 0) + gap * (c.length - 1); };
+    var s = H / total;
+    while (s > 0.001 && cols.some(function (c) { return need(c, s) > H; })) { s *= 0.985; }
+    var X = [[176, 184], [W / 2 - 124, W / 2 + 124], [W - 150, W - 142]];
+    cols.forEach(function (c, j) {
+      var h = need(c, s);
+      var g = c.length > 1 ? gap + (H - h) / (c.length - 1) : 0;
+      var y = c.length > 1 ? 0 : (H - h) / 2;
+      if (g > 44) { y = (g - 44) * (c.length - 1) / 2; g = 44; }
+      c.forEach(function (x) {
+        x.h = Math.max(least, x.v * s);
+        x.y = y;
+        x.a = x.b = y + (x.h - x.v * s) / 2;
+        y += x.h + g;
+      });
+    });
+    var link = function (A, B, j) {
+      var out = '';
+      A.forEach(function (a) {
+        B.forEach(function (b) {
+          var rows = d.people.filter(inside(a)).filter(inside(b));
+          var v = sum(rows);
+          if (!v) { return; }
+          var w = v * s;
+          var ya = a.b + w / 2;
+          var yb = b.a + w / 2;
+          a.b += w;
+          b.a += w;
+          var x1 = X[j][1];
+          var x2 = X[j + 1][0];
+          var m = (x1 + x2) / 2;
+          var path = 'd="M' + x1 + ' ' + ya + 'C' + m + ' ' + ya + ' ' + m + ' ' + yb + ' ' + x2 + ' ' + yb + '"';
+          var on = f ? sum(rows.filter(function (r) { return self.fits(r); })) : 0;
+          out += '<path class="anz-rb' + (f ? ' anz-off' : '') + '" data-l="' + a.k + a.i + ' ' + b.k + b.i + '" ' + path + ' stroke-width="' + Math.max(1, w) + '"/>'
+            + (on ? '<path class="anz-rb anz-on" ' + path + ' stroke-width="' + Math.max(1, on * s) + '"/>' : '');
+        });
+      });
+      return out;
+    };
+    var ribbons = link(cols[0], cols[1], 0) + link(cols[1], cols[2], 1);
+    var node = function (x, j) {
+      var middle = x.y + x.h / 2;
+      var bh = Math.max(3, x.v * s);
+      var by0 = middle - bh / 2;
+      var n = f && f[0] !== x.k ? sum(d.people.filter(inside(x)).filter(function (r) { return self.fits(r); })) : x.v;
+      var off = f && (f[0] === x.k ? !chosen(x) : !n);
+      var at = 'class="anz-nd' + (off ? ' anz-off' : '') + (chosen(x) ? ' anz-sel' : '') + (x.i < 0 ? ' anz-rest' : '') + '"' + (x.i < 0 ? '' : ' data-f="' + x.k + x.i + '" tabindex="0" role="button" aria-pressed="' + chosen(x) + '"') + ' aria-label="' + esc(x.name) + ', ' + n + ' temas" data-k="' + x.k + x.i + '"';
+      var title = '<title>' + esc(x.name) + '</title>';
+      if (j === 1) {
+        return '<g ' + at + '>' + title + '<rect class="anz-p" x="' + X[1][0] + '" y="' + (x.y + 0.5) + '" width="248" height="' + (x.h - 1) + '" rx="8"/><text x="' + (X[1][0] + 14) + '" y="' + (middle + 5) + '">' + esc(cut(x.name, 26)) + '</text><text class="anz-num" x="' + (X[1][1] - 14) + '" y="' + (middle + 5) + '" text-anchor="end">' + whole(n) + '</text></g>';
+      }
+      if (j === 0) {
+        return '<g ' + at + '>' + title + '<rect x="0" y="' + x.y + '" width="184" height="' + x.h + '" fill="transparent"/><rect class="anz-b" x="176" y="' + by0 + '" width="8" height="' + bh + '" rx="2"/><text x="0" y="' + (middle + 5) + '">' + esc(cut(x.name, 17)) + '</text><text class="anz-num" x="162" y="' + (middle + 5) + '" text-anchor="end">' + whole(n) + '</text></g>';
+      }
+      return '<g ' + at + '>' + title + '<rect x="' + X[2][0] + '" y="' + x.y + '" width="150" height="' + x.h + '" fill="transparent"/><rect class="anz-b" x="' + X[2][0] + '" y="' + by0 + '" width="8" height="' + bh + '" rx="2"/><text x="' + (X[2][1] + 14) + '" y="' + (middle + 5) + '">' + esc(x.name) + '</text><text class="anz-num" x="' + W + '" y="' + (middle + 5) + '" text-anchor="end">' + whole(n) + '</text></g>';
+    };
+    el.innerHTML = '<svg height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="group" aria-label="Kaynak, sayfa ve temas akışı">' + ribbons + cols.map(function (c, j) { return c.map(function (x) { return node(x, j); }).join(''); }).join('') + '</svg>';
+    if (f) { return; }
+    var paths = el.querySelectorAll('.anz-rb');
+    el.querySelectorAll('.anz-nd').forEach(function (n) {
+      var key = n.getAttribute('data-k');
+      n.addEventListener('pointerenter', function () { paths.forEach(function (p) { p.classList.add(p.getAttribute('data-l').split(' ').indexOf(key) >= 0 ? 'anz-on' : 'anz-off'); }); });
+      n.addEventListener('pointerleave', function () { paths.forEach(function (p) { p.classList.remove('anz-on', 'anz-off'); }); });
+    });
+  };
+
+  function scan() {
+    document.querySelectorAll('[data-analiz]').forEach(function (el) {
+      if (!el.anzScreen) { el.anzScreen = new Screen(el); }
+    });
+  }
+
+  window.siteAnaliz = scan;
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', scan); } else { scan(); }
+})();

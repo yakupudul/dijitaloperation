@@ -87,6 +87,7 @@ final class DemoMenu
                     $child($tr ? 'Hesaplar' : 'Accounts', 'operator.integrations.accounts', $tr ? 'Bağlantılar' : 'Connections'),
                     $child($tr ? 'Bağlantı sağlığı' : 'Connection health', 'operator.integrations.connection-health', $tr ? 'Bağlantılar' : 'Connections'),
                     $child($tr ? 'Dijital varlıklar' : 'Digital assets', 'operator.assets', $tr ? 'Bağlantılar' : 'Connections'),
+                    ...($admin ? [$child($tr ? 'Site eklentisi' : 'Site plugin', 'operator.settings.site-plugin', $tr ? 'Bağlantılar' : 'Connections')] : []),
                     $child($tr ? 'Genel ayarlar' : 'General settings', 'operator.settings', $tr ? 'Ajans' : 'Agency'),
                     $child($tr ? 'Kullanıcılar' : 'Users', 'operator.settings.users', $tr ? 'Ajans' : 'Agency'),
                     ...($admin ? [$child($tr ? 'Roller' : 'Roles', 'operator.settings.roles', $tr ? 'Ajans' : 'Agency')] : []),

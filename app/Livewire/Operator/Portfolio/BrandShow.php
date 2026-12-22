@@ -6,6 +6,7 @@ use App\Enums\CustomerStatus;
 use App\Jobs\DiscoverProviderResourcesJob;
 use App\Livewire\Demo\Concerns\InteractsWithDemoPeriod;
 use App\Livewire\Demo\Portfolio\CustomersIndex;
+use App\Livewire\Operator\Workspace\BrandAnalyticsTab;
 use App\Livewire\Operator\Workspace\BrandDossierTab;
 use App\Livewire\Operator\Workspace\BrandScorecardTab;
 use App\Models\Agreement;
@@ -68,7 +69,8 @@ use Throwable;
 /**
  * Brand page — one flat row of tabs (admin audit 2026-11-07 T1; the 2026-10-22 "no tab row, Diğer ▾ menu" head hid
  * Epikriz and sent the overview to a back link): Genel (period numbers, approvals waiting on the Onarım masası,
- * Yolculuk, digital assets with their data status, open work with a channel filter, services) · Varlıklar (asset
+ * Yolculuk, digital assets with their data status, open work with a channel filter, services) · Analiz (who reached the
+ * business from the brand's own sites, measured by the connector; ad clicks) · Varlıklar (asset
  * cards, "Hesap ekle", setup status, bindings) · Hizmetler (the service scorecard) · Strateji · Epikriz (the marka
  * epikrizi every AI step reads, with its open questions; then the Marka bilgi kartı, Kimlik tutarlılığı and the brand
  * file) · Ayarlar (Marka bilgileri, Dosyalar). A channel tab (Arama, Harita, Google Ads, Meta) appears only once its
@@ -82,7 +84,7 @@ class BrandShow extends Component
     use InteractsWithDemoPeriod;
 
     /** The tab row. */
-    public const array TABS = ['ozet' => 'Genel', 'varliklar' => 'Varlıklar', 'karne' => 'Hizmetler', 'strateji' => 'Strateji', 'dosya' => 'Epikriz', 'ayarlar' => 'Ayarlar'];
+    public const array TABS = ['ozet' => 'Genel', 'analiz' => 'Analiz', 'varliklar' => 'Varlıklar', 'karne' => 'Hizmetler', 'strateji' => 'Strateji', 'dosya' => 'Epikriz', 'ayarlar' => 'Ayarlar'];
 
     /** The customer's side of the brand (yakup 2026-11-27): its panel, requests, monthly report, money and shared files, each a tab of BrandPanelTab. */
     public const array PANEL_TABS = BrandPanelTab::VIEWS;
@@ -91,7 +93,7 @@ class BrandShow extends Component
     public const array SETTINGS = ['marka' => 'Marka bilgileri', 'dosyalar' => 'Dosyalar'];
 
     /** Tab => its own Livewire component. */
-    public const array COMPONENTS = ['dosya' => BrandDossierTab::class, 'karne' => BrandScorecardTab::class, 'strateji' => BrandStrategiesTab::class];
+    public const array COMPONENTS = ['analiz' => BrandAnalyticsTab::class, 'dosya' => BrandDossierTab::class, 'karne' => BrandScorecardTab::class, 'strateji' => BrandStrategiesTab::class];
 
     /** Channel tab => [label, component class]: shown as a tab only when the class exists. */
     public const array CHANNEL_TABS = [
@@ -671,7 +673,7 @@ class BrandShow extends Component
     {
         $channels = array_map(fn (array $t): string => $t[0], array_filter(self::CHANNEL_TABS, fn (array $t): bool => class_exists($t[1])));
 
-        return ['ozet' => self::TABS['ozet']] + $channels + $this->panelTabs() + array_diff_key(self::TABS, ['ozet' => true]);
+        return ['ozet' => self::TABS['ozet'], 'analiz' => self::TABS['analiz']] + $channels + $this->panelTabs() + array_diff_key(self::TABS, ['ozet' => true, 'analiz' => true]);
     }
 
     /** @return array<string, string> shown to operators who may open the customer panel section */

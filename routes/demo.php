@@ -3,6 +3,7 @@
 use App\Http\Controllers\Calendar\QuickCaptureController;
 use App\Http\Controllers\Demo\OperatorFileDownloadController;
 use App\Http\Controllers\Integrations\WordPressConnectorDownloadController;
+use App\Http\Controllers\Operator\BrandAnalyticsController;
 use App\Http\Controllers\Operator\FinanceFilesController;
 use App\Http\Controllers\Operator\GbpReviewCardController;
 use App\Http\Controllers\Operator\GbpReviewRepliesPdfController;
@@ -96,6 +97,7 @@ use App\Livewire\Operator\Settings\ScheduledJobsPage;
 use App\Livewire\Operator\Settings\SectorPacksPage;
 use App\Livewire\Operator\Settings\SecurityCardPage;
 use App\Livewire\Operator\Settings\SettingChangesPage;
+use App\Livewire\Operator\Settings\SitePluginPage;
 use App\Livewire\Operator\Settings\SystemHealthPage;
 use App\Livewire\Operator\Settings\UsersPage;
 use App\Livewire\Operator\Social\SocialPage;
@@ -233,6 +235,7 @@ Route::middleware(['web', 'auth', EnsureDemoAppAccess::class])
         Route::get('/assets/instagram/{assetId?}', RetiredAssetTypeRedirectController::class)->name('operator.instagram');
 
         Route::livewire('/brands/{brand}/setup', BrandSetupPage::class)->name('operator.brand.setup');
+        Route::get('/brands/{brand}/analiz/{site}', BrandAnalyticsController::class)->whereNumber(['brand', 'site'])->name('operator.brand.analytics');
 
         Route::livewire('/ai-jobs', AiJobsPage::class)->name('operator.ai-jobs');
         Route::livewire('/settings', SettingsPage::class)->name('operator.settings');
@@ -272,6 +275,7 @@ Route::middleware(['web', 'auth', EnsureDemoAppAccess::class])
         Route::livewire('/settings/query-rules', QueriesPage::class)->name('operator.settings.query-rules');
         Route::livewire('/settings/improvements', ImprovementsPage::class)->name('operator.settings.improvements');
         Route::livewire('/settings/releases', ReleasesPage::class)->name('operator.settings.releases');
+        Route::livewire('/settings/site-plugin', SitePluginPage::class)->name('operator.settings.site-plugin');
         Route::livewire('/icerik', WorkPage::class)->name('operator.content');
         // Satış (2026-11-04): every prospect on one card; Bugün = whose next step is today, the text ready.
         // Takvim (2026-11-05): own tasks and meetings, prospects' next steps and the brands' work on one calendar.

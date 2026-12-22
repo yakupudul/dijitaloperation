@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\Calendar\QuickCaptureController;
+use App\Http\Controllers\Integrations\SiteVisitController;
 use App\Http\Controllers\Integrations\WhatsAppWebhookController;
+use App\Http\Controllers\Integrations\WordPressConnectorAnalyticsController;
 use App\Http\Controllers\Integrations\WordPressConnectorCommandsController;
 use App\Http\Controllers\Integrations\WordPressConnectorEventsController;
 use App\Http\Controllers\Integrations\WordPressConnectorPairController;
@@ -26,6 +28,15 @@ Route::post('/connectors/wordpress/events', WordPressConnectorEventsController::
 Route::post('/connectors/wordpress/commands', WordPressConnectorCommandsController::class)
     ->middleware('throttle:240,1')
     ->name('api.connectors.wordpress.commands');
+
+// 1.39.0: the Analiz screen in the site's own admin asks for its numbers (signed by the connector, answer signed back).
+Route::post('/connectors/wordpress/analytics', WordPressConnectorAnalyticsController::class)
+    ->middleware('throttle:120,1')
+    ->name('api.connectors.wordpress.analytics');
+
+// 1.39.0: what the pages of a measured website report (a page opened, WhatsApp, phone or form used). One address can be
+// a whole mobile network, so the limit is wide.
+Route::post('/site/{key}', SiteVisitController::class)->where('key', '[a-z0-9]{24}')->middleware('throttle:1200,1')->name('api.site.visit');
 
 // 1.4.1: short-lived signed link to one built connector ZIP, fetched by the plugin during an approved self-update.
 Route::get('/connectors/wordpress/releases/{file}', WordPressConnectorReleaseController::class)

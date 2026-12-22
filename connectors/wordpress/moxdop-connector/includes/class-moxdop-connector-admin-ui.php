@@ -40,6 +40,7 @@ final class MoxDOP_Connector_Admin_UI
         }
         $tabs = [
             'moxdop-connector' => ['label' => 'Genel'],
+            MoxDOP_Connector_Analytics::PAGE => ['label' => 'Analiz'],
             MoxDOP_Connector_Showcase_Admin::QUESTIONS => ['label' => 'Gelen sorular', 'count' => MoxDOP_Connector_Showcase_Admin::waiting()],
             MoxDOP_Connector_Showcase::PAGE => ['label' => 'Sorular ve yorumlar'],
             MoxDOP_Connector_Showcase_Admin::LOOK => ['label' => 'Görünüm ve metinler'],
@@ -124,6 +125,7 @@ final class MoxDOP_Connector_Admin_UI
 
     /**
      * Opens a screen: the header with the connection state, the tabs, the title and one line under it.
+     * An empty title leaves the heading to the screen itself (Analiz draws it beside its period buttons).
      * $card = true puts everything up to close() in one white card (screens with their own sections pass false).
      */
     public static function open($page, $title, $intro = '', $card = false)
@@ -142,7 +144,9 @@ final class MoxDOP_Connector_Admin_UI
                 .esc_html($tab['label']).($count > 0 ? '<b>'.$count.'</b>' : '').'</a>';
         }
         echo '</nav></div><div class="mxa-body">';
-        echo '<h1 class="mxa-h1">'.wp_kses($title, ['mark' => []]).'</h1>';
+        if ($title !== '') {
+            echo '<h1 class="mxa-h1">'.wp_kses($title, ['mark' => []]).'</h1>';
+        }
         if ($intro !== '') {
             echo '<p class="mxa-intro">'.wp_kses_post($intro).'</p>';
         }

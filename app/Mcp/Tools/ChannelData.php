@@ -3,8 +3,12 @@
 namespace App\Mcp\Tools;
 
 use App\Models\Brand;
+use App\Models\DigitalAsset;
+use App\Models\SiteMeter;
+use App\Models\SiteVisit;
 use App\Services\Brand\BrandRowScope;
 use App\Services\Brand\BrandScope;
+use App\Services\SiteAnalytics\SiteAnalyticsReport;
 use App\Support\SchemaState;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -23,7 +27,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
  * Each dataset is a fixed aggregation of one collected table, scoped to the brand's assets; nothing is free SQL and
  * nothing is written. Meta lives in `meta-performance`.
  */
-#[Description('Reads one brand\'s stored data for a channel dataset (no live provider call), summed over a period and grouped, highest first. Datasets: google_ads.months / campaigns / search_terms / keywords / locations / devices / conversion_actions; gsc.months / queries / pages / countries / query_countries; ga4.months / channels / landing_pages / countries / key_events; gbp.performance / keywords / reviews. clarity.pages (page × device behaviour: rage / dead clicks, quick backs, JS errors, scroll) / clarity.traffic (channel × source × campaign: sessions, bots, quick backs, scroll; percentages are session-weighted). Each answer carries the last collected day so stale data is visible. Meta: use meta-performance.')]
+#[Description('Reads one brand\'s stored data for a channel dataset (no live provider call), summed over a period and grouped, highest first. Datasets: google_ads.months / campaigns / search_terms / keywords / locations / devices / conversion_actions; gsc.months / queries / pages / countries / query_countries; ga4.months / channels / landing_pages / countries / key_events; gbp.performance / keywords / reviews. clarity.pages (page × device behaviour: rage / dead clicks, quick backs, JS errors, scroll) / clarity.traffic (channel × source × campaign: sessions, bots, quick backs, scroll; percentages are session-weighted). site.days / sources / pages (MoxDOP\'s own measurement on the brand\'s websites: visits, people who reached the business, by WhatsApp / phone / form, and how many of them really wrote). Each answer carries the last collected day so stale data is visible. Meta: use meta-performance.')]
 #[IsReadOnly]
 class ChannelData extends Tool
 {
@@ -56,6 +60,10 @@ class ChannelData extends Tool
         // Microsoft Clarity (per website, not per Google account): read by clarity() as session-weighted means.
         'clarity.pages' => ['clarity_page_days', 'day', ['url', 'device'], ['sessions', 'rage_pct', 'dead_pct', 'quickback_pct', 'script_error_pct', 'excessive_scroll_pct', 'scroll_depth']],
         'clarity.traffic' => ['clarity_traffic_days', 'day', ['channel', 'source', 'campaign'], ['sessions', 'bot_sessions', 'quickback_pct', 'rage_pct', 'dead_pct', 'scroll_depth']],
+        // Our own measurement on the customers' websites (Site ölçümü): read by siteVisits(), robots left out.
+        'site.days' => ['site_visits', 'started_at', ['day'], ['visits', 'people', 'whatsapp', 'arama', 'form', 'arrived']],
+        'site.sources' => ['site_visits', 'started_at', ['source'], ['visits', 'people', 'whatsapp', 'arama', 'form', 'arrived']],
+        'site.pages' => ['site_visits', 'started_at', ['entry_path'], ['visits', 'people', 'whatsapp', 'arama', 'form', 'arrived']],
     ];
 
     /** Dataset prefix => the account type its rows are collected under. */
@@ -83,6 +91,9 @@ class ChannelData extends Tool
         [$table, $dateColumn, $groups, $metrics] = $definition;
         if (str_starts_with($validated['dataset'], 'clarity.')) {
             return $this->clarity($brand, $validated, $table, $groups, $metrics);
+        }
+        if (str_starts_with($validated['dataset'], 'site.')) {
+            return $this->siteVisits($brand, $validated, $groups[0]);
         }
         if (! SchemaState::hasTable($table) && ! in_array($table, array_column(Schema::getViews(), 'name'), true)) {
             return Response::error('Bu veri tablosu yok: '.$table);
@@ -194,6 +205,43 @@ class ChannelData extends Tool
             'rows' => $rows,
         ] + ($sites === [] ? ['note' => 'Markanın web sitesi yok.'] : [])
           + ($sites !== [] && ! DB::table('clarity_projects')->whereIn('website_asset_id', $sites)->exists() ? ['note' => 'Markanın sitelerinde Clarity bağlı değil (Web sitesi › Ayarlar › Microsoft Clarity).'] : []));
+    }
+
+    /**
+     * The brand's own website visits: how many came and how many reached the business. Counts only; no visitor, address
+     * or click id leaves here.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function siteVisits(Brand $brand, array $validated, string $group): Response
+    {
+        $sites = DigitalAsset::query()->whereIn('id', BrandScope::assetIds((int) $brand->id) ?: [0])->where('type', 'website')->get(['id', 'domain', 'name']);
+        $from = CarbonImmutable::now(SiteAnalyticsReport::TZ)->subDays((int) ($validated['days'] ?? 30))->startOfDay();
+        $rows = [];
+        $counted = SiteVisit::query()->whereIn('digital_asset_id', $sites->pluck('id'))->where('is_automated', false)->where('started_at', '>=', $from->utc());
+        foreach ($counted->toBase()->select(['started_at', 'source', 'entry_path', 'contact_kind', 'contact_status'])->orderBy('id')->cursor() as $visit) {
+            $key = $group === 'day' ? CarbonImmutable::parse($visit->started_at, 'UTC')->setTimezone(SiteAnalyticsReport::TZ)->toDateString() : (string) $visit->{$group};
+            $rows[$key] ??= [$group => $key, 'visits' => 0, 'people' => 0, 'whatsapp' => 0, 'arama' => 0, 'form' => 0, 'arrived' => 0];
+            $rows[$key]['visits']++;
+            if ($visit->contact_kind !== null) {
+                $rows[$key]['people']++;
+                $rows[$key][$visit->contact_kind] = ($rows[$key][$visit->contact_kind] ?? 0) + 1;
+                $rows[$key]['arrived'] += (int) ($visit->contact_status === SiteVisit::ARRIVED);
+            }
+        }
+        $rows = collect($rows)
+            ->when(! empty($validated['contains']), fn ($all) => $all->filter(fn (array $row): bool => str_contains(mb_strtolower((string) $row[$group]), mb_strtolower((string) $validated['contains']))));
+        $rows = $group === 'day' ? $rows->sortKeysDesc() : $rows->sortByDesc('visits');
+        $meters = SiteMeter::query()->whereIn('digital_asset_id', $sites->pluck('id'))->get()->keyBy('digital_asset_id');
+
+        return Response::json([
+            'brand' => ['id' => (int) $brand->id, 'name' => (string) $brand->name],
+            'dataset' => $validated['dataset'],
+            'from' => $from->toDateString(),
+            'sites' => $sites->map(fn (DigitalAsset $site): array => ['id' => $site->id, 'site' => $site->domain ?: $site->name, 'on' => (bool) $meters->get($site->id)?->is_enabled,
+                'first_visit_at' => $meters->get($site->id)?->first_visit_at?->toIso8601String(), 'last_visit_at' => $meters->get($site->id)?->last_visit_at?->toIso8601String()])->all(),
+            'rows' => $rows->take((int) ($validated['limit'] ?? 50))->values()->all(),
+        ]);
     }
 
     /** @return array<string, mixed> */

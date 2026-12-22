@@ -3,7 +3,7 @@ Contributors: moxdop
 Tags: moxdop, website, inventory, seo
 Requires at least: 6.2
 Requires PHP: 7.4
-Stable tag: 1.38.2
+Stable tag: 1.39.0
 License: GPLv2 or later
 
 Siteyi MoxDOP'a bağlar; içerik, SEO ve bakım işleri panelden yönetilir.
@@ -20,6 +20,10 @@ data or administer WooCommerce, Elementor, languages and taxonomies. Passwords a
 
 Since 1.6.0 it can also export the HTML of published public pages that a page-cache plugin already stored on disk,
 so MoxDOP reads the site without making WordPress render pages. It only reads existing cache files.
+
+Since 1.39.0 a site can be measured (switched on from MoxDOP): the page reports which page was opened, where the visitor
+came from and which contact button was pressed. Form contents and messages are never read. The page keeps the visit in the
+browser's own storage, no cookie is set and nothing is shared between sites.
 
 It is not read-only. Its only changing operations are listed under "Remote actions" below; each
 one is signed, logged on the site, and can be switched off by the site admin.
@@ -84,6 +88,9 @@ Daily inventory reconciliation complements activity delivery.
 Every remote action is written to the site's MoxDOP management log.
 
 == Changelog ==
+
+= 1.39.0 =
+* Analiz: the site measures its own visits and contacts (WhatsApp, phone, form) and the MoxDOP menu shows who reached the business, from where, over which page and how. A small script on the page reports straight to MoxDOP, so the hosting carries no load and cached pages are measured too. Bots and people who edit the site are not counted. Links and WhatsApp messages are never changed. MoxDOP switches it on and off per site.
 
 = 1.38.2 =
 * Short one-sentence plugin description in the plugin list.

@@ -29,7 +29,7 @@
             <p class="soft-number shrink-0">{{ $updatable }} site</p>
             <div class="min-w-0 flex-1">
                 <p class="text-[15px] font-semibold tracking-[-0.01em] text-gray-900 dark:text-white">MoxDOP Connector {{ $latestConnector }} hazır: {{ $updatable }} siteye gönderilebilir.</p>
-                <p class="mt-0.5 text-[13px] text-gray-600 dark:text-gray-300">Otomatik dağıtılmaz; siz onaylayıp gönderirsiniz.</p>
+                <p class="mt-0.5 text-[13px] text-gray-600 dark:text-gray-300">Otomatik dağıtılmaz; siz onaylayıp gönderirsiniz. <a href="{{ route('operator.settings.site-plugin') }}" wire:navigate class="underline underline-offset-2">Site site durumu</a></p>
             </div>
             <button type="button" wire:click="updateAllConnectors" wire:confirm="MoxDOP Connector {{ $latestConnector }} {{ $updatable }} web sitesine gönderilsin mi?" class="btn-primary h-10! w-full px-4! text-sm! sm:w-auto">Tüm sitelere gönder</button>
         </div>

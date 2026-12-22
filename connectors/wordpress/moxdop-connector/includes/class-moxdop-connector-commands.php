@@ -328,6 +328,10 @@ final class MoxDOP_Connector_Commands
                 }
             }
         }
+        // 1.39.0: whether the site is measured and where its pages report (older MoxDOP versions do not say).
+        if (array_key_exists('measurement', $data)) {
+            MoxDOP_Connector_Analytics::apply($data['measurement']);
+        }
         update_option(self::SEEN_OPTION, gmdate('c'), false);
         // 1.18.0: work still on its way after this exchange (older MoxDOP versions do not say).
         $this->waiting = (int) ($data['waiting'] ?? 0);

@@ -68,6 +68,8 @@
         @include('livewire.operator.portfolio.partials.brand-workspace')
     @elseif (isset(\App\Livewire\Operator\Portfolio\BrandShow::PANEL_TABS[$tab]))
         <livewire:operator.portfolio.brand-panel-tab :brand-id="(int) $brandModel->id" :view="$tab" :key="'brand-panel-'.$brandModel->id.'-'.$tab" />
+    @elseif ($tab === 'analiz')
+        <livewire:operator.workspace.brand-analytics-tab :brand-id="(int) $brandModel->id" :key="'brand-analytics-'.$brandModel->id" />
     @elseif ($tab === 'karne')
         <livewire:operator.workspace.brand-scorecard-tab :brand-id="(int) $brandModel->id" :key="'brand-scorecard-'.$brandModel->id" />
     @elseif ($tab === 'strateji')

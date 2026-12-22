@@ -1291,7 +1291,7 @@ final class MoxDOP_Connector_Showcase
                 wp_delete_post($id, true);
             }
         }
-        foreach ([self::TARGETS_OPTION, self::NOTIFY_OPTION, self::REVIEWS_OPTION, self::ENABLED_OPTION, self::TEXTS_OPTION, self::LOOK_OPTION] as $option) {
+        foreach ([self::TARGETS_OPTION, self::NOTIFY_OPTION, self::REVIEWS_OPTION, self::ENABLED_OPTION, self::TEXTS_OPTION, self::LOOK_OPTION, MoxDOP_Connector_Analytics::OPTION] as $option) {
             delete_option($option);
         }
     }

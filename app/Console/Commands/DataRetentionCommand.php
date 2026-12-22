@@ -30,8 +30,8 @@ final class DataRetentionCommand extends Command
             if (! $dryRun) {
                 app(UsageLedger::class)->prune();
             }
-            $this->info(sprintf('%sHam kopya: %d · telemetri: %d · AI girdi metni: %d · AI işi kopyası: %d · eski WordPress kopyası: %d.', $dryRun ? '[deneme] ' : '',
-                $result['raw_objects'], array_sum($result['telemetry']), $result['ai_run_inputs'], $result['ai_copies'], array_sum($result['cms_versions'])));
+            $this->info(sprintf('%sHam kopya: %d · telemetri: %d · AI girdi metni: %d · AI işi kopyası: %d · eski WordPress kopyası: %d · site ziyareti: %d.', $dryRun ? '[deneme] ' : '',
+                $result['raw_objects'], array_sum($result['telemetry']), $result['ai_run_inputs'], $result['ai_copies'], array_sum($result['cms_versions']), array_sum($result['site_visits'])));
 
             return self::SUCCESS;
         }

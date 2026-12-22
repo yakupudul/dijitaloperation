@@ -91,6 +91,7 @@ MoxDOP is Moximu's internal agency operations app: one operator runs search, map
 - For Google Ads, Search Console, GA4 and Business Profile use `channel-data` (one dataset per call: months,
   campaigns, search terms, keywords, locations, queries, pages, countries, channels, landing pages, key events,
   profile actions, keywords, reviews). Check `last_day` before drawing a conclusion.
+  `site.days / sources / pages` are MoxDOP's own count of who reached the business from the brand's website (WhatsApp, phone, form).
 
 ## Yapılacaklar (the operator's jobs)
 - Whenever something is left that only the operator can do (give an access, upload a prepared file, decide, tell a date or

@@ -19,7 +19,9 @@ use Throwable;
  *   their monthly form is `query_sources`, itself kept 24 months;
  * - raw provider payloads / HTML copies older than the window are deleted (each page's latest HTML is kept);
  * - telemetry tables are trimmed to their own windows;
- * - closed suggestions (applied / dismissed) are deleted 12 months after they were closed.
+ * - closed suggestions (applied / dismissed) are deleted 12 months after they were closed;
+ * - visits of the customers' websites: the address and click id of an ad click after 60 days, the pages of a visit
+ *   after half a year, the visit itself after two years.
  */
 final class DataRetentionService
 {
@@ -47,7 +49,7 @@ final class DataRetentionService
      * The nightly part: the windows that grow every day (raw copies, telemetry, AI text copies). The monthly run does
      * the rest (rollups, query facts, closed suggestions).
      *
-     * @return array{raw_objects: int, telemetry: array<string, int>, ai_run_inputs: int, ai_copies: int, cms_versions: array<string, int>}
+     * @return array{raw_objects: int, telemetry: array<string, int>, ai_run_inputs: int, ai_copies: int, cms_versions: array<string, int>, site_visits: array<string, int>}
      */
     public function runDaily(bool $dryRun = false): array
     {
@@ -57,6 +59,7 @@ final class DataRetentionService
             'ai_run_inputs' => $this->purgeAiRunInputs($dryRun),
             'ai_copies' => $this->purgeAiCopies($dryRun),
             'cms_versions' => $this->purgeOldCmsVersions($dryRun),
+            'site_visits' => $this->purgeSiteVisits($dryRun),
         ];
     }
 
@@ -100,6 +103,27 @@ final class DataRetentionService
         }
 
         return $out;
+    }
+
+    /**
+     * Site ölçümü: what identifies an ad click is dropped after the days Google looks back, then the steps, then the visits.
+     *
+     * @return array<string, int>
+     */
+    public function purgeSiteVisits(bool $dryRun = false): array
+    {
+        if (! SchemaState::hasTable('site_visits')) {
+            return [];
+        }
+        $now = CarbonImmutable::now();
+        $clicks = DB::table('site_visits')->where('started_at', '<', $now->subDays(max(1, (int) config('moxdop-site-analytics.ad_click_days', 60))))
+            ->where(fn (Builder $query) => $query->whereNotNull('ip')->orWhereNotNull('click_id')->orWhereNotNull('device_key'));
+        $steps = DB::table('site_visit_steps')->where('happened_at', '<', $now->subDays(max(1, (int) config('moxdop-site-analytics.step_days', 190))));
+        $visits = DB::table('site_visits')->where('started_at', '<', $now->subMonthsNoOverflow(max(1, (int) config('moxdop-site-analytics.visit_months', 25))));
+
+        return $dryRun
+            ? ['ad_clicks' => $clicks->count(), 'steps' => $steps->count(), 'visits' => $visits->count()]
+            : ['ad_clicks' => $clicks->update(['ip' => null, 'click_id' => null, 'device_key' => null]), 'steps' => $steps->delete(), 'visits' => $visits->delete()];
     }
 
     /** AI işleri copies (input / output / context) are emptied after `ai_copy_days`; the row stays. */

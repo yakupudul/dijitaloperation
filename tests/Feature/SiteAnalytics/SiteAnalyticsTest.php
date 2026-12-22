@@ -1,0 +1,342 @@
+<?php
+
+namespace Tests\Feature\SiteAnalytics;
+
+use App\Livewire\Operator\Settings\SitePluginPage;
+use App\Livewire\Operator\Workspace\AdClicksSection;
+use App\Livewire\Operator\Workspace\BrandAnalyticsTab;
+use App\Mcp\Servers\MoxdopServer;
+use App\Mcp\Tools\ChannelData;
+use App\Models\AdClickAddress;
+use App\Models\Brand;
+use App\Models\CoreConnection;
+use App\Models\CoreConnectionCredential;
+use App\Models\DigitalAsset;
+use App\Models\ExternalWriteAction;
+use App\Models\SiteMeter;
+use App\Models\SiteVisit;
+use App\Models\SiteVisitStep;
+use App\Models\User;
+use App\Panel\Models\PanelChannel;
+use App\Services\Integrations\WordPress\WordPressConnectorPairingService;
+use App\Services\Retention\DataRetentionService;
+use App\Services\SiteAnalytics\ContactMatcher;
+use App\Services\SiteAnalytics\SiteAnalyticsReport;
+use App\Services\SiteAnalytics\SiteMeters;
+use App\Services\SiteAnalytics\TrafficSource;
+use App\Support\Roles;
+use Carbon\CarbonImmutable;
+use Database\Seeders\RoleAndPermissionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/**
+ * yakup 2026-12-22 ("yap."): the connector measures who reached the business from the site (WhatsApp, phone, form), the
+ * numbers stand in the panel and in the site's own MoxDOP menu, and the WhatsApp message is never touched.
+ */
+final class SiteAnalyticsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const string SECRET = 'analytics-test-secret-0123456789abcdefghijkl';
+
+    private const string INSTALLATION = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+
+    private const string PHONE_BROWSER = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
+
+    private Brand $brand;
+
+    private DigitalAsset $site;
+
+    private SiteMeter $meter;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->travelTo(CarbonImmutable::parse('2026-12-22 15:00:00', 'UTC'));
+        $this->brand = Brand::factory()->create(['name' => 'Örnek Klinik']);
+        $this->site = $this->website('example.com');
+        $this->meter = app(SiteMeters::class)->for($this->site);
+    }
+
+    public function test_a_visit_from_an_ad_that_ends_on_whatsapp_is_one_contact_with_its_way(): void
+    {
+        $this->ping('v1aaaaaaaaaaaa', 'sayfa', ['p' => '/implant/', 'n' => 'İmplant', 's' => ['r' => '', 'q' => ['gclid' => 'CjwK-1', 'gad_campaignid' => '777'], 'p' => '/implant/', 'm' => 'İmplant']]);
+        $this->travel(40)->seconds();
+        $this->ping('v1aaaaaaaaaaaa', 'sayfa', ['p' => '/iletisim/', 'n' => 'İletişim']);
+        $this->ping('v1aaaaaaaaaaaa', 'whatsapp', ['p' => '/iletisim/', 'x' => '905551112233']);
+        $this->ping('v1aaaaaaaaaaaa', 'whatsapp', ['p' => '/iletisim/', 'x' => '905551112233', 'g' => 1]);
+        $this->ping('v1aaaaaaaaaaaa', 'sure', ['t' => 55, 'h' => 1]);
+
+        $visit = SiteVisit::query()->sole();
+        $this->assertSame([TrafficSource::GOOGLE_ADS, '777', '/implant/', 'telefon', 2, 55], [$visit->source, $visit->campaign, $visit->entry_path, $visit->device, $visit->page_count, $visit->seconds]);
+        $this->assertSame(['whatsapp', SiteVisit::TAPPED, '905551112233'], [$visit->contact_kind, $visit->contact_status, $visit->contact_target]);
+        $this->assertSame(['CjwK-1', '203.0.113.9'], [$visit->click_id, $visit->ip], 'an ad click keeps its address and click id');
+        $this->assertTrue($visit->is_human);
+
+        $report = app(SiteAnalyticsReport::class)->for($this->site, 'ay');
+        $this->assertSame('on', $report['state']);
+        $this->assertSame([[21, 0, 0, 0, 1]], $report['people']);
+        $this->assertSame([[0, 0, 1]], $report['visits']);
+        $this->assertSame(['Google reklamı'], $report['sources']);
+        $this->assertSame([['İmplant', '/implant/']], $report['pages']);
+        $this->assertNull($report['before'], 'measurement began after the compared days');
+        $this->assertSame('WhatsApp\'a geçti', $report['recent'][0]['t']);
+        $this->assertSame(['Google reklamından geldi', 'İmplant sayfasını açtı', 'İletişim sayfasını açtı', 'WhatsApp\'a geçti'], array_column($report['recent'][0]['way'], 1));
+        $this->assertStringNotContainsString('203.0.113.9', (string) json_encode($report), 'the site owner sees this report too');
+        $this->assertStringNotContainsString('CjwK-1', (string) json_encode($report));
+    }
+
+    public function test_robots_strangers_and_ordinary_visitors_are_told_apart(): void
+    {
+        $this->ping('v2aaaaaaaaaaaa', 'sayfa', agent: 'Mozilla/5.0 (compatible; SemrushBot/7~bl)');
+        $this->ping('v2bbbbbbbbbbbb', 'sayfa', ['a' => 1]);
+        $this->ping('v2cccccccccccc', 'sayfa', origin: 'https://baska-site.com');
+        $this->ping('v2dddddddddddd', 'sayfa', key: str_repeat('z', 24));
+        $this->ping('kısa', 'sayfa');
+        $this->assertSame(0, SiteVisit::query()->count());
+
+        $this->ping('v2eeeeeeeeeeee', 'sayfa', ['a' => 1, 's' => ['q' => ['gclid' => 'bot-click']]]);
+        $this->ping('v2ffffffffffff', 'sayfa', ['s' => ['r' => 'https://www.google.com/']], origin: 'https://www.example.com');
+        $this->assertTrue(SiteVisit::query()->where('visit_key', 'v2eeeeeeeeeeee')->sole()->is_automated, 'a robot on a paid ad is kept as evidence');
+        $visit = SiteVisit::query()->where('visit_key', 'v2ffffffffffff')->sole();
+        $this->assertSame(['google', null, null], [$visit->source, $visit->ip, $visit->click_id], 'an ordinary visit has no address');
+        $this->assertSame([[0, 0, 1]], app(SiteAnalyticsReport::class)->for($this->site, 'gun')['visits'], 'the robot is not counted');
+    }
+
+    public function test_a_switched_off_site_is_not_measured(): void
+    {
+        app(SiteMeters::class)->switch($this->site, false);
+        $this->ping('v3aaaaaaaaaaaa', 'sayfa');
+        $this->assertSame(0, SiteVisit::query()->count());
+        $this->assertSame('off', app(SiteAnalyticsReport::class)->for($this->site, 'ay')['state']);
+    }
+
+    public function test_a_visitor_who_comes_back_directly_still_belongs_to_what_brought_them(): void
+    {
+        $this->ping('v4aaaaaaaaaaaa', 'sayfa', ['s' => ['r' => '', 'q' => [], 'o' => ['r' => '', 'q' => ['gclid' => 'old-click']]]]);
+        $visit = SiteVisit::query()->sole();
+        $this->assertTrue($visit->source_carried);
+        $this->assertSame([TrafficSource::GOOGLE_ADS, null, null], [$visit->source, $visit->click_id, $visit->ip], 'an old ad click is not counted as a new one');
+    }
+
+    public function test_a_new_chat_confirms_the_only_press_before_it_and_two_close_presses_stay_as_pressed(): void
+    {
+        $line = $this->line('+90 555 111 22 33');
+        $alone = $this->contact('v5aaaaaaaaaaaa', 'whatsapp', '-50 minutes', '905551112233');
+        $first = $this->contact('v5bbbbbbbbbbbb', 'whatsapp', '-20 minutes', '905551112233');
+        $second = $this->contact('v5cccccccccccc', 'whatsapp', '-19 minutes', '905551112233');
+        $elsewhere = $this->contact('v5dddddddddddd', 'whatsapp', '-48 minutes', '905559998877');
+        $this->message($line, 'chat-1', '-47 minutes');
+        $this->message($line, 'chat-2', '-15 minutes');
+        // An old customer who writes again is not a new contact.
+        $this->message($line, 'chat-3', '-2 days');
+        $this->message($line, 'chat-3', '-46 minutes');
+
+        $this->assertSame(1, app(ContactMatcher::class)->run((int) $this->brand->id));
+        $this->assertSame(SiteVisit::ARRIVED, $alone->fresh()->contact_status);
+        $this->assertSame([SiteVisit::TAPPED, SiteVisit::TAPPED, SiteVisit::TAPPED], [$first->fresh()->contact_status, $second->fresh()->contact_status, $elsewhere->fresh()->contact_status]);
+
+        $report = app(SiteAnalyticsReport::class)->for($this->site, 'gun');
+        $this->assertSame(['WhatsApp\'a geçti' => 3, 'Mesajı geldi' => 1], array_count_values(array_column($report['recent'], 't')));
+    }
+
+    public function test_repeating_ad_clicks_are_listed_with_a_reason_and_a_shared_line_is_left_alone(): void
+    {
+        foreach (range(1, 4) as $i) {
+            $this->adClick('198.51.100.7', 'rival', '-'.$i.' hours', false);
+        }
+        foreach (range(1, 6) as $i) {
+            $this->adClick('192.0.2.46', 'device-'.$i, '-'.$i.' days', true);
+        }
+        $this->adClick('192.0.2.99', 'once', '-1 hour', true);
+
+        $page = Livewire::actingAs($this->admin())->test(AdClicksSection::class, ['brandId' => $this->brand->id]);
+        $page->assertSee('198.51.100.7')->assertSee('Bir günde 4 tıklama, aynı cihaz, sayfada hareket yok')
+            ->assertSee('192.0.2.46')->assertSee('Mobil hat, birden çok kişi olabilir')->assertDontSee('192.0.2.99')
+            ->assertSet('selected', ['198.51.100.7'])->assertSee('1 adresi engelle');
+
+        $page->call('evidence')->assertFileDownloaded();
+        $csv = base64_decode((string) data_get($page->effects, 'download.content'));
+        $this->assertSame(5, substr_count($csv, "\n"));
+        $this->assertStringContainsString('198.51.100.7', $csv);
+        $this->assertStringNotContainsString('192.0.2.46', $csv);
+
+        $page->call('decide', AdClickAddress::BLOCK)->assertSee('1 adres engelleme listesine alındı')->assertSee('Engelleme listesinde');
+        $this->assertSame(['198.51.100.7' => AdClickAddress::BLOCK], AdClickAddress::query()->pluck('decision', 'ip')->all());
+        $this->assertSame(0, ExternalWriteAction::query()->count(), 'nothing is written to Google Ads');
+        $page->call('undo', '198.51.100.7');
+        $this->assertSame(0, AdClickAddress::query()->count());
+    }
+
+    public function test_the_connector_is_told_whether_and_where_to_report_and_reads_its_own_numbers(): void
+    {
+        $this->travelBack();
+        $told = $this->signed('/api/connectors/wordpress/commands', ['schema_version' => 1, 'installation_id' => self::INSTALLATION, 'plugin_version' => '1.39.0', 'take' => false, 'results' => [], 'site' => []])->assertOk();
+        $this->assertSame(['on' => true, 'url' => config('app.url').'/api/site/'.$this->meter->public_key, 'rules' => []], $told->json('data.measurement'));
+
+        $this->ping('v7aaaaaaaaaaaa', 'arama');
+        $report = $this->signed('/api/connectors/wordpress/analytics', ['period' => 'gun', 'plugin_version' => '1.39.0'])->assertOk();
+        $this->assertSame('gun', $report->json('data.report.period'));
+        $this->assertSame(1, $report->json('data.report.people.0.4'));
+        $this->assertNotSame('', (string) $report->json('meta.signature'));
+
+        $this->postJson('/api/connectors/wordpress/analytics', ['period' => 'gun'])->assertStatus(401);
+    }
+
+    public function test_addresses_leave_after_sixty_days_and_the_way_after_its_own_time(): void
+    {
+        $this->adClick('198.51.100.7', 'rival', '-61 days', false);
+        $this->adClick('198.51.100.8', 'rival', '-10 days', false);
+        $old = $this->contact('v8aaaaaaaaaaaa', 'arama', '-200 days');
+        SiteVisitStep::query()->create(['site_visit_id' => $old->id, 'kind' => 'arama', 'path' => '/', 'happened_at' => now()->subDays(200)]);
+        app(DataRetentionService::class)->runDaily();
+
+        $this->assertSame(['198.51.100.8'], SiteVisit::query()->whereNotNull('ip')->pluck('ip')->all());
+        $this->assertSame(3, SiteVisit::query()->count(), 'the counts stay');
+        $this->assertSame(0, SiteVisitStep::query()->count());
+    }
+
+    public function test_the_brand_tab_shows_its_sites_and_their_numbers_only(): void
+    {
+        $this->website('ikinci-ornek.com');
+        $other = Brand::factory()->create();
+        $this->actingAs($this->admin());
+
+        $this->get(route('operator.brand', ['brand' => $this->brand->id, 'tab' => 'analiz']))->assertOk()
+            ->assertSee('data-analiz="'.route('operator.brand.analytics', ['brand' => $this->brand->id, 'site' => $this->site->id]).'?donem="', false)->assertSee('ikinci-ornek.com');
+        $this->getJson(route('operator.brand.analytics', ['brand' => $this->brand->id, 'site' => $this->site->id, 'donem' => 'hafta']))->assertOk()->assertJsonPath('period', 'hafta');
+        $this->getJson(route('operator.brand.analytics', ['brand' => $other->id, 'site' => $this->site->id]))->assertNotFound();
+
+        CoreConnection::query()->update(['config' => ['pairing_state' => WordPressConnectorPairingService::PAIRED, 'plugin_version' => '1.38.2', 'installation_id' => self::INSTALLATION]]);
+        Livewire::test(BrandAnalyticsTab::class, ['brandId' => $this->brand->id])->assertSee('Sitedeki eklenti 1.38.2')->assertSee('Site eklentisini aç');
+    }
+
+    public function test_the_plugin_page_sends_the_version_and_switches_the_measurement(): void
+    {
+        Queue::fake();
+        $old = $this->website('eski-ornek.com', '1.38.2');
+        $demo = $this->website('demo.kralsoftware.com');
+        $page = Livewire::actingAs($this->admin())->test(SitePluginPage::class)
+            ->assertSee('1 siteyi güncelle')->assertSee('2 / 3 site')->assertSee('eski-ornek.com')->assertSee('Demo siteler');
+        $this->assertFalse(app(SiteMeters::class)->for($demo)->is_enabled, 'our own copies are not measured');
+
+        $page->call('sendAll')->assertSee('Güncelleniyor');
+        $this->assertSame([$old->id], ExternalWriteAction::query()->where('action', ExternalWriteAction::ACTION_CONNECTOR_UPDATE)->pluck('digital_asset_id')->all());
+        ExternalWriteAction::query()->update(['status' => 'failed', 'error' => 'Site yanıt vermedi']);
+        $page->call('$refresh')->assertSee('Güncellenemedi')->assertSee('Site yanıt vermedi');
+
+        $page->call('toggle', $this->site->id)->assertSee('Güncel, ölçüm kapalı');
+        $this->assertFalse($this->meter->fresh()->is_enabled);
+
+        $this->actingAs(User::factory()->create(['is_active' => true]))->get(route('operator.settings.site-plugin'))->assertForbidden();
+    }
+
+    public function test_the_plugin_never_touches_links_or_messages_and_leaves_editors_out(): void
+    {
+        $root = base_path('connectors/wordpress/moxdop-connector');
+        $script = (string) file_get_contents($root.'/assets/visits.js');
+        $class = (string) file_get_contents($root.'/includes/class-moxdop-connector-analytics.php');
+
+        $this->assertStringContainsString('/*settings*/{}', $script);
+        $this->assertDoesNotMatchRegularExpression('/setAttribute|\.href\s*=[^=]|\btext=|preventDefault|innerHTML|document\.cookie/', $script);
+        $this->assertStringNotContainsStringIgnoringCase('moxdop', $script, 'the page of the site does not name the agency tool');
+        $this->assertStringContainsString("current_user_can('edit_posts')", $class);
+        $this->assertStringContainsString('hash_equals($expected', $class);
+        foreach (['analiz.js', 'analiz.css', 'visits.js'] as $file) {
+            $this->assertFileExists($root.'/assets/'.$file);
+        }
+    }
+
+    public function test_a_co_worker_reads_the_counts_without_any_visitor(): void
+    {
+        $this->contact('c1aaaaaaaaaaaa', 'whatsapp', '-1 hour', '905551112233');
+        $this->contact('c2aaaaaaaaaaaa', 'arama', '-1 day', null);
+        $this->adClick('203.0.113.9', 'device-1', '-2 hours', true);
+
+        MoxdopServer::tool(ChannelData::class, ['brand_id' => $this->brand->id, 'dataset' => 'site.sources'])->assertOk()
+            ->assertSee('"source":"google","visits":2,"people":2,"whatsapp":1,"arama":1,"form":0,"arrived":0')->assertSee('"source":"google_ads","visits":1,"people":0')
+            ->assertDontSee('203.0.113.9')->assertDontSee('905551112233');
+        MoxdopServer::tool(ChannelData::class, ['brand_id' => $this->brand->id, 'dataset' => 'site.days'])->assertOk()->assertSee('"day":"2026-12-22","visits":2')->assertSee('"day":"2026-12-21","visits":1');
+        MoxdopServer::tool(ChannelData::class, ['brand_id' => Brand::factory()->create()->id, 'dataset' => 'site.days'])->assertOk()->assertSee('"rows":[]');
+    }
+
+    private function website(string $domain, string $version = '1.39.0'): DigitalAsset
+    {
+        $site = DigitalAsset::factory()->create(['brand_id' => $this->brand->id, 'type' => 'website', 'cms' => 'wordpress', 'name' => $domain, 'domain' => $domain, 'primary_url' => 'https://'.$domain.'/']);
+        $connection = CoreConnection::factory()->create([
+            'digital_asset_id' => $site->id, 'type' => WordPressConnectorPairingService::CONNECTION_TYPE, 'enabled' => true,
+            'config' => ['pairing_state' => WordPressConnectorPairingService::PAIRED, 'plugin_version' => $version, 'installation_id' => self::INSTALLATION],
+        ]);
+        CoreConnectionCredential::factory()->create(['connection_id' => $connection->id, 'encrypted_payload' => ['client_id' => 'client-'.$domain, 'shared_secret' => self::SECRET]]);
+
+        return $site;
+    }
+
+    private function admin(): User
+    {
+        $this->seed(RoleAndPermissionSeeder::class);
+
+        return tap(User::factory()->create(['is_active' => true]), fn (User $user) => $user->assignRole(Roles::ADMIN));
+    }
+
+    /** @param  array<string, mixed>  $extra */
+    private function ping(string $visit, string $event, array $extra = [], string $agent = self::PHONE_BROWSER, string $origin = 'https://example.com', ?string $key = null): void
+    {
+        $this->call('POST', '/api/site/'.($key ?? $this->meter->public_key), [], [], [], [
+            'CONTENT_TYPE' => 'text/plain;charset=UTF-8', 'HTTP_ORIGIN' => $origin, 'HTTP_USER_AGENT' => $agent, 'REMOTE_ADDR' => '203.0.113.9',
+        ], (string) json_encode($extra + ['v' => $visit, 'e' => $event, 'p' => '/', 'n' => 'Ana sayfa', 'w' => 390, 's' => ['r' => '', 'q' => [], 'p' => '/', 'm' => 'Ana sayfa']]))->assertNoContent();
+    }
+
+    private function contact(string $key, string $kind, string $when, ?string $target = null): SiteVisit
+    {
+        $at = CarbonImmutable::now()->modify($when);
+
+        return SiteVisit::query()->create(['digital_asset_id' => $this->site->id, 'visit_key' => $key, 'source' => 'google', 'entry_path' => '/', 'device' => 'telefon', 'contact_kind' => $kind,
+            'contact_status' => SiteVisit::TAPPED, 'contact_target' => $target, 'contacted_at' => $at, 'started_at' => $at, 'last_at' => $at]);
+    }
+
+    private function adClick(string $ip, string $device, string $when, bool $human): void
+    {
+        $at = CarbonImmutable::now()->modify($when);
+        SiteVisit::query()->create(['digital_asset_id' => $this->site->id, 'visit_key' => Str::lower(Str::random(20)), 'source' => 'google_ads', 'entry_path' => '/', 'device' => 'telefon', 'ad_network' => 'google',
+            'click_id' => Str::random(20), 'ip' => $ip, 'device_key' => $device, 'is_human' => $human, 'seconds' => 2, 'started_at' => $at, 'last_at' => $at]);
+    }
+
+    private function line(string $label): PanelChannel
+    {
+        $id = DB::table('panel_channels')->insertGetId(['brand_id' => $this->brand->id, 'channel' => 'whatsapp', 'status' => 'connected', 'external_id' => '1', 'label' => $label, 'created_at' => now(), 'updated_at' => now()]);
+
+        return PanelChannel::withoutGlobalScopes()->findOrFail($id);
+    }
+
+    private function message(PanelChannel $line, string $chat, string $when): void
+    {
+        $at = CarbonImmutable::now()->modify($when);
+        $values = ['brand_id' => $this->brand->id, 'channel' => 'whatsapp', 'contact_key' => $chat];
+        DB::table('panel_conversations')->updateOrInsert($values, ['last_message_at' => $at, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('panel_messages')->insert(['brand_id' => $this->brand->id, 'conversation_id' => DB::table('panel_conversations')->where($values)->value('id'), 'external_id' => $chat.$when, 'outgoing' => false,
+            'sent_at' => $at, 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    /** @param  array<string, mixed>  $payload */
+    private function signed(string $path, array $payload): TestResponse
+    {
+        Cache::flush();
+        $body = json_encode($payload, JSON_THROW_ON_ERROR);
+        $timestamp = (string) time();
+        $nonce = (string) Str::uuid();
+        $signature = hash_hmac('sha256', implode("\n", ['POST', $path, '', $timestamp, $nonce, hash('sha256', $body)]), self::SECRET);
+
+        return $this->call('POST', $path, [], [], [], [
+            'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json', 'HTTP_X_MOXDOP_INSTALLATION' => self::INSTALLATION, 'HTTP_X_MOXDOP_CLIENT' => 'client-example.com',
+            'HTTP_X_MOXDOP_TIMESTAMP' => $timestamp, 'HTTP_X_MOXDOP_NONCE' => $nonce, 'HTTP_X_MOXDOP_SIGNATURE' => $signature,
+        ], $body);
+    }
+}

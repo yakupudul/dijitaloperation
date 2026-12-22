@@ -144,7 +144,7 @@ class PanelDesignFreezeTest extends TestCase
         $this->assertStringContainsString('data-brand-settings-link', $html);
         $this->assertStringNotContainsString('data-brand-more', $html);
         preg_match_all('/role="tab" wire:click="setTab\\(\'([^\']+)\'\\)"/', $html, $matches);
-        $this->assertSame(['ozet', 'panel', 'talepler', 'rapor', 'finans', 'dosyalar', 'varliklar', 'karne', 'strateji', 'dosya', 'ayarlar'], $matches[1] ?? [], 'the brand page tab row');
+        $this->assertSame(['ozet', 'analiz', 'panel', 'talepler', 'rapor', 'finans', 'dosyalar', 'varliklar', 'karne', 'strateji', 'dosya', 'ayarlar'], $matches[1] ?? [], 'the brand page tab row');
         $this->assertStringNotContainsString('Domain (legacy)', $html);
         $this->assertStringNotContainsString('Hosting (legacy)', $html);
     }

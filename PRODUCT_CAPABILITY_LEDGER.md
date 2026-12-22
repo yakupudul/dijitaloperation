@@ -1,5 +1,17 @@
 # PRODUCT_CAPABILITY_LEDGER
 
+## 2026-12-22 — Site ölçümü: siteden kim, nereden geldi, nasıl ulaştı (Connector 1.39.0)
+
+- **Neden (yakup):** "bu verileri zaten kendimiz ölçmek istiyoruz"; Analytics'te temas olayları site site farklı ve gerçek mesajı göstermiyor. Bütün siteler eklenti güncellemesiyle alır, sonuç sitenin MoxDOP alanında da görünür.
+- **Eklenti 1.39.0:** `class-moxdop-connector-analytics.php` + `assets/visits.js` (sayfa içi küçük betik). Sayfa, WhatsApp, arama, form, yol tarifi ve e-posta basışını doğrudan app.moximu.com'a bildirir; sitenin sunucusuna yük bindirmez, önbellekteki sayfalar da ölçülür. Bağlantı ve mesaj metni değişmez. Siteyi düzenleyenlerin tarayıcısı ve robotlar sayılmaz. Contact Form 7, Elementor, WPForms, Fluent, Forminator, Gravity, Formidable formları yalnız gerçekten gidince sayılır. Aç/kapat ve ek olay kuralları komut cevabındaki `measurement` ile gelir, yeni eklenti sürümü gerekmez.
+- **Alış:** `POST /api/site/{key}` (`SiteVisitController`, `VisitRecorder`); yalnız sitenin kendi adresinden gelen kabul edilir. Tablolar `site_meters`, `site_visits`, `site_visit_steps`, `ad_click_addresses` (migration `2027_03_06_091400`).
+- **Mesajla eşleştirme:** `ContactMatcher` yalnız zamana bakar (WhatsApp 15 dk, form 5 dk); iki basış birbirine yakınsa ayırt edilemez, "WhatsApp'a geçti" olarak kalır. Mesajın içeriği ve kişi okunmaz, bağlanmaz.
+- **Ekran:** marka sayfası `?tab=analiz` ve WordPress › MoxDOP › Analiz aynı çizimi kullanır (`assets/analiz.js`, `analiz.css`): kişi sayısı, günlük grafik, nereden geldi / neye baktı / nasıl ulaştı akışı (dokununca süzer), son temasların yolu, sayfa başına oran. Yalnız panelde: "Reklam tıklamaları" (tekrar tıklayan adresler, Google'a itiraz dosyası CSV, engelleme listesi; Google Ads'e yazmaz).
+- **Dağıtım:** Sistem › Bağlantılar › Site eklentisi (`/settings/site-plugin`, Admin): toplu ve tek tek güncelleme, durum, ölçüm anahtarı; demo siteler güncellenir ama ölçülmez. `ConnectorRollout` Web siteleri ekranıyla ortak.
+- **Saklama:** reklam tıklamasının IP ve tıklama numarası 60 gün, adımlar 190 gün, ziyaret 25 ay (`config/moxdop-site-analytics.php`, `data-retention`).
+- **MCP:** `channel-data` → `site.days` / `site.sources` / `site.pages` (yalnız sayılar; kişi, IP, tıklama numarası çıkmaz).
+- **Durum:** CODED, TESTED (PHPUnit `tests/Feature/SiteAnalytics/SiteAnalyticsTest.php`; gerçek WordPress kurulumunda tarayıcıyla denendi). Canlıda ilk site güncellendikten sonra doğrulanacak.
+
 ## 2026-11-13 — WhatsApp konuşmaları: bütün kaynaklarda mesaj içinde arama, Claude için okuma aracı
 
 - **Neden (yakup):** konuşmalar şimdiye kadar Excel dışa aktarımıyla Claude'a geliyordu; Claude'un "hangi müşteri fatura istemiyorum dedi" gibi soruları MCP üzerinden cevaplayabilmesi istendi.

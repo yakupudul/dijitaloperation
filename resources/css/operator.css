@@ -11,6 +11,8 @@
  * secondary text, near-black main button (orange only in the logo), status as a dot with plain text.
  */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600&display=swap') layer(base);
+/* Marka › Analiz and Sistem › Site eklentisi: the screen the connector also shows in the site's own admin. */
+@import '../../connectors/wordpress/moxdop-connector/assets/analiz.css';
 @import 'tailwindcss';
 
 @source '../views/operator/**/*.blade.php';

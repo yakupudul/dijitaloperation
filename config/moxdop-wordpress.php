@@ -1,7 +1,9 @@
 <?php
 
 return [
-    'connector_version' => '1.38.2',
+    'connector_version' => '1.39.0',
+    // 1.39.0 (yakup 2026-12-22): own visit and contact measurement, "Analiz" tab in the site's MoxDOP menu.
+    'analytics_min_plugin_version' => '1.39.0',
     // 1.38.2 (yakup 2026-12-15): plugin list description cut to one short sentence.
     // 1.38.1 (yakup 2026-11-18): Akıllı tarih warns only for a real amount or offer, not for the words fiyat / kampanya.
     // 1.38.0 (yakup 2026-11-18): apply_setup "seopress" and the SEOPress site map index date fix.

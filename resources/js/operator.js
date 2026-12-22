@@ -10,6 +10,16 @@ import './maps/ga4-world-map';
 import { bindSortableTables } from './sortable-tables';
 import './site-screen';
 
+// Marka › Analiz: the screen's script is the one the connector ships to the sites, loaded when the tab is opened.
+function loadAnaliz() {
+    if (document.querySelector('[data-analiz]')) {
+        import('../../connectors/wordpress/moxdop-connector/assets/analiz.js').then(() => window.siteAnaliz());
+    }
+}
+document.addEventListener('analiz:open', loadAnaliz);
+document.addEventListener('livewire:navigated', loadAnaliz);
+loadAnaliz();
+
 // ApexCharts (~500 KB) and flatpickr load only on a page that has a chart or a date range (2026-10-21: they were in
 // every page's bundle, the login page included).
 let ApexCharts = null;
