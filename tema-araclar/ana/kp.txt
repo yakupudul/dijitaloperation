@@ -1,0 +1,7 @@
+        <ul class="kp-ul">
+          <li><a href="{$h}/konya-cocuk-ergen-psikologu/">Konya çocuk psikoloğu</a><span>Okul, öfke, uyku, dikkat ve davranış sorunları</span></li>
+          <li><a href="{$h}/konya-ergen-psikologu/">Konya ergen psikoloğu</a><span>Sınav kaygısı, ekran, içe kapanma, aileyle iletişim</span></li>
+          <li><a href="{$h}/konya-cift-terapisi/">Konya çift terapisi</a><span>Tekrar eden kavgalar, güven sorunu, uzaklaşma</span></li>
+          <li><a href="{$h}/depresyon-terapisi/">Konya depresyon terapisi</a><span>İsteksizlik, mutsuzluk, yorgunluk</span></li>
+        </ul>
+        <p>Bunların yanında <a href="{$h}/bireysel-terapi/">bireysel terapi</a>, <a href="{$h}/konya-aile-danismanligi/">aile danışmanlığı</a>, <a href="{$h}/konya-cinsel-terapi/">cinsel terapi</a> ve <a href="{$h}/online-terapi/">online terapi</a> de yapıyorum. İlk görüşmede ne yaşadığınızı dinliyor, size uygun yolu birlikte belirliyoruz.</p>

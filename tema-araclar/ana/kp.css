@@ -1,0 +1,1 @@
+.kp-ul{list-style:none;margin:14px 0 0;padding:0}.kp-ul li{display:grid;grid-template-columns:230px 1fr;gap:20px;padding:9px 0}.kp-ul a{font-weight:600}@media (max-width:760px){.kp-ul li{grid-template-columns:1fr;gap:2px}}
