@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Services\SiteAnalytics\TrafficSource;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -51,15 +50,16 @@ class SiteVisit extends Model
     }
 
     /**
-     * The visits every screen counts. Robots with a real browser open page after page without a source and never move
-     * a finger or the mouse, so a direct visit counts once somebody touched the page or reached the business.
+     * The visits every screen counts. Robots with a real browser open page after page, some with Google written as
+     * their source, and never move a finger or the mouse: a visit counts once somebody touched the page or reached the
+     * business. A paid click counts as it is, because it was paid for.
      *
      * @param  list<int>  $siteIds
      */
     public static function counted(array $siteIds): Builder
     {
         return self::query()->toBase()->whereIn('digital_asset_id', $siteIds)->where('is_automated', false)
-            ->where(fn (Builder $visit): Builder => $visit->where('is_human', true)->orWhere('source', '!=', TrafficSource::DIRECT)->orWhereNotNull('contact_kind'));
+            ->where(fn (Builder $visit): Builder => $visit->where('is_human', true)->orWhereNotNull('ad_network')->orWhereNotNull('contact_kind'));
     }
 
     public function site(): BelongsTo

@@ -109,13 +109,15 @@ final class SiteAnalyticsTest extends TestCase
         $this->assertTrue(SiteVisit::query()->where('visit_key', 'v2eeeeeeeeeeee')->sole()->is_automated, 'a robot on a paid ad is kept as evidence');
         $visit = SiteVisit::query()->where('visit_key', 'v2ffffffffffff')->sole();
         $this->assertSame(['google', null, null], [$visit->source, $visit->ip, $visit->click_id], 'an ordinary visit has no address');
+        $this->assertSame([], app(SiteAnalyticsReport::class)->for($this->site, 'gun')['visits'], 'nobody touched the page yet');
+        $this->ping('v2ffffffffffff', 'sure', ['t' => 20, 'h' => 1], origin: 'https://www.example.com');
         $this->assertSame([[0, 0, 1]], app(SiteAnalyticsReport::class)->for($this->site, 'gun')['visits'], 'the robot is not counted');
 
-        // A robot with a real browser: no source, a new visitor on every page, nothing touched.
+        // A robot with a real browser: a new visitor on every page, nothing touched.
         $this->ping('v2gggggggggggg', 'sayfa', ['p' => '/kist/']);
         $this->ping('v2gggggggggggg', 'sure', ['t' => 12, 'h' => 0]);
-        $this->assertSame([[0, 0, 1]], app(SiteAnalyticsReport::class)->for($this->site, 'gun')['visits'], 'a direct visit nobody touched is not counted');
-        MoxdopServer::tool(ChannelData::class, ['brand_id' => $this->brand->id, 'dataset' => 'site.sources'])->assertOk()->assertSee('"untouched_direct_left_out":1')->assertDontSee('dogrudan');
+        $this->assertSame([[0, 0, 1]], app(SiteAnalyticsReport::class)->for($this->site, 'gun')['visits'], 'a visit nobody touched is not counted');
+        MoxdopServer::tool(ChannelData::class, ['brand_id' => $this->brand->id, 'dataset' => 'site.sources'])->assertOk()->assertSee('"untouched_left_out":1')->assertDontSee('dogrudan');
         $this->ping('v2gggggggggggg', 'sure', ['t' => 3, 'h' => 1]);
         $this->assertCount(2, app(SiteAnalyticsReport::class)->for($this->site, 'gun')['visits'], 'a person who typed the address is');
     }

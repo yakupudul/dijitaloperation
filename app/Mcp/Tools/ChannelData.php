@@ -242,7 +242,7 @@ class ChannelData extends Tool
             'from' => $from->toDateString(),
             'sites' => $sites->map(fn (DigitalAsset $site): array => ['id' => $site->id, 'site' => $site->domain ?: $site->name, 'on' => (bool) $meters->get($site->id)?->is_enabled,
                 'first_visit_at' => $meters->get($site->id)?->first_visit_at?->toIso8601String(), 'last_visit_at' => $meters->get($site->id)?->last_visit_at?->toIso8601String()])->all(),
-            'untouched_direct_left_out' => $everything - $counted->count(),
+            'untouched_left_out' => $everything - $counted->count(),
             'rows' => $rows->take((int) ($validated['limit'] ?? 50))->values()->all(),
         ]);
     }
