@@ -3,7 +3,7 @@ Contributors: moxdop
 Tags: moxdop, website, inventory, seo
 Requires at least: 6.2
 Requires PHP: 7.4
-Stable tag: 1.39.0
+Stable tag: 1.40.0
 License: GPLv2 or later
 
 Siteyi MoxDOP'a bağlar; içerik, SEO ve bakım işleri panelden yönetilir.
@@ -88,6 +88,9 @@ Daily inventory reconciliation complements activity delivery.
 Every remote action is written to the site's MoxDOP management log.
 
 == Changelog ==
+
+= 1.40.0 =
+* Analiz: a second view, Ziyaretler. How many visits, how long they stayed, how many left after one page, from which source, campaign and device, which pages were read, on which day and hour, and how many had been here before.
 
 = 1.39.0 =
 * Analiz: the site measures its own visits and contacts (WhatsApp, phone, form) and the MoxDOP menu shows who reached the business, from where, over which page and how. A small script on the page reports straight to MoxDOP, so the hosting carries no load and cached pages are measured too. Bots and people who edit the site are not counted. Links and WhatsApp messages are never changed. MoxDOP switches it on and off per site.

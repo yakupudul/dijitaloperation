@@ -154,6 +154,51 @@ final class SiteAnalyticsTest extends TestCase
         $this->assertSame($rows + 3, SiteVisit::query()->count(), 'the crowd has left, visits are written again');
     }
 
+    public function test_the_visits_side_tells_time_pages_hours_devices_campaigns_and_who_came_before(): void
+    {
+        // An advert visit on a phone: two pages, the second read longer, then WhatsApp.
+        $ad = ['p' => '/implant/', 'n' => 'İmplant', 's' => ['r' => '', 'q' => ['gclid' => 'CjwK-2', 'gad_campaignid' => '777'], 'p' => '/implant/', 'm' => 'İmplant', 'b' => 1]];
+        $this->ping('v9aaaaaaaaaaaa', 'sayfa', $ad);
+        $this->ping('v9aaaaaaaaaaaa', 'sure', ['p' => '/implant/', 't' => 30, 'h' => 1]);
+        $this->travel(40)->seconds();
+        $this->ping('v9aaaaaaaaaaaa', 'sayfa', ['p' => '/iletisim/', 'n' => 'İletişim']);
+        $this->ping('v9aaaaaaaaaaaa', 'sure', ['p' => '/iletisim/', 't' => 60, 'h' => 1]);
+        $this->ping('v9aaaaaaaaaaaa', 'sure', ['p' => '/iletisim/', 't' => 9000]); // left open: an hour at most, half an hour in an average
+        $this->ping('v9aaaaaaaaaaaa', 'whatsapp', ['p' => '/iletisim/']);
+        // A first visit from Google on a computer that leaves after one page, two hours later.
+        $this->travel(2)->hours();
+        $this->ping('v9bbbbbbbbbbbb', 'sayfa', ['p' => '/implant/', 'n' => 'İmplant', 's' => ['r' => 'https://www.google.com/', 'q' => [], 'p' => '/implant/', 'm' => 'İmplant', 'b' => 0]], 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36');
+        $this->ping('v9bbbbbbbbbbbb', 'sure', ['p' => '/implant/', 't' => 10, 'h' => 1]);
+        // A site on the older plugin does not say whether the visitor came before, and a robot stays out of everything.
+        $this->ping('v9cccccccccccc', 'sayfa', ['s' => ['r' => 'https://www.google.com/']]);
+        $this->ping('v9cccccccccccc', 'sure', ['t' => 5, 'h' => 1]);
+        $this->ping('v9dddddddddddd', 'sayfa', ['p' => '/robot/']);
+
+        $report = app(SiteAnalyticsReport::class)->for($this->site, 'gun');
+        $traffic = $report['traffic'];
+        [$ads, $google] = [array_search(TrafficSource::name(TrafficSource::GOOGLE_ADS), $report['sources'], true), array_search(TrafficSource::name('google'), $report['sources'], true)];
+        $this->assertIsInt($ads);
+        $this->assertIsInt($google);
+        $this->assertSame([[18, $ads, 1, 1800, 2, 0, 1], [20, $google, 2, 15, 2, 2, 0]], $traffic['rows'], 'hour, source, visits, seconds, pages, left after one page, reached');
+        $this->assertSame([[$ads, 1, 18, 1, 1], [$google, 1, 20, 2, 0]], $traffic['hours'], 'Tuesday, in Turkey time');
+        $this->assertSame([[$ads, 0, 1, 1800, 1], [$google, 1, 1, 10, 0], [$google, 0, 1, 5, 0]], $traffic['devices']);
+        $this->assertSame([[$ads, 1, 1], [$google, 1, 0]], $traffic['again'], 'the third visit did not say');
+        $this->assertSame([['Adı bilinmeyen kampanya (777)', $ads, 1, 1800, 1]], $traffic['campaigns']);
+        $this->assertNull($traffic['before'], 'nothing was measured the day before');
+
+        $this->assertSame(['/implant/', '/', '/iletisim/'], array_column($traffic['pages'], 1), 'the page of the robot is not there');
+        $views = collect($traffic['views'])->sortBy(fn (array $row): string => $row[0].'.'.$row[1])->values()->all();
+        $this->assertContains([0, $ads, 1, 30, 1], $views);
+        $this->assertContains([0, $google, 1, 10, 1], $views);
+        $this->assertContains([2, $ads, 1, 1800, 1], $views);
+        $this->assertStringNotContainsString('CjwK-2', (string) json_encode($report));
+
+        $this->meter->fresh()->forceFill(['first_visit_at' => now()->subDays(5)])->save();
+        $this->travel(1)->days();
+        $before = app(SiteAnalyticsReport::class)->for($this->site, 'gun')['traffic']['before'];
+        $this->assertEqualsCanonicalizing([1, 2], array_column($before, 1), 'the same hours of yesterday, by source');
+    }
+
     public function test_a_switched_off_site_is_not_measured(): void
     {
         app(SiteMeters::class)->switch($this->site, false);
@@ -291,6 +336,7 @@ final class SiteAnalyticsTest extends TestCase
         $this->assertStringContainsString('/*settings*/{}', $script);
         $this->assertDoesNotMatchRegularExpression('/setAttribute|\.href\s*=[^=]|\btext=|preventDefault|innerHTML|document\.cookie/', $script);
         $this->assertStringNotContainsStringIgnoringCase('moxdop', $script, 'the page of the site does not name the agency tool');
+        $this->assertStringContainsString('from.b = old && old.i ? 1 : 0', $script, 'a browser that was here before says so');
         $this->assertStringContainsString("current_user_can('edit_posts')", $class);
         $this->assertStringContainsString('hash_equals($expected', $class);
         foreach (['analiz.js', 'analiz.css', 'visits.js'] as $file) {
@@ -311,7 +357,7 @@ final class SiteAnalyticsTest extends TestCase
         MoxdopServer::tool(ChannelData::class, ['brand_id' => Brand::factory()->create()->id, 'dataset' => 'site.days'])->assertOk()->assertSee('"rows":[]');
     }
 
-    private function website(string $domain, string $version = '1.39.0'): DigitalAsset
+    private function website(string $domain, string $version = '1.40.0'): DigitalAsset
     {
         $site = DigitalAsset::factory()->create(['brand_id' => $this->brand->id, 'type' => 'website', 'cms' => 'wordpress', 'name' => $domain, 'domain' => $domain, 'primary_url' => 'https://'.$domain.'/']);
         $connection = CoreConnection::factory()->create([

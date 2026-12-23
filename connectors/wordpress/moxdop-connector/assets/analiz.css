@@ -23,6 +23,10 @@
 .anz .anz-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:0 15px;border-radius:9px;border:1px solid var(--line);font-weight:500;color:var(--ink);background:var(--bg)}
 .anz .anz-btn:hover{background:var(--soft)}
 
+.anz .anz-tabs{display:flex;gap:26px;margin-top:20px;border-bottom:1px solid var(--line)}
+.anz .anz-tabs button{padding:9px 0 10px;margin-bottom:-1px;border-bottom:2px solid transparent;border-radius:0;font-size:16px;font-weight:500;color:var(--muted)}
+.anz .anz-tabs button:hover{color:var(--ink)}
+.anz .anz-tabs button[aria-pressed=true]{color:var(--ink);font-weight:600;border-color:var(--teal)}
 .anz .anz-lead{display:grid;grid-template-columns:minmax(250px,320px) minmax(0,1fr);gap:20px 56px;margin-top:28px;align-items:stretch}
 .anz .anz-big{font-size:60px;line-height:1;font-weight:600;letter-spacing:-.045em;color:var(--ink);font-variant-numeric:tabular-nums}
 .anz .anz-what{font-size:18px;font-weight:500;color:var(--ink);margin-top:8px}
@@ -34,6 +38,10 @@
 .anz .anz-kinds svg{color:var(--muted)}
 .anz .anz-kinds b{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums}
 .anz .anz-kinds button:hover svg,.anz .anz-kinds [aria-pressed=true] svg,.anz .anz-kinds [aria-pressed=true]{color:var(--teal)}
+.anz .anz-facts{margin:18px 0 0;border-top:1px solid var(--line)}
+.anz .anz-facts div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.anz .anz-facts dt{margin:0;font-weight:500;color:var(--ink)}
+.anz .anz-facts dd{margin:0;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
 .anz .anz-rate{margin-top:14px;color:var(--muted)}
 .anz .anz-rate b{color:var(--ink);font-weight:600}
 .anz .anz-chart{position:relative;min-height:280px}
@@ -110,6 +118,21 @@
 .anz .anz-meter em{font-style:normal;min-width:44px;white-space:nowrap}
 .anz .anz-tag{display:inline-block;background:var(--yellow);color:#15181c;font-size:13px;font-weight:600;border-radius:6px;padding:1px 8px;white-space:nowrap}
 .anz .anz-lab{display:none}
+.anz table.anz-vis td.anz-n,.anz table.anz-vis th.anz-n{width:1%;white-space:nowrap}
+.anz table.anz-vis .anz-meter span{width:140px}
+
+.anz .anz-heat{position:relative}
+.anz .anz-hg{display:grid;grid-template-columns:96px repeat(24,minmax(0,1fr));gap:2px;align-items:center}
+.anz .anz-hh{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.anz .anz-hd{font-size:14px;color:var(--text)}
+.anz .anz-hd em{display:none;font-style:normal}
+.anz .anz-hg b{display:block;height:28px;background:var(--soft);border-radius:4px;overflow:hidden}
+.anz .anz-hg b:hover{outline:2px solid var(--teal);outline-offset:0}
+.anz .anz-heat i{display:block;height:100%;background:var(--teal)}
+.anz .anz-key{display:flex;align-items:center;gap:4px;margin-top:12px;font-size:13px;color:var(--muted);justify-content:flex-end}
+.anz .anz-key span{width:18px;height:12px;border-radius:3px;overflow:hidden;background:var(--soft)}
+.anz .anz-key span:first-of-type{margin-left:5px}
+.anz .anz-key span:last-of-type{margin-right:5px}
 
 @media(max-width:1180px){
   .anz .anz-ct{grid-template-columns:96px 130px 150px minmax(0,1fr) 20px}
@@ -141,6 +164,12 @@
   .anz table.anz-stk .anz-meter{justify-content:flex-start}
   .anz table.anz-stk .anz-meter span{flex:1;width:auto}
   .anz table.anz-stk .anz-meter em{text-align:right}
+  .anz table.anz-vis td.anz-n{width:auto}
+  .anz .anz-hg{grid-template-columns:34px repeat(24,minmax(0,1fr));gap:1px}
+  .anz .anz-hd{font-size:13px}
+  .anz .anz-hd span{display:none}
+  .anz .anz-hd em{display:inline}
+  .anz .anz-hg b{height:24px;border-radius:2px}
 }
 @media(prefers-reduced-motion:reduce){.anz *{transition:none!important}}
 /* Used only by the panel's own tables around the screen. */

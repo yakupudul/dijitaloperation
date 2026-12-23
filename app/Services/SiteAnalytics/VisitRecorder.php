@@ -48,7 +48,11 @@ final class VisitRecorder
         }
         $now = CarbonImmutable::now();
         if ($kind === 'sure') {
-            $visit->forceFill(['seconds' => min(86400, $visit->seconds + max(0, min(3600, (int) ($ping['t'] ?? 0)))), 'is_human' => $visit->is_human || ! empty($ping['h']), 'last_at' => $now])->save();
+            $spent = max(0, min(3600, (int) ($ping['t'] ?? 0)));
+            if ($spent > 0) {
+                $visit->steps()->reorder('id', 'desc')->where('kind', SiteVisitStep::PAGE)->where('path', self::path($ping['p'] ?? ''))->first()?->increment('seconds', $spent);
+            }
+            $visit->forceFill(['seconds' => min(86400, $visit->seconds + $spent), 'is_human' => $visit->is_human || ! empty($ping['h']), 'last_at' => $now])->save();
 
             return true;
         }
@@ -127,6 +131,7 @@ final class VisitRecorder
             'source' => $read['source'], 'source_carried' => $carried, 'campaign' => $read['campaign'],
             'entry_path' => self::path($from['p'] ?? $ping['p'] ?? ''), 'entry_title' => self::title($from['m'] ?? $ping['n'] ?? ''),
             'device' => preg_match('~ipad|tablet~i', $agent) === 1 ? 'tablet' : (preg_match('~mobi|android|iphone~i', $agent) === 1 ? 'telefon' : 'bilgisayar'),
+            'is_returning' => isset($from['b']) ? (bool) $from['b'] : null,
             'is_automated' => $robot, 'ad_network' => $ad ? $read['network'] : null, 'click_id' => $ad ? $read['click_id'] : null,
             'ip' => $ad ? mb_substr($ip, 0, 45) : null, 'device_key' => $ad ? substr(sha1($agent.'|'.$width), 0, 12) : null, 'is_cellular' => $ad && ! empty($ping['c']),
             'started_at' => $now, 'last_at' => $now,

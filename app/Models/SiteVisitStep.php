@@ -13,6 +13,7 @@ use Illuminate\Support\Carbon;
  * @property string $kind
  * @property string $path
  * @property string|null $title
+ * @property int $seconds
  * @property Carbon $happened_at
  */
 class SiteVisitStep extends Model
@@ -25,7 +26,7 @@ class SiteVisitStep extends Model
 
     protected function casts(): array
     {
-        return ['happened_at' => 'datetime'];
+        return ['happened_at' => 'datetime', 'seconds' => 'integer'];
     }
 
     public function visit(): BelongsTo

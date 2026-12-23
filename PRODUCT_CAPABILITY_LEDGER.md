@@ -1,5 +1,13 @@
 # PRODUCT_CAPABILITY_LEDGER
 
+## 2026-12-24 — Site ölçümü: Ziyaretler görünümü (Connector 1.40.0)
+
+- **Neden (yakup):** "analiz ekranında sadece lead analizleri var. başka analizlere gerek yok mu?" Ziyaret sayısı, süre, sayfa ve cihaz zaten toplanıyordu ama ekranda yoktu.
+- **Ekran:** Analiz ekranının üstünde iki görünüm: Ulaşanlar (önceki ekran) ve Ziyaretler. Ziyaretler: sayı ve önceki döneme göre değişim, ortalama kalma süresi, ziyaret başına sayfa, tek sayfaya bakıp çıkan, telefon payı, daha önce de gelmiş olanlar; kaynak tablosu (dokununca bütün görünüm süzülür), en çok bakılan sayfalar, gün ve saat haritası, reklam kampanyaları, cihazlar. Panelde ve WordPress › MoxDOP › Analiz'de aynı.
+- **Veri:** `SiteTrafficReport` → rapordaki `traffic` anahtarı; eski anahtarlar değişmedi, 1.39.0 kurulu siteler eski ekranla çalışır. `site_visit_steps.seconds` (sayfa başına süre) ve `site_visits.is_returning` (migration `2027_03_07_090100`). Bir ziyaret ortalamaya en çok 30 dakika ekler.
+- **Eklenti 1.40.0:** sayfa betiği bu tarayıcının daha önce gelip gelmediğini söyler (`b`). Şehir yok: reklam tıklaması dışında IP tutulmaz.
+- **Durum:** CODED, TESTED (`SiteAnalyticsTest`, sqlite ve PostgreSQL; gerçek WordPress kurulumunda tarayıcıyla denendi).
+
 ## 2026-12-22 — Site ölçümü: siteden kim, nereden geldi, nasıl ulaştı (Connector 1.39.0)
 
 - **Neden (yakup):** "bu verileri zaten kendimiz ölçmek istiyoruz"; Analytics'te temas olayları site site farklı ve gerçek mesajı göstermiyor. Bütün siteler eklenti güncellemesiyle alır, sonuç sitenin MoxDOP alanında da görünür.

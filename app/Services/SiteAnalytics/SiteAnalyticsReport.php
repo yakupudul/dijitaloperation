@@ -34,7 +34,7 @@ final class SiteAnalyticsReport
 
     private const array DAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
 
-    public function __construct(private readonly SiteMeters $meters, private readonly ContactMatcher $matcher) {}
+    public function __construct(private readonly SiteMeters $meters, private readonly ContactMatcher $matcher, private readonly SiteTrafficReport $traffic) {}
 
     /** @return array<string, mixed> */
     public function for(DigitalAsset $site, string $period, ?CarbonImmutable $now = null): array
@@ -79,6 +79,7 @@ final class SiteAnalyticsReport
             ]);
         }
         $recent = $this->recent($site, $now, $from, $source, $page);
+        $traffic = $this->traffic->for($site, $from, $now, array_column($buckets, 0), $source, $compare ? [$before, $beforeTo] : null);
 
         return [
             'period' => $period,
@@ -93,6 +94,7 @@ final class SiteAnalyticsReport
             'visits' => $this->merged($seen),
             'before' => $prior,
             'recent' => $recent,
+            'traffic' => $traffic,
             'sources' => array_map(TrafficSource::name(...), array_keys($sources)),
             'pages' => array_map(fn (string $path): array => [$path === '' ? 'Diğer sayfalar' : self::pageName($titles[$path] ?? null, $path), $path], array_map(strval(...), array_keys($pages))),
         ];

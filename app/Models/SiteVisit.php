@@ -43,7 +43,7 @@ class SiteVisit extends Model
     protected function casts(): array
     {
         return [
-            'source_carried' => 'boolean', 'is_human' => 'boolean', 'is_automated' => 'boolean', 'is_cellular' => 'boolean',
+            'source_carried' => 'boolean', 'is_human' => 'boolean', 'is_automated' => 'boolean', 'is_cellular' => 'boolean', 'is_returning' => 'boolean',
             'page_count' => 'integer', 'seconds' => 'integer',
             'contacted_at' => 'datetime', 'confirmed_at' => 'datetime', 'match_closed_at' => 'datetime', 'started_at' => 'datetime', 'last_at' => 'datetime',
         ];

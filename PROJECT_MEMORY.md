@@ -11,6 +11,7 @@ yakup: "MESAJIN SONUNA BİR ŞEY EKLEME", "Hepsine bu özelliği panelde eklenti
 - Ziyaretçiye açık sayfalarda MoxDOP adı geçmez.
 - GA4 yerinde kalır: Google Ads teklifi ve karşılaştırma için.
 - Ziyaret sayılması için sayfaya dokunulmuş, reklama tıklanmış ya da işletmeye ulaşılmış olması gerekir (`SiteVisit::counted`). İnsan taklidi yapan robotlar tek tek değil kalabalıktan tanınır (`VisitFlood`): ücretsiz bir kaynak günde 500 ziyareti aşar ve 500 ziyarette bir temas bile getirmezse o günün ziyaretleri ayıklanır; ulaşan kişi her zaman sayılır. Sosyal medya bu kuralın dışındadır.
+- Ziyaretler görünümü (yakup 2026-12-24): toplanan her sayı ekranda da görünür. `traffic` satırları kaynağa göre bölünmüş gelir, süzme tarayıcıda yapılır. Sayfa süresi ve "daha önce de gelmiş" ancak yeni kayıtlarda vardır; bilinmeyen değer sıfır gibi gösterilmez, satırı çıkmaz ya da "Belli değil" yazar.
 
 ## 2026-11-12 — Günlük blog: moximu.com günde 2 yazı, onaysız
 

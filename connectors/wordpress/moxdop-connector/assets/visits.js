@@ -22,6 +22,7 @@
     if (host(r) === host(l.href)) { r = ''; }
     if (old && old.i && now - old.t < 18e5 && !(click && click !== old.c)) { return old; }
     from = { r: r.split(/[?#]/)[0].slice(0, 300), q: q, p: l.pathname.slice(0, 390), m: c.n };
+    if (store) { from.b = old && old.i ? 1 : 0; }
     if (from.r || Object.keys(q).length) {
       write('_ss', { t: now, r: from.r, q: q });
     } else {
