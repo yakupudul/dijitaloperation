@@ -218,8 +218,10 @@ class ChannelData extends Tool
         $sites = DigitalAsset::query()->whereIn('id', BrandScope::assetIds((int) $brand->id) ?: [0])->where('type', 'website')->get(['id', 'domain', 'name']);
         $from = CarbonImmutable::now(SiteAnalyticsReport::TZ)->subDays((int) ($validated['days'] ?? 30))->startOfDay();
         $rows = [];
-        $counted = SiteVisit::query()->whereIn('digital_asset_id', $sites->pluck('id'))->where('is_automated', false)->where('started_at', '>=', $from->utc());
-        foreach ($counted->toBase()->select(['started_at', 'source', 'entry_path', 'contact_kind', 'contact_status'])->orderBy('id')->cursor() as $visit) {
+        $since = fn (Builder $visits): Builder => $visits->where('started_at', '>=', $from->utc());
+        $counted = $since(SiteVisit::counted($sites->pluck('id')->all()));
+        $everything = $since(SiteVisit::query()->toBase()->whereIn('digital_asset_id', $sites->pluck('id'))->where('is_automated', false))->count();
+        foreach ($counted->clone()->select(['started_at', 'source', 'entry_path', 'contact_kind', 'contact_status'])->orderBy('id')->cursor() as $visit) {
             $key = $group === 'day' ? CarbonImmutable::parse($visit->started_at, 'UTC')->setTimezone(SiteAnalyticsReport::TZ)->toDateString() : (string) $visit->{$group};
             $rows[$key] ??= [$group => $key, 'visits' => 0, 'people' => 0, 'whatsapp' => 0, 'arama' => 0, 'form' => 0, 'arrived' => 0];
             $rows[$key]['visits']++;
@@ -240,6 +242,7 @@ class ChannelData extends Tool
             'from' => $from->toDateString(),
             'sites' => $sites->map(fn (DigitalAsset $site): array => ['id' => $site->id, 'site' => $site->domain ?: $site->name, 'on' => (bool) $meters->get($site->id)?->is_enabled,
                 'first_visit_at' => $meters->get($site->id)?->first_visit_at?->toIso8601String(), 'last_visit_at' => $meters->get($site->id)?->last_visit_at?->toIso8601String()])->all(),
+            'untouched_direct_left_out' => $everything - $counted->count(),
             'rows' => $rows->take((int) ($validated['limit'] ?? 50))->values()->all(),
         ]);
     }

@@ -174,7 +174,7 @@ final class SiteAnalyticsReport
 
     private function counted(int $siteId): Builder
     {
-        return DB::table('site_visits')->where('digital_asset_id', $siteId)->where('is_automated', false);
+        return SiteVisit::counted([$siteId]);
     }
 
     /**

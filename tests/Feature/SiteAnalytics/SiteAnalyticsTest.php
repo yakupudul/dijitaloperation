@@ -110,6 +110,14 @@ final class SiteAnalyticsTest extends TestCase
         $visit = SiteVisit::query()->where('visit_key', 'v2ffffffffffff')->sole();
         $this->assertSame(['google', null, null], [$visit->source, $visit->ip, $visit->click_id], 'an ordinary visit has no address');
         $this->assertSame([[0, 0, 1]], app(SiteAnalyticsReport::class)->for($this->site, 'gun')['visits'], 'the robot is not counted');
+
+        // A robot with a real browser: no source, a new visitor on every page, nothing touched.
+        $this->ping('v2gggggggggggg', 'sayfa', ['p' => '/kist/']);
+        $this->ping('v2gggggggggggg', 'sure', ['t' => 12, 'h' => 0]);
+        $this->assertSame([[0, 0, 1]], app(SiteAnalyticsReport::class)->for($this->site, 'gun')['visits'], 'a direct visit nobody touched is not counted');
+        MoxdopServer::tool(ChannelData::class, ['brand_id' => $this->brand->id, 'dataset' => 'site.sources'])->assertOk()->assertSee('"untouched_direct_left_out":1')->assertDontSee('dogrudan');
+        $this->ping('v2gggggggggggg', 'sure', ['t' => 3, 'h' => 1]);
+        $this->assertCount(2, app(SiteAnalyticsReport::class)->for($this->site, 'gun')['visits'], 'a person who typed the address is');
     }
 
     public function test_a_switched_off_site_is_not_measured(): void

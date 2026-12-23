@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use App\Services\SiteAnalytics\TrafficSource;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 
 /**
@@ -46,6 +48,18 @@ class SiteVisit extends Model
             'page_count' => 'integer', 'seconds' => 'integer',
             'contacted_at' => 'datetime', 'confirmed_at' => 'datetime', 'match_closed_at' => 'datetime', 'started_at' => 'datetime', 'last_at' => 'datetime',
         ];
+    }
+
+    /**
+     * The visits every screen counts. Robots with a real browser open page after page without a source and never move
+     * a finger or the mouse, so a direct visit counts once somebody touched the page or reached the business.
+     *
+     * @param  list<int>  $siteIds
+     */
+    public static function counted(array $siteIds): Builder
+    {
+        return self::query()->toBase()->whereIn('digital_asset_id', $siteIds)->where('is_automated', false)
+            ->where(fn (Builder $visit): Builder => $visit->where('is_human', true)->orWhere('source', '!=', TrafficSource::DIRECT)->orWhereNotNull('contact_kind'));
     }
 
     public function site(): BelongsTo
