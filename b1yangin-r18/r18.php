@@ -410,6 +410,12 @@ function b1r18_slide_extra( $term_id ) {
 }
 
 function b1r18_slide_override( $term_id ) {
+	if ( function_exists( 'b1p_slides' ) ) {
+		$p = b1p_slides( $term_id );
+		if ( is_array( $p ) ) {
+			return $p;
+		}
+	}
 	$riv  = array( 769, 773, 771, 397, 395, 398, 655, 396 );
 	$urb  = array( 767, 766, 765, 770, 383, 384, 386 );
 	$aer  = array( 763, 651, 391, 792, 393, 394, 790, 791 );
