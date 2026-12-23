@@ -68,6 +68,8 @@ final class SiteAnalyticsTest extends TestCase
     public function test_a_visit_from_an_ad_that_ends_on_whatsapp_is_one_contact_with_its_way(): void
     {
         $this->ping('v1aaaaaaaaaaaa', 'sayfa', ['p' => '/implant/', 'n' => 'İmplant', 's' => ['r' => '', 'q' => ['gclid' => 'CjwK-1', 'gad_campaignid' => '777'], 'p' => '/implant/', 'm' => 'İmplant']]);
+        $this->travel(1)->seconds();
+        $this->ping('v1aaaaaaaaaaaa', 'sayfa', ['p' => '/implant/', 'n' => 'İmplant']); // a page cache that loads the first page twice
         $this->travel(40)->seconds();
         $this->ping('v1aaaaaaaaaaaa', 'sayfa', ['p' => '/iletisim/', 'n' => 'İletişim']);
         $this->ping('v1aaaaaaaaaaaa', 'whatsapp', ['p' => '/iletisim/', 'x' => '905551112233']);

@@ -27,6 +27,8 @@ final class VisitRecorder
     /** Steps kept for one visit; a page that reports without end stops here. */
     private const int MAX_STEPS = 150;
 
+    private const int RELOAD_SECONDS = 5;
+
     private const string ROBOTS = '~(?<!cu)bot\b|crawl|spider|slurp|headless|lighthouse|pagespeed|gtmetrix|pingdom|uptime|monitor|preview|facebookexternalhit|whatsapp/|telegrambot|curl/|wget|python|java/|okhttp|axios|node-fetch|go-http|phantom|selenium|puppeteer|playwright|scrapy|semrush|ahrefs|dataprovider|bytespider|archive|validator~i';
 
     /** @param  array{id: int, site_id: int, hosts: list<string>}  $meter */
@@ -48,7 +50,7 @@ final class VisitRecorder
 
             return true;
         }
-        if ($visit->steps()->count() >= self::MAX_STEPS) {
+        if ($visit->steps()->count() >= self::MAX_STEPS || ($kind === SiteVisitStep::PAGE && $this->loadedAgain($visit, self::path($ping['p'] ?? ''), $now))) {
             return false;
         }
         $target = preg_replace('/[^0-9a-z.@_-]/i', '', (string) ($ping['x'] ?? '')) ?? '';
@@ -70,6 +72,14 @@ final class VisitRecorder
         $this->touch($meter['id'], $now);
 
         return true;
+    }
+
+    /** Some page caches load the first page of a new visitor twice within a second or two; it was opened once. */
+    private function loadedAgain(SiteVisit $visit, string $path, CarbonImmutable $now): bool
+    {
+        $last = $visit->steps()->reorder('id', 'desc')->first();
+
+        return $last !== null && $last->kind === SiteVisitStep::PAGE && $last->path === $path && $last->happened_at->gt($now->subSeconds(self::RELOAD_SECONDS));
     }
 
     private function outranks(string $kind, SiteVisit $visit): bool

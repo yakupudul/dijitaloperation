@@ -76,7 +76,7 @@ final class SitePluginPage extends Component
             $connection = $status[$site->id];
             if (! $connection['paired']) {
                 if ($site->brand_id !== null && ! $meters->isDemo($site) && $meters->isServed($site)) {
-                    $missing[] = ['id' => $site->id, 'name' => $site->domain ?: $site->name, 'brand' => $site->brand?->name];
+                    $missing[] = ['id' => $site->id, 'name' => self::address($site), 'brand' => $site->brand?->name];
                 }
 
                 continue;
@@ -87,7 +87,7 @@ final class SitePluginPage extends Component
             $current += (int) ! $connection['outdated'];
             $isDemo = $meters->isDemo($site);
             $meter = $all[$site->id];
-            $row = ['id' => $site->id, 'name' => $site->domain ?: $site->name, 'brand' => $site->brand?->name ?? 'Markasız', 'version' => $connection['version'] ?: '?',
+            $row = ['id' => $site->id, 'name' => self::address($site), 'brand' => $site->brand?->name ?? 'Markasız', 'version' => $connection['version'] ?: '?',
                 'on' => $meter->is_enabled, 'can_send' => $connection['updatable'] && ! $sending,
                 ...$this->state($connection, $send, $sending, $meter, $isDemo, $meters->isServed($site))];
             $isDemo ? $demo[] = $row : $live[] = $row;
@@ -132,6 +132,14 @@ final class SitePluginPage extends Component
         $when = $last->isToday() ? 'bugün '.$last->format('H:i') : $last->format('d.m.Y H:i');
 
         return $last->lt(now()->subHours(self::SILENT_HOURS)) ? $say('bad', 'Ziyaret gelmiyor, son '.$when) : $say('ok', 'Ölçüyor, son ziyaret '.$when);
+    }
+
+    /** Our demo copies share one domain, so the folder is part of the name. */
+    private static function address(DigitalAsset $site): string
+    {
+        $folder = trim((string) parse_url((string) $site->primary_url, PHP_URL_PATH), '/');
+
+        return ($site->domain ?: $site->name).($folder !== '' ? '/'.$folder : '');
     }
 
     private function authorizeAdmin(): void
