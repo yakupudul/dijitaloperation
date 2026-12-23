@@ -122,6 +122,38 @@ final class SiteAnalyticsTest extends TestCase
         $this->assertCount(2, app(SiteAnalyticsReport::class)->for($this->site, 'gun')['visits'], 'a person who typed the address is');
     }
 
+    public function test_a_crowd_that_imitates_people_is_left_out_and_a_contact_in_it_is_kept(): void
+    {
+        $row = fn (int $i, string $at, string $source): array => ['digital_asset_id' => $this->site->id, 'visit_key' => $source.$at[8].$at[9].'x'.str_pad((string) $i, 10, '0', STR_PAD_LEFT), 'source' => $source, 'entry_path' => '/',
+            'is_human' => true, 'started_at' => $at, 'last_at' => $at];
+        SiteVisit::query()->insert(array_map(fn (int $i): array => $row($i, '2026-12-21 10:00:00', 'google'), range(1, 600)));
+        SiteVisit::query()->insert(array_map(fn (int $i): array => $row($i, '2026-12-22 10:00:00', 'google'), range(1, 420)));
+        SiteVisit::query()->insert(array_map(fn (int $i): array => $row($i, '2026-12-22 10:00:00', 'instagram'), range(1, 600)));
+        $kept = $this->contact('kaaaaaaaaaaaaa', 'arama', '-1 day');
+        $google = ['s' => ['r' => 'https://www.google.com/']];
+        $visits = fn (string $period): int => array_sum(array_column(app(SiteAnalyticsReport::class)->for($this->site, $period)['visits'], 2));
+
+        for ($i = 0; $i < 100; $i++) {
+            $this->ping('fl'.str_pad((string) $i, 12, '0', STR_PAD_LEFT), 'sayfa', $google);
+        }
+        $this->assertSame(601, $visits('hafta'), 'the shared post and the caller of yesterday stay');
+        $this->assertFalse($kept->refresh()->is_automated);
+
+        $rows = SiteVisit::query()->count();
+        $this->ping('pnaaaaaaaaaaaa', 'sayfa', $google);
+        $this->ping('pnaaaaaaaaaaaa', 'sure', $google + ['t' => 9, 'h' => 1]);
+        $this->assertSame($rows, SiteVisit::query()->count(), 'the crowd is no longer written down');
+        $this->ping('pnaaaaaaaaaaaa', 'whatsapp', $google + ['x' => '905551112233']);
+        $this->ping('fl000000000001', 'arama', $google);
+        $this->ping('dnaaaaaaaaaaaa', 'sayfa', ['s' => ['q' => ['gclid' => 'paid']]]);
+        $this->assertSame(604, $visits('hafta'), 'two who reached the business and a paid click count');
+        MoxdopServer::tool(ChannelData::class, ['brand_id' => $this->brand->id, 'dataset' => 'site.sources'])->assertOk()->assertSee('"robot_flood_from":["google"]');
+
+        $this->travel(7)->hours();
+        $this->ping('nwaaaaaaaaaaaa', 'sayfa', $google);
+        $this->assertSame($rows + 3, SiteVisit::query()->count(), 'the crowd has left, visits are written again');
+    }
+
     public function test_a_switched_off_site_is_not_measured(): void
     {
         app(SiteMeters::class)->switch($this->site, false);

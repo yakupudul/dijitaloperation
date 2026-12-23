@@ -10,6 +10,7 @@ yakup: "MESAJIN SONUNA BİR ŞEY EKLEME", "Hepsine bu özelliği panelde eklenti
 - Yeni ölçülecek olay için eklenti sürümü çıkarılmaz: `site_meters.rules` (olay adı + seçici) siteye komut cevabıyla gider.
 - Ziyaretçiye açık sayfalarda MoxDOP adı geçmez.
 - GA4 yerinde kalır: Google Ads teklifi ve karşılaştırma için.
+- Ziyaret sayılması için sayfaya dokunulmuş, reklama tıklanmış ya da işletmeye ulaşılmış olması gerekir (`SiteVisit::counted`). İnsan taklidi yapan robotlar tek tek değil kalabalıktan tanınır (`VisitFlood`): ücretsiz bir kaynak günde 500 ziyareti aşar ve 500 ziyarette bir temas bile getirmezse o günün ziyaretleri ayıklanır; ulaşan kişi her zaman sayılır. Sosyal medya bu kuralın dışındadır.
 
 ## 2026-11-12 — Günlük blog: moximu.com günde 2 yazı, onaysız
 

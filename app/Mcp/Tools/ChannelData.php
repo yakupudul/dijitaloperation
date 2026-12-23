@@ -9,6 +9,7 @@ use App\Models\SiteVisit;
 use App\Services\Brand\BrandRowScope;
 use App\Services\Brand\BrandScope;
 use App\Services\SiteAnalytics\SiteAnalyticsReport;
+use App\Services\SiteAnalytics\VisitFlood;
 use App\Support\SchemaState;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -240,7 +241,7 @@ class ChannelData extends Tool
             'brand' => ['id' => (int) $brand->id, 'name' => (string) $brand->name],
             'dataset' => $validated['dataset'],
             'from' => $from->toDateString(),
-            'sites' => $sites->map(fn (DigitalAsset $site): array => ['id' => $site->id, 'site' => $site->domain ?: $site->name, 'on' => (bool) $meters->get($site->id)?->is_enabled,
+            'sites' => $sites->map(fn (DigitalAsset $site): array => ['id' => $site->id, 'site' => $site->domain ?: $site->name, 'on' => (bool) $meters->get($site->id)?->is_enabled, 'robot_flood_from' => app(VisitFlood::class)->sources($site->id),
                 'first_visit_at' => $meters->get($site->id)?->first_visit_at?->toIso8601String(), 'last_visit_at' => $meters->get($site->id)?->last_visit_at?->toIso8601String()])->all(),
             'untouched_left_out' => $everything - $counted->count(),
             'rows' => $rows->take((int) ($validated['limit'] ?? 50))->values()->all(),

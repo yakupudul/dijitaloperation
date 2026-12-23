@@ -31,6 +31,8 @@ final class VisitRecorder
 
     private const string ROBOTS = '~(?<!cu)bot\b|crawl|spider|slurp|headless|lighthouse|pagespeed|gtmetrix|pingdom|uptime|monitor|preview|facebookexternalhit|whatsapp/|telegrambot|curl/|wget|python|java/|okhttp|axios|node-fetch|go-http|phantom|selenium|puppeteer|playwright|scrapy|semrush|ahrefs|dataprovider|bytespider|archive|validator~i';
 
+    public function __construct(private readonly VisitFlood $flood) {}
+
     /** @param  array{id: int, site_id: int, hosts: list<string>}  $meter */
     public function record(array $meter, array $ping, string $ip, string $agent): bool
     {
@@ -40,7 +42,7 @@ final class VisitRecorder
             return false;
         }
         $robot = $agent === '' || preg_match(self::ROBOTS, $agent) === 1 || ! empty($ping['a']);
-        $visit = $this->visit($meter, $key, $ping, $ip, $agent, $robot);
+        $visit = $this->visit($meter, $key, $kind, $ping, $ip, $agent, $robot);
         if ($visit === null) {
             return false;
         }
@@ -67,6 +69,8 @@ final class VisitRecorder
         if (isset(self::CONTACTS[$kind]) && empty($ping['g']) && $this->outranks($kind, $visit)) {
             $values += ['contact_kind' => $kind, 'contact_status' => SiteVisit::TAPPED, 'contact_target' => $target !== '' ? mb_substr($target, 0, 32) : null,
                 'contacted_at' => $now, 'match_closed_at' => null];
+            // Somebody who reached the business is a person, also when the day's crowd was taken for robots.
+            $values += $visit->ad_network === null ? ['is_automated' => false] : [];
         }
         $visit->forceFill($values)->save();
         $this->touch($meter['id'], $now);
@@ -89,7 +93,7 @@ final class VisitRecorder
     }
 
     /** @param  array{id: int, site_id: int, hosts: list<string>}  $meter */
-    private function visit(array $meter, string $key, array $ping, string $ip, string $agent, bool $robot): ?SiteVisit
+    private function visit(array $meter, string $key, string $kind, array $ping, string $ip, string $agent, bool $robot): ?SiteVisit
     {
         $visit = SiteVisit::query()->where('digital_asset_id', $meter['site_id'])->where('visit_key', $key)->first();
         if ($visit !== null) {
@@ -109,17 +113,29 @@ final class VisitRecorder
         if ($robot && ! $ad) {
             return null;
         }
+        if (! $ad && ! isset(self::CONTACTS[$kind]) && $this->flood->isRunning($meter['site_id'], $read['source'])) {
+            if ($kind === SiteVisitStep::PAGE) {
+                $this->flood->count($meter['site_id'], $read['source']);
+            }
+
+            return null;
+        }
         $width = (int) ($ping['w'] ?? 0);
         $now = CarbonImmutable::now();
 
-        return SiteVisit::query()->firstOrCreate(['digital_asset_id' => $meter['site_id'], 'visit_key' => $key], [
+        $visit = SiteVisit::query()->firstOrCreate(['digital_asset_id' => $meter['site_id'], 'visit_key' => $key], [
             'source' => $read['source'], 'source_carried' => $carried, 'campaign' => $read['campaign'],
             'entry_path' => self::path($from['p'] ?? $ping['p'] ?? ''), 'entry_title' => self::title($from['m'] ?? $ping['n'] ?? ''),
             'device' => preg_match('~ipad|tablet~i', $agent) === 1 ? 'tablet' : (preg_match('~mobi|android|iphone~i', $agent) === 1 ? 'telefon' : 'bilgisayar'),
             'is_automated' => $robot, 'ad_network' => $ad ? $read['network'] : null, 'click_id' => $ad ? $read['click_id'] : null,
             'ip' => $ad ? mb_substr($ip, 0, 45) : null, 'device_key' => $ad ? substr(sha1($agent.'|'.$width), 0, 12) : null, 'is_cellular' => $ad && ! empty($ping['c']),
             'started_at' => $now, 'last_at' => $now,
-        ])->refresh();
+        ]);
+        if (! $ad && $visit->wasRecentlyCreated) {
+            $this->flood->count($meter['site_id'], $read['source']);
+        }
+
+        return $visit->refresh();
     }
 
     /** When the first and the last visit came, at most one write a minute. */
