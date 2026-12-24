@@ -53,6 +53,9 @@ final class ContentClusterMapTest extends SiteTestCase
         $this->assertTrue(ContentMap::covers($process, 'kanal tedavisi nasıl yapılır'));
         $this->assertFalse(ContentMap::covers($process, 'kanal tedavisinde iğne yapılır mı'), 'a word the page does not carry');
         $this->assertFalse(ContentMap::covers($needle, 'kanal tedavisi'), 'a narrower page does not own the whole subject');
+        $retitled = $this->page('/psikiyatrist-sosyal-medya-paylasim-kurallari-nelerdir/', 'Psikolog Google ve Instagram reklamı verebilir mi?', ['category' => 'blog']);
+        $this->assertFalse(ContentMap::covers($retitled, 'psikolog reklam kuralları'), 'an old slug of a retitled post does not lend it words');
+        $this->assertTrue(ContentMap::covers($retitled, 'psikolog instagram reklamı'));
         $this->assertTrue(ContentMap::sameSubject('All-on-4 ve All-on-6 farkları neler?', 'All-on-4 ile All-on-6 farkları'));
         $this->assertFalse(ContentMap::sameSubject('İmplant sonrası beslenme', 'İmplant sonrası sigara'));
         $this->assertFalse(ContentMap::sameSubject('Dermatoloji kliniği web sitesinde neler yazılabilir?', 'Klinik web sitesinde fiyat yazılır mı?'));
