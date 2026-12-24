@@ -56,7 +56,8 @@ final class MapReport
         $names = self::names(
             $locations->map(fn (DigitalAsset $l): string => GbpDesk::shortName((string) $l->name))->all(),
             $locations->map(fn (DigitalAsset $l): string => $snapshots[$l->id]['area'] ?? '')->all(),
-            $locations->map(fn (DigitalAsset $l): string => GbpDesk::shortName($snapshots[$l->id]['title'] ?? ''))->all(),
+            $locations->map(fn (DigitalAsset $l): string => $snapshots[$l->id]['title'] ?? '')->all(),
+            (string) $site->brand?->name,
         );
 
         $out = [
@@ -119,14 +120,15 @@ final class MapReport
     /**
      * Names that tell the branches apart: the words every profile starts or ends with are left out, so that "Avrupadent
      * Çiğli Diş Kliniği" is "Çiğli" beside the others. A name that has nothing left is called by its place, and two
-     * profiles of one place ("Diş Hekimi" and "Diş hekimi") by the name Google shows.
+     * profiles of one place ("Diş Hekimi" and "Diş hekimi") by the name Google shows. A Google name without the brand in
+     * it may be one the business gave up: it is not written, that profile is "the other one".
      *
      * @param  list<string>  $names
      * @param  list<string>  $areas
-     * @param  list<string>  $titles
+     * @param  list<string>  $titles  the names on Google, in full
      * @return list<string>
      */
-    public static function names(array $names, array $areas, array $titles = []): array
+    public static function names(array $names, array $areas, array $titles = [], string $brand = ''): array
     {
         if (count($names) < 2) {
             return $names;
@@ -147,12 +149,19 @@ final class MapReport
             return ($list[$i] ?? '') !== '' && count($same) === 1;
         };
 
-        return array_map(fn (string $name, int $i): string => match (true) {
-            $alone($short, $i) => $name,
-            $alone($areas, $i) => $areas[$i],
-            $alone($titles, $i) => $titles[$i],
-            default => $names[$i],
-        }, $short, array_keys($short));
+        $shown = array_map(GbpDesk::shortName(...), $titles);
+        $others = 0;
+        $out = [];
+        foreach ($short as $i => $name) {
+            $out[] = match (true) {
+                $alone($short, $i) => $name,
+                $alone($areas, $i) => $areas[$i],
+                $alone($shown, $i) && $brand !== '' && mb_stripos($titles[$i], $brand) !== false => $shown[$i],
+                default => $names[$i].' (diğer kayıt'.(++$others > 1 ? ' '.$others : '').')',
+            };
+        }
+
+        return $out;
     }
 
     /**
