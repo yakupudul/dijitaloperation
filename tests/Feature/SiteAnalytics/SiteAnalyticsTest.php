@@ -295,6 +295,7 @@ final class SiteAnalyticsTest extends TestCase
         $this->assertSame(['name' => 'Örnek Klinik Çiğli', 'ended' => null, 'rating' => 4.8, 'reviews' => 120, 'new' => 2, 'open' => 2], $map['places'][0]);
         $this->assertSame(['month' => 'Kasım 2026', 'list' => ['implant', 'diş kliniği'], 'rows' => [[0, 0, 80], [1, 0, 30]]], $map['words']);
         $this->assertSame(['Merkez', 'Konak, İzmir'], MapReport::names(['Örnek Klinik Merkez', 'Örnek Klinik'], ['Bornova, İzmir', 'Konak, İzmir']), 'a name with nothing left is called by its place');
+        $this->assertSame(['Konak Diş Hekimi', 'Örnek Diş'], MapReport::names(['Diş Hekimi', 'Diş hekimi'], ['Konak, İzmir', 'Konak, İzmir'], ['Konak Diş Hekimi', 'Örnek Diş']), 'two profiles of one place are called as Google shows them');
     }
 
     public function test_a_switched_off_site_is_not_measured(): void

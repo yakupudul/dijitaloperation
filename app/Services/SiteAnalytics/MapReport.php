@@ -53,7 +53,11 @@ final class MapReport
         $span = $asked->until($last, CarbonImmutable::parse(max(array_column($reporting, 0)), SiteAnalyticsReport::TZ));
         $place = $locations->mapWithKeys(fn (DigitalAsset $l, int $i): array => [$resources[$l->id] => $i])->all();
         $reviews = $this->reviews(array_keys($place), $asked->from, $asked->to);
-        $names = self::names($locations->map(fn (DigitalAsset $l): string => GbpDesk::shortName((string) $l->name))->all(), $locations->map(fn (DigitalAsset $l): string => $snapshots[$l->id]['area'] ?? '')->all());
+        $names = self::names(
+            $locations->map(fn (DigitalAsset $l): string => GbpDesk::shortName((string) $l->name))->all(),
+            $locations->map(fn (DigitalAsset $l): string => $snapshots[$l->id]['area'] ?? '')->all(),
+            $locations->map(fn (DigitalAsset $l): string => GbpDesk::shortName($snapshots[$l->id]['title'] ?? ''))->all(),
+        );
 
         $out = [
             'first' => $first->toDateString(),
@@ -114,13 +118,15 @@ final class MapReport
 
     /**
      * Names that tell the branches apart: the words every profile starts or ends with are left out, so that "Avrupadent
-     * Çiğli Diş Kliniği" is "Çiğli" beside the others. A name that has nothing left is called by its place.
+     * Çiğli Diş Kliniği" is "Çiğli" beside the others. A name that has nothing left is called by its place, and two
+     * profiles of one place ("Diş Hekimi" and "Diş hekimi") by the name Google shows.
      *
      * @param  list<string>  $names
      * @param  list<string>  $areas
+     * @param  list<string>  $titles
      * @return list<string>
      */
-    public static function names(array $names, array $areas): array
+    public static function names(array $names, array $areas, array $titles = []): array
     {
         if (count($names) < 2) {
             return $names;
@@ -135,11 +141,16 @@ final class MapReport
             }
         }
         $short = array_map(fn (array $w): string => trim(implode(' ', $w), " \t·:-–—,|"), $words);
-        $seen = array_count_values($short);
+        $alone = function (array $list, int $i): bool {
+            $same = array_filter($list, fn (string $other): bool => mb_strtolower($other) === mb_strtolower($list[$i] ?? ''));
+
+            return ($list[$i] ?? '') !== '' && count($same) === 1;
+        };
 
         return array_map(fn (string $name, int $i): string => match (true) {
-            $name !== '' && $seen[$name] === 1 => $name,
-            ($areas[$i] ?? '') !== '' && count(array_keys($areas, $areas[$i], true)) === 1 => $areas[$i],
+            $alone($short, $i) => $name,
+            $alone($areas, $i) => $areas[$i],
+            $alone($titles, $i) => $titles[$i],
             default => $names[$i],
         }, $short, array_keys($short));
     }
