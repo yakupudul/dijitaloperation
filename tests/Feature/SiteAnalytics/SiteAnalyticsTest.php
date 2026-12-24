@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Panel\Models\PanelChannel;
 use App\Services\Integrations\WordPress\WordPressConnectorPairingService;
 use App\Services\Retention\DataRetentionService;
+use App\Services\SiteAnalytics\AnalyticsPeriod;
 use App\Services\SiteAnalytics\ContactMatcher;
 use App\Services\SiteAnalytics\SiteAnalyticsReport;
 use App\Services\SiteAnalytics\SiteMeters;
@@ -82,6 +83,7 @@ final class SiteAnalyticsTest extends TestCase
         $this->assertSame(['CjwK-1', '203.0.113.9'], [$visit->click_id, $visit->ip], 'an ad click keeps its address and click id');
         $this->assertTrue($visit->is_human);
 
+        $this->measuredSince('-25 days');
         $report = app(SiteAnalyticsReport::class)->for($this->site, 'ay');
         $this->assertSame('on', $report['state']);
         $this->assertSame([[21, 0, 0, 0, 1]], $report['people']);
@@ -130,6 +132,7 @@ final class SiteAnalyticsTest extends TestCase
         SiteVisit::query()->insert(array_map(fn (int $i): array => $row($i, '2026-12-22 10:00:00', 'google'), range(1, 420)));
         SiteVisit::query()->insert(array_map(fn (int $i): array => $row($i, '2026-12-22 10:00:00', 'instagram'), range(1, 600)));
         $kept = $this->contact('kaaaaaaaaaaaaa', 'arama', '-1 day');
+        $this->measuredSince('-9 days');
         $google = ['s' => ['r' => 'https://www.google.com/']];
         $visits = fn (string $period): int => array_sum(array_column(app(SiteAnalyticsReport::class)->for($this->site, $period)['visits'], 2));
 
@@ -193,10 +196,48 @@ final class SiteAnalyticsTest extends TestCase
         $this->assertContains([2, $ads, 1, 1800, 1], $views);
         $this->assertStringNotContainsString('CjwK-2', (string) json_encode($report));
 
-        $this->meter->fresh()->forceFill(['first_visit_at' => now()->subDays(5)])->save();
+        $this->measuredSince('-5 days');
         $this->travel(1)->days();
         $before = app(SiteAnalyticsReport::class)->for($this->site, 'gun')['traffic']['before'];
         $this->assertEqualsCanonicalizing([1, 2], array_column($before, 1), 'the same hours of yesterday, by source');
+    }
+
+    public function test_the_calendar_shows_the_chosen_days_and_never_days_before_the_measurement(): void
+    {
+        $this->contact('taaaaaaaaaaaaa', 'arama', '-40 days');
+        $this->contact('tbbbbbbbbbbbbb', 'arama', '-3 days'); // 19 December, 18:00 in Turkey
+        $this->contact('tccccccccccccc', 'whatsapp', '-1 day');
+        $this->contact('tddddddddddddd', 'whatsapp', '-2 hours');
+        $this->measuredSince('-100 days');
+        $report = fn (string $period): array => app(SiteAnalyticsReport::class)->for($this->site, $period);
+        $reached = fn (string $period): int => array_sum(array_column($report($period)['people'], 4));
+        $this->assertSame([1, 1, 3, 3, 3, 1, 4, 4, 4], array_map($reached, AnalyticsPeriod::PRESETS));
+
+        $days = $report('2026-12-19_2026-12-21');
+        $this->assertSame(['2026-12-19', '2026-12-21', '19-21 Aralık', 'Önceki 3 günde'], [$days['from'], $days['to'], $days['label'], $days['before_label']]);
+        $this->assertSame([['Cmt', '19 Aralık Cumartesi'], ['Paz', '20 Aralık Pazar'], ['Pzt', '21 Aralık Pazartesi']], $days['buckets']);
+        $this->assertSame([[0, 0, 0, 1, 1], [2, 0, 0, 0, 1]], $days['people'], 'today is outside the chosen days');
+        $this->assertSame(['2026-12-16', '2026-12-18'], $days['compared']);
+        $this->assertCount(2, $days['recent']);
+        $this->assertCount(24, $report('dun')['buckets'], 'one day is told by the hour');
+        $this->assertSame('25 Kas', $report('dort')['buckets'][0][0], 'two months in one chart: the days carry their month');
+        $this->assertSame(['2026-11-01', '2026-11-30'], [$report('gecen')['from'], $report('gecen')['to']]);
+        $this->assertSame(['2026-10-01', '2026-10-31'], $report('gecen')['compared']);
+
+        // Measured for two days only: the longer choices show those two days instead of empty ones, and say so.
+        $this->measuredSince('-1 day');
+        $month = $report('ay');
+        $this->assertSame(['2026-12-21', '2026-12-22', '2026-12-21', '21-22 Aralık', true, null], [$month['from'], $month['to'], $month['first'], $month['label'], $month['partial'], $month['compared']]);
+        $this->assertSame('21 Ara 18:00 - 19:00', $month['buckets'][18][1]);
+        $this->assertSame([[18, 0, 0, 0, 1], [40, 0, 0, 0, 1]], $month['people']);
+
+        foreach (['2026-12-21_2026-12-19', '2026-02-30_2026-03-01', '2020-01-01_2026-01-01', 'yarin', '2026-12-01'] as $wrong) {
+            $this->assertFalse(AnalyticsPeriod::known($wrong), $wrong);
+        }
+        $this->actingAs($this->admin());
+        $address = fn (string $period): string => route('operator.brand.analytics', ['brand' => $this->brand->id, 'site' => $this->site->id, 'donem' => $period]);
+        $this->getJson($address('2026-12-21_2026-12-22'))->assertOk()->assertJsonPath('from', '2026-12-21');
+        $this->getJson($address('yarin'))->assertNotFound();
     }
 
     public function test_a_switched_off_site_is_not_measured(): void
@@ -337,6 +378,7 @@ final class SiteAnalyticsTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/setAttribute|\.href\s*=[^=]|\btext=|preventDefault|innerHTML|document\.cookie/', $script);
         $this->assertStringNotContainsStringIgnoringCase('moxdop', $script, 'the page of the site does not name the agency tool');
         $this->assertStringContainsString('from.b = old && old.i ? 1 : 0', $script, 'a browser that was here before says so');
+        $this->assertStringContainsString("admin_url('admin-ajax.php')).'&donem='", $class, 'WordPress drops the "=" of an empty value: the period would be lost');
         $this->assertStringContainsString("current_user_can('edit_posts')", $class);
         $this->assertStringContainsString('hash_equals($expected', $class);
         foreach (['analiz.js', 'analiz.css', 'visits.js'] as $file) {
@@ -357,7 +399,7 @@ final class SiteAnalyticsTest extends TestCase
         MoxdopServer::tool(ChannelData::class, ['brand_id' => Brand::factory()->create()->id, 'dataset' => 'site.days'])->assertOk()->assertSee('"rows":[]');
     }
 
-    private function website(string $domain, string $version = '1.40.0'): DigitalAsset
+    private function website(string $domain, string $version = '1.41.0'): DigitalAsset
     {
         $site = DigitalAsset::factory()->create(['brand_id' => $this->brand->id, 'type' => 'website', 'cms' => 'wordpress', 'name' => $domain, 'domain' => $domain, 'primary_url' => 'https://'.$domain.'/']);
         $connection = CoreConnection::factory()->create([
@@ -367,6 +409,11 @@ final class SiteAnalyticsTest extends TestCase
         CoreConnectionCredential::factory()->create(['connection_id' => $connection->id, 'encrypted_payload' => ['client_id' => 'client-'.$domain, 'shared_secret' => self::SECRET]]);
 
         return $site;
+    }
+
+    private function measuredSince(string $when): void
+    {
+        $this->meter->fresh()->forceFill(['first_visit_at' => CarbonImmutable::now()->modify($when)])->save();
     }
 
     private function admin(): User

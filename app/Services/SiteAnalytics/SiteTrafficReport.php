@@ -30,12 +30,12 @@ final class SiteTrafficReport
      * @param  array{0: CarbonImmutable, 1: CarbonImmutable}|null  $before  the span compared with
      * @return array<string, mixed>
      */
-    public function for(DigitalAsset $site, CarbonImmutable $from, CarbonImmutable $now, array $starts, callable $source, ?array $before): array
+    public function for(DigitalAsset $site, CarbonImmutable $from, CarbonImmutable $to, array $starts, callable $source, ?array $before): array
     {
         $edges = array_map(fn (CarbonImmutable $at): int => $at->getTimestamp(), $starts);
-        $offset = $now->getOffset();
+        $offset = $to->getOffset();
         $rows = $hours = $devices = $campaigns = $again = [];
-        $visits = SiteVisit::counted([$site->id])->whereBetween('started_at', [$from->utc(), $now->utc()])->orderBy('id')
+        $visits = SiteVisit::counted([$site->id])->whereBetween('started_at', [$from->utc(), $to->utc()])->orderBy('id')
             ->select(['source', 'device', 'campaign', 'page_count', 'seconds', 'contact_kind', 'is_returning', 'started_at']);
         foreach ($visits->cursor() as $visit) {
             $at = (int) strtotime($visit->started_at.' UTC');
@@ -58,7 +58,7 @@ final class SiteTrafficReport
         return [
             'rows' => array_values($rows), 'hours' => array_values($hours), 'devices' => array_values($devices), 'again' => array_values($again),
             'campaigns' => $this->campaigns($site, $campaigns),
-            ...$this->pages($site->id, $from, $now, $source),
+            ...$this->pages($site->id, $from, $to, $source),
             'before' => $before === null ? null : SiteVisit::counted([$site->id])->whereBetween('started_at', [$before[0]->utc(), $before[1]->utc()])
                 ->groupBy('source')->selectRaw('source, count(*) as n')->get()->map(fn (object $row): array => [$source((string) $row->source), (int) $row->n])->all(),
         ];
@@ -69,10 +69,10 @@ final class SiteTrafficReport
      *
      * @return array{pages: list<array{0: string, 1: string}>, views: list<array{0: int, 1: int, 2: int, 3: int, 4: int}>}
      */
-    private function pages(int $siteId, CarbonImmutable $from, CarbonImmutable $now, callable $source): array
+    private function pages(int $siteId, CarbonImmutable $from, CarbonImmutable $to, callable $source): array
     {
         $steps = fn () => SiteVisit::counted([$siteId])->join('site_visit_steps', 'site_visit_steps.site_visit_id', '=', 'site_visits.id')
-            ->whereBetween('started_at', [$from->utc(), $now->utc()])->where('kind', SiteVisitStep::PAGE);
+            ->whereBetween('started_at', [$from->utc(), $to->utc()])->where('kind', SiteVisitStep::PAGE);
         $top = $steps()->groupBy('path')->selectRaw('path, count(*) as n, max(site_visit_steps.id) as newest')->orderByDesc('n')->orderBy('path')->limit(self::MAX_PAGES)->get();
         $titles = DB::table('site_visit_steps')->whereIn('id', $top->pluck('newest'))->pluck('title', 'path');
         $index = $top->pluck('path')->flip();

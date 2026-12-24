@@ -1,5 +1,13 @@
 # PRODUCT_CAPABILITY_LEDGER
 
+## 2026-12-24 — Site ölçümü: takvimli tarih seçimi (Connector 1.41.0)
+
+- **Neden (yakup):** "analiz kısmındaki tarih filtresi çalışmıyor. tarih filtresini çok daha iyi yap. moxdopdaki takvim filtresi gibi yap." Sitelerin MoxDOP menüsünde düğmeler gerçekten çalışmıyordu: `add_query_arg` boş değerin "=" işaretini siliyor, dönem MoxDOP'a ulaşmıyor, hep "Bu ay" geliyordu. Panelde çalışıyordu ama ölçüm iki günlük olduğu için üç seçenek aynı sayıyı gösteriyordu.
+- **Takvim:** panelin tarih seçicisiyle aynı düzen (`analiz.js` içinde, çünkü WordPress'te Alpine yok): Bugün, Dün, Son 7 / 28 gün, Bu ay, Geçen ay, Son 3 / 12 ay, Tüm zamanlar ve iki ayın takviminde seçilen herhangi iki gün; karşılaştırılan günler düğmede yazar. Hazır seçenek basınca, seçilen günler "Uygula" ile gelir. Seçim sekme açık kaldıkça durur.
+- **Kural:** `AnalyticsPeriod` (dönem, karşılaştırma, çubuklar). Ölçümden önceki günler takvimde kapalıdır ve grafikte boş gün gibi gösterilmez. Çubuklar 2 güne kadar saat, 62 güne kadar gün, 190 güne kadar hafta, sonrası ay.
+- **Adres:** `donem=` hazır seçenek ya da `2026-12-01_2026-12-10`; 1.39 ve 1.40 kurulu siteler eski seçeneklerle çalışır.
+- **Durum:** CODED, TESTED (`SiteAnalyticsTest`, sqlite ve PostgreSQL; panelde ve gerçek WordPress yönetiminde tarayıcıyla denendi).
+
 ## 2026-12-24 — Site ölçümü: Ziyaretler görünümü (Connector 1.40.0)
 
 - **Neden (yakup):** "analiz ekranında sadece lead analizleri var. başka analizlere gerek yok mu?" Ziyaret sayısı, süre, sayfa ve cihaz zaten toplanıyordu ama ekranda yoktu.

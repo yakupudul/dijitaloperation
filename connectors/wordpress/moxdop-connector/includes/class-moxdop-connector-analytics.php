@@ -20,7 +20,8 @@ final class MoxDOP_Connector_Analytics
 
     const PATH = '/api/connectors/wordpress/analytics';
 
-    const PERIODS = ['gun', 'hafta', 'ay', 'uc'];
+    /** A ready choice ("hafta") or two days ("2026-12-01_2026-12-10"); MoxDOP decides whether it knows it. */
+    const PERIOD = '/^(?:[a-z]{2,8}|\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2})$/';
 
     public function register()
     {
@@ -150,7 +151,8 @@ final class MoxDOP_Connector_Analytics
     public function screen()
     {
         MoxDOP_Connector_Admin_UI::open(self::PAGE, '');
-        $url = add_query_arg(['action' => self::ACTION, '_wpnonce' => wp_create_nonce(self::ACTION), 'donem' => ''], admin_url('admin-ajax.php'));
+        // The screen writes the period behind the address. add_query_arg drops the "=" of an empty value, so it is added here.
+        $url = add_query_arg(['action' => self::ACTION, '_wpnonce' => wp_create_nonce(self::ACTION)], admin_url('admin-ajax.php')).'&donem=';
         echo '<div class="anz" data-analiz="'.esc_url($url).'" data-heading="h1"></div>';
         MoxDOP_Connector_Admin_UI::close();
     }
@@ -162,7 +164,7 @@ final class MoxDOP_Connector_Analytics
             wp_send_json_error(['message' => 'Oturum süresi doldu, sayfayı yenileyin.'], 403);
         }
         $period = isset($_GET['donem']) ? sanitize_key(wp_unslash($_GET['donem'])) : 'ay';
-        if (! in_array($period, self::PERIODS, true)) {
+        if (preg_match(self::PERIOD, $period) !== 1) {
             $period = 'ay';
         }
         $kept = get_transient('moxdop_analytics_'.$period);

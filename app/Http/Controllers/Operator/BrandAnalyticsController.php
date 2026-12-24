@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Operator;
 
 use App\Models\DigitalAsset;
+use App\Services\SiteAnalytics\AnalyticsPeriod;
 use App\Services\SiteAnalytics\SiteAnalyticsReport;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,8 +14,8 @@ final class BrandAnalyticsController
 {
     public function __invoke(Request $request, string $brand, string $site, SiteAnalyticsReport $report): JsonResponse
     {
-        $period = (string) $request->query('donem', 'ay');
-        abort_unless(isset(SiteAnalyticsReport::PERIODS[$period]), 404);
+        $period = (string) $request->query('donem', AnalyticsPeriod::DEFAULT);
+        abort_unless(AnalyticsPeriod::known($period), 404);
         $asset = DigitalAsset::query()->where('brand_id', (int) $brand)->where('type', 'website')->findOrFail((int) $site);
 
         return response()->json(Cache::remember('site-analytics.'.$asset->id.'.'.$period, 60, fn (): array => $report->for($asset, $period)));

@@ -1,7 +1,8 @@
 <?php
 
 return [
-    'connector_version' => '1.40.0',
+    'connector_version' => '1.41.0',
+    // 1.41.0 (yakup 2026-12-24): a calendar on the Analiz screen, any two days can be asked.
     // 1.40.0 (yakup 2026-12-24): "Ziyaretler" on the Analiz screen, pages report whether the browser came before.
     // 1.39.0 (yakup 2026-12-22): own visit and contact measurement, "Analiz" tab in the site's MoxDOP menu.
     'analytics_min_plugin_version' => '1.39.0',

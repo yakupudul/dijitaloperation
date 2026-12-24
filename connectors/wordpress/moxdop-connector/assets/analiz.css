@@ -17,6 +17,46 @@
 .anz .anz-seg button{height:34px;padding:0 13px;border-radius:7px;font-weight:500;font-size:14px;color:var(--muted);white-space:nowrap;text-align:center}
 .anz .anz-seg button:hover{color:var(--ink)}
 .anz .anz-seg button[aria-pressed=true]{background:var(--soft);color:var(--ink);font-weight:600}
+.anz .anz-date{position:relative}
+.anz .anz-dbtn{display:flex;align-items:center;gap:12px;min-height:48px;padding:5px 12px 5px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.anz .anz-dbtn:hover,.anz .anz-dbtn[aria-expanded=true]{background:var(--soft)}
+.anz .anz-dbtn svg{color:var(--muted)}
+.anz .anz-dbtn span{display:grid;line-height:1.35}
+.anz .anz-dbtn small{font-size:13px;color:var(--muted)}
+.anz .anz-dbtn b{font-size:15px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.anz .anz-dbtn em{font-style:normal;font-size:13px;color:var(--muted);border-left:1px solid var(--line);padding-left:12px;white-space:nowrap}
+.anz .anz-dbtn .anz-ch{width:18px;height:18px;transition:transform .15s}
+.anz .anz-dbtn[aria-expanded=true] .anz-ch{transform:rotate(180deg)}
+.anz .anz-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:20;width:780px;display:grid;grid-template-columns:204px minmax(0,1fr);background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 48px rgba(20,24,28,.16)}
+.anz .anz-pre{display:grid;align-content:start;gap:2px;padding:12px;border-right:1px solid var(--line)}
+.anz .anz-pre button{min-height:38px;padding:0 12px;border-radius:8px;font-size:15px;color:var(--text)}
+.anz .anz-pre button:hover{background:var(--soft)}
+.anz .anz-pre button[aria-pressed=true]{background:var(--soft);color:var(--ink);font-weight:600}
+.anz .anz-pop button:disabled{color:var(--muted);opacity:.5;cursor:default;background:none}
+.anz .anz-cal{padding:16px 20px}
+.anz .anz-dates{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:end}
+.anz .anz-dates i{font-style:normal;color:var(--muted);padding-bottom:9px}
+.anz .anz-dates label{display:block;margin:0;font-size:13px;color:var(--muted)}
+.anz .anz-dates input{display:block;width:100%;height:42px;margin:4px 0 0;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:transparent;box-shadow:none;color:var(--ink);font-family:inherit;font-size:15px;font-weight:500;line-height:1.4}
+.anz .anz-dates input:focus{border-color:var(--teal);outline:1px solid var(--teal)}
+.anz .anz-months{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:16px}
+.anz .anz-mh{position:relative;display:flex;align-items:center;justify-content:center;height:34px}
+.anz .anz-mh b{font-weight:600;color:var(--ink)}
+.anz .anz-arrow{position:absolute;left:0;top:0;width:34px;height:34px;display:grid;place-items:center;border-radius:8px;color:var(--ink)}
+.anz .anz-arrow[data-step="1"]{left:auto;right:0}
+.anz .anz-arrow:hover{background:var(--soft)}
+.anz .anz-arrow.anz-lone{display:none}
+.anz .anz-days{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px;margin-top:6px;text-align:center}
+.anz .anz-days i{font-style:normal;font-size:13px;color:var(--muted);height:26px}
+.anz .anz-days button{height:36px;text-align:center;border-radius:0;font-size:14.5px;color:var(--ink);font-variant-numeric:tabular-nums}
+.anz .anz-days button span{display:grid;place-items:center;width:36px;height:36px;margin:0 auto;border-radius:50%}
+.anz .anz-days button:not(:disabled):hover span{background:var(--soft);box-shadow:inset 0 0 0 1px var(--base)}
+.anz .anz-days button.anz-mid{background:var(--soft);margin-right:-.6px}
+.anz .anz-days button.anz-from{background:linear-gradient(90deg,transparent 50%,var(--soft) 50%)}
+.anz .anz-days button.anz-to{background:linear-gradient(270deg,transparent 50%,var(--soft) 50%)}
+.anz .anz-days button.anz-end span,.anz .anz-days button.anz-end:hover span{background:var(--teal);color:#fff;font-weight:600;box-shadow:none}
+.anz .anz-dend{display:flex;align-items:center;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.anz .anz-dend p{flex:1;color:var(--muted);font-size:14px}
 .anz .anz-filt{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px;padding:9px 14px;background:var(--note);border-radius:10px;color:var(--ink)}
 .anz .anz-filt button{font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .anz .anz-wait{display:grid;justify-items:start;gap:14px;margin-top:28px;padding:26px 0;border-top:1px solid var(--line);color:var(--muted)}
@@ -164,6 +204,22 @@
   .anz table.anz-stk .anz-meter{justify-content:flex-start}
   .anz table.anz-stk .anz-meter span{flex:1;width:auto}
   .anz table.anz-stk .anz-meter em{text-align:right}
+  .anz .anz-date{flex:1 1 100%}
+  .anz .anz-dbtn{width:100%}
+  .anz .anz-dbtn em{display:none}
+  .anz .anz-dbtn .anz-ch{margin-left:auto}
+  .anz .anz-pop{left:0;width:auto;grid-template-columns:minmax(0,1fr)}
+  .anz .anz-pre{grid-template-columns:1fr 1fr;border-right:0;border-bottom:1px solid var(--line)}
+  .anz .anz-pre button:last-child{grid-column:1/-1}
+  .anz .anz-cal{padding:14px}
+  .anz .anz-months{grid-template-columns:minmax(0,1fr)}
+  .anz .anz-mon:first-child{display:none}
+  .anz .anz-arrow.anz-lone{display:grid}
+  .anz .anz-days button{height:40px}
+  .anz .anz-days button span{width:40px;height:40px}
+  .anz .anz-dend{flex-wrap:wrap}
+  .anz .anz-dend p{flex:1 1 100%}
+  .anz .anz-dend button{flex:1}
   .anz table.anz-vis td.anz-n{width:auto}
   .anz .anz-hg{grid-template-columns:34px repeat(24,minmax(0,1fr));gap:1px}
   .anz .anz-hd{font-size:13px}
@@ -207,5 +263,7 @@
 }
 .dark .anz{--bg:transparent;--grid:#1f2630;--base:#3a4250;--note:#3a3115;--ink:#fff;--text:#d0d5dd;--muted:#98a2b3;--line:#283040;--soft:rgba(255,255,255,.06);--teal:#3aa79f;--teal-dark:#58c2ba;--ok:#4cc38a;--bad:#f97066}
 .dark .anz .anz-tip{background:#1a2231}
+.dark .anz .anz-pop{background:#20201e}
+.dark .anz .anz-dates input{color-scheme:dark}
 .mxa-body:has(>.anz){max-width:1240px}
 body.moxdop-admin:has(.anz){background:#fff}

@@ -7,7 +7,9 @@
 (function () {
   if (window.siteAnaliz) { window.siteAnaliz(); return; }
 
-  var PERIODS = [['gun', 'Bugün'], ['hafta', '7 gün'], ['ay', 'Bu ay'], ['uc', '3 ay']];
+  var PERIODS = [['gun', 'Bugün'], ['dun', 'Dün'], ['hafta', 'Son 7 gün'], ['dort', 'Son 28 gün'], ['ay', 'Bu ay'], ['gecen', 'Geçen ay'], ['uc', 'Son 3 ay'], ['yil', 'Son 12 ay'], ['hepsi', 'Tüm zamanlar']];
+  var CHOSEN = /^(\d{4}-\d\d-\d\d)_(\d{4}-\d\d-\d\d)$/;
+  var MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
   var VIEWS = [['ulasan', 'Ulaşanlar'], ['ziyaret', 'Ziyaretler']];
   var DAYS = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
   var DAY = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
@@ -18,7 +20,10 @@
     wa: '<path d="M4 20l1.300-4.200A8 8 0 1 1 8.300 18.800z"/><path d="M9 9.500c.3 2.600 2.300 4.900 5.200 5.500"/>',
     tel: '<path d="M6 4h3l1.500 4-2 1.500a11 11 0 0 0 6 6l1.500-2 4 1.500v3a1.800 1.800 0 0 1-2 1.800A15.500 15.500 0 0 1 4.200 6 1.800 1.800 0 0 1 6 4z"/>',
     form: '<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8.500 9h7M8.500 12.500h7M8.500 16h4"/>',
-    dn: '<path d="M6 9.500l6 6 6-6"/>'
+    dn: '<path d="M6 9.500l6 6 6-6"/>',
+    lt: '<path d="M14.500 6l-6 6 6 6"/>',
+    rt: '<path d="M9.500 6l6 6-6 6"/>',
+    cal: '<rect x="4" y="5.500" width="16" height="15" rx="2"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/>'
   };
   var SHORT = 7;
   var LONG = 40;
@@ -39,11 +44,33 @@
   function share(n, all) { return '%' + whole(all ? Math.round(n / all * 100) : 0); }
   function cut(s, n) { s = String(s); return s.length > n ? s.slice(0, n - 1).replace(/\s+$/, '') + '…' : s; }
 
+  /* Days travel as "2026-12-24"; they are counted in UTC so that no clock change moves them. */
+  function day(v) { return new Date(v + 'T00:00:00Z'); }
+  function iso(d) { return d.toISOString().slice(0, 10); }
+  function later(v, days) { var d = day(v); d.setUTCDate(d.getUTCDate() + days); return iso(d); }
+  function monthOf(v, step) { var d = day(v); return iso(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + (step || 0), 1))); }
+  function today() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' }); }
+  function brief(v, year) { var d = day(v); return d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()].slice(0, 3) + (year ? ' ' + d.getUTCFullYear() : ''); }
+  function span(a, b) { return a === b ? brief(a, true) : brief(a, a.slice(0, 4) !== b.slice(0, 4)) + ' – ' + brief(b, true); }
+
+  /* First and last day of a choice; days before the measurement began are left out where some are left. */
+  function range(period, first) {
+    var t = today();
+    var own = CHOSEN.exec(period);
+    var r = own ? [own[1], own[2]] : {
+      gun: [t, t], dun: [later(t, -1), later(t, -1)], hafta: [later(t, -6), t], dort: [later(t, -27), t], ay: [monthOf(t), t],
+      gecen: [monthOf(t, -1), later(monthOf(t), -1)], uc: [later(t, -90), t], yil: [later((Number(t.slice(0, 4)) - 1) + t.slice(4), 1), t], hepsi: [first || t, t]
+    }[period];
+    return first && r[0] < first && r[1] >= first ? [first, r[1]] : r;
+  }
+
   function Screen(el) {
     this.el = el;
     this.url = el.getAttribute('data-analiz');
     this.tag = el.getAttribute('data-heading') === 'h1' ? 'h1' : 'h2';
-    this.period = 'ay';
+    this.period = this.kept();
+    this.cal = null;
+    this.first = '';
     this.view = 'ulasan';
     this.filter = null;
     this.open = '';
@@ -61,13 +88,8 @@
     el.addEventListener('click', function (e) {
       var hit = function (s) { return e.target.closest(s); };
       var x;
-      if ((x = hit('[data-per]'))) {
-        self.period = x.getAttribute('data-per');
-        self.open = '';
-        self.long = false;
-        self.draw();
-        self.load();
-        self.focus('[data-per="' + self.period + '"]');
+      if (hit('[data-date]')) {
+        self.calendar(hit);
       } else if ((x = hit('[data-view]'))) {
         self.view = x.getAttribute('data-view');
         self.long = false;
@@ -90,7 +112,22 @@
         self.load();
       }
     });
+    // The calendar closes with a press elsewhere, and with Escape.
+    var away = function (e) {
+      if (!el.isConnected) { document.removeEventListener('pointerdown', away); return; }
+      if (self.cal && !(e.target.closest && e.target.closest('[data-date]') && el.contains(e.target))) { self.cal = null; self.redate(); }
+    };
+    document.addEventListener('pointerdown', away);
+    el.addEventListener('change', function (e) {
+      var side = e.target.getAttribute('data-day-of');
+      if (side && self.cal && e.target.value) { self.type(side, e.target.value); }
+    });
+    el.addEventListener('pointerover', function (e) {
+      var cell = self.cal && self.cal.half && e.target.closest('[data-day]');
+      if (cell && !cell.disabled) { self.paint(cell.getAttribute('data-day')); }
+    });
     el.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && self.cal) { self.cal = null; self.redate(); self.focus('[data-open]'); return; }
       var node = e.target.closest ? e.target.closest('.anz-nd') : null;
       if (node && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault();
@@ -104,7 +141,7 @@
     window.addEventListener('resize', resized);
     var timer = window.setInterval(function () {
       if (!el.isConnected) { window.clearInterval(timer); return; }
-      if (document.visibilityState === 'visible' && !el.matches(':hover')) { self.load(); }
+      if (document.visibilityState === 'visible' && !el.matches(':hover') && !self.cal) { self.load(); }
     }, 90000);
     if (document.fonts && document.fonts.ready) { document.fonts.ready.then(function () { self.draw(); }); }
   };
@@ -133,6 +170,7 @@
       });
     }).then(function (data) {
       self.cache[period] = self.read(data);
+      self.first = data.first || '';
       self.error = '';
       if (self.period === period) { self.draw(); }
     }).catch(function (e) {
@@ -167,9 +205,132 @@
   Screen.prototype.head = function () {
     var self = this;
     return '<div class="anz-head"><div><' + this.tag + '>Analiz</' + this.tag + '><p>Siteye kimler geldi, nereden geldi, kaçı ulaştı. Botlar ve yönetici girişleri sayılmaz.</p></div>'
-      + '<div class="anz-seg" role="group" aria-label="Dönem">' + PERIODS.map(function (p) {
-        return '<button type="button" data-per="' + p[0] + '" aria-pressed="' + (self.period === p[0]) + '">' + p[1] + '</button>';
-      }).join('') + '</div></div>';
+      + '<div class="anz-date" data-date>' + this.date() + '</div></div>';
+  };
+
+  /* The chosen days stay while the browser tab is open, on every site. */
+  Screen.prototype.kept = function () {
+    var p = null;
+    try { p = window.sessionStorage.getItem('analiz-donem'); } catch (e) { p = null; }
+    return p && (CHOSEN.test(p) || PERIODS.some(function (x) { return x[0] === p; })) ? p : 'ay';
+  };
+
+  Screen.prototype.show = function (period) {
+    this.period = period;
+    this.cal = null;
+    this.open = '';
+    this.long = false;
+    this.error = '';
+    try { window.sessionStorage.setItem('analiz-donem', period); } catch (e) { /* only remembered for comfort */ }
+    this.draw();
+    this.load();
+    this.focus('[data-open]');
+  };
+
+  Screen.prototype.redate = function () {
+    var box = this.el.querySelector('[data-date]');
+    if (box) { box.innerHTML = this.date(); this.paint(); }
+  };
+
+  Screen.prototype.called = function (period) {
+    var found = PERIODS.filter(function (p) { return p[0] === period; })[0];
+    return found ? found[1] : 'Seçilen günler';
+  };
+
+  /* The button with the days shown and, when open, the ready choices beside a calendar of two months. */
+  Screen.prototype.date = function () {
+    var self = this;
+    var c = this.cal;
+    var shown = range(this.period, this.first);
+    var d = this.cache[this.period];
+    var button = '<button type="button" class="anz-dbtn" data-open aria-haspopup="dialog" aria-expanded="' + !!c + '">' + icon('cal') + '<span><small>' + this.called(this.period) + '</small><b>' + span(shown[0], shown[1]) + '</b></span>'
+      + (d && d.compared ? '<em>karşılaştırma: ' + span(d.compared[0], d.compared[1]) + '</em>' : '') + icon('dn', ' anz-ch') + '</button>';
+    if (!c) { return button; }
+    var limit = ' min="' + this.first + '" max="' + today() + '"';
+    return button + '<div class="anz-pop" role="dialog" aria-label="Tarih seçimi"><div class="anz-pre">' + PERIODS.map(function (p) {
+      var early = self.first && range(p[0], '')[1] < self.first;
+      return '<button type="button" data-per="' + p[0] + '" aria-pressed="' + (c.period === p[0]) + '"' + (early ? ' disabled' : '') + '>' + p[1] + '</button>';
+    }).join('') + '</div><div class="anz-cal"><div class="anz-dates"><label>Başlangıç<input type="date" data-day-of="a" value="' + c.a + '"' + limit + '></label><i>–</i><label>Bitiş<input type="date" data-day-of="b" value="' + (c.half ? '' : c.b) + '"' + limit + '></label></div>'
+      + '<div class="anz-months">' + [-1, 0].map(function (step) { return self.month(monthOf(c.view, step), step); }).join('') + '</div>'
+      + '<div class="anz-dend"><p>' + (c.half ? 'Şimdi bitiş gününü seç.' : this.first ? 'Ölçüm ' + brief(this.first, true) + ' günü başladı.' : '') + '</p><button type="button" class="anz-btn" data-cancel>Vazgeç</button><button type="button" class="anz-btn anz-pri" data-apply>Uygula</button></div></div></div>';
+  };
+
+  Screen.prototype.month = function (start, step) {
+    var d = day(start);
+    var count = day(later(monthOf(start, 1), -1)).getUTCDate();
+    var lead = (d.getUTCDay() + 6) % 7;
+    var t = today();
+    var cells = '';
+    var arrow = function (by, on, shape, label, extra) { return '<button type="button" class="anz-arrow' + extra + '" data-step="' + by + '" aria-label="' + label + '"' + (on ? '' : ' disabled') + '>' + icon(shape) + '</button>'; };
+    var back = !this.first || start > monthOf(this.first);
+    for (var i = 0; i < count; i++) {
+      var v = later(start, i);
+      cells += '<button type="button" data-day="' + v + '" aria-label="' + brief(v, true) + '"' + (i ? '' : ' style="grid-column-start:' + (lead + 1) + '"') + (v > t || (this.first && v < this.first) ? ' disabled' : '') + '><span>' + (i + 1) + '</span></button>';
+    }
+    return '<div class="anz-mon"><div class="anz-mh">' + arrow(-1, back, 'lt', 'Önceki ay', step ? '' : ' anz-lone') + '<b>' + MONTHS[d.getUTCMonth()] + ' ' + d.getUTCFullYear() + '</b>' + (step === 0 ? arrow(1, monthOf(start) < monthOf(t), 'rt', 'Sonraki ay', '') : '')
+      + '</div><div class="anz-days">' + DAY.map(function (n) { return '<i>' + n + '</i>'; }).join('') + cells + '</div></div>';
+  };
+
+  /* Colours the chosen days; while the last day is still open, the days up to the pointer. */
+  Screen.prototype.paint = function (pointed) {
+    var c = this.cal;
+    if (!c) { return; }
+    var a = c.a;
+    var b = c.half ? pointed || c.a : c.b;
+    if (b < a) { a = b; b = c.a; }
+    this.el.querySelectorAll('[data-day]').forEach(function (x) {
+      var v = x.getAttribute('data-day');
+      x.className = (v === a || v === b ? 'anz-end' : '') + (v > a && v < b ? ' anz-mid' : '') + (v === a && a !== b ? ' anz-from' : '') + (v === b && a !== b ? ' anz-to' : '');
+      x.setAttribute('aria-pressed', String(v >= a && v <= b));
+    });
+  };
+
+  Screen.prototype.type = function (side, value) {
+    var c = this.cal;
+    var t = today();
+    value = value > t ? t : this.first && value < this.first ? this.first : value;
+    c[side] = value;
+    if (side === 'b' || c.half) { c.half = false; c.b = side === 'b' ? value : c.b < value ? value : c.b; }
+    if (c.a > c.b) { c[side === 'a' ? 'b' : 'a'] = value; }
+    c.period = '';
+    c.view = c.b;
+    this.redate();
+    this.focus('[data-day-of="' + side + '"]');
+  };
+
+  Screen.prototype.calendar = function (hit) {
+    var c = this.cal;
+    var x;
+    if (hit('[data-open]')) {
+      var shown = range(this.period, this.first);
+      this.cal = c ? null : { period: this.period, a: shown[0], b: shown[1], view: shown[1], half: false };
+      this.redate();
+      this.focus('[data-open]');
+    } else if ((x = hit('[data-per]'))) {
+      this.show(x.getAttribute('data-per'));
+    } else if ((x = hit('[data-step]'))) {
+      c.view = monthOf(c.view, Number(x.getAttribute('data-step')));
+      this.redate();
+      this.focus('[data-step="' + x.getAttribute('data-step') + '"]:not(:disabled)');
+    } else if ((x = hit('[data-day]'))) {
+      var v = x.getAttribute('data-day');
+      if (c.half) {
+        c.b = v < c.a ? c.a : v;
+        c.a = v < c.a ? v : c.a;
+      } else {
+        c.a = c.b = v;
+      }
+      c.half = !c.half;
+      c.period = '';
+      this.redate();
+      this.focus('[data-day="' + v + '"]');
+    } else if (hit('[data-apply]')) {
+      this.show(c.period || c.a + '_' + c.b);
+    } else if (hit('[data-cancel]')) {
+      this.cal = null;
+      this.redate();
+      this.focus('[data-open]');
+    }
   };
 
   Screen.prototype.tabs = function (d) {
@@ -229,7 +390,7 @@
   };
 
   Screen.prototype.compare = function (d, total, before) {
-    if (!d.before) { return esc(d.label) + '.' + (d.partial ? ' Ölçüm başlangıcı ' + esc(d.since) + '.' : ''); }
+    if (!d.before) { return esc(d.label) + '.' + (d.partial ? ' Ölçüm ' + esc(d.since) + ' günü başladı, daha öncesi yok.' : ''); }
     var change = before >= 10 ? Math.round((total - before) / before * 100) : 0;
     return esc(d.label) + '. ' + esc(d.before_label) + ' ' + whole(before)
       + (change ? ', <b' + (change < 0 ? ' class="anz-dn"' : '') + '>%' + whole(Math.abs(change)) + ' ' + (change < 0 ? 'azaldı' : 'arttı') + '</b>' : '') + '.';
@@ -330,6 +491,7 @@
     var devices = t.devices.filter(of(0));
     var again = t.again.filter(of(0));
     var known = total(again, 1);
+    var oneDay = d.from === d.to;
     var facts = [
       ['Ortalama kalma süresi', time(total(rows, 3) / visits)],
       ['Ziyaret başına sayfa', one(total(rows, 4) / visits)],
@@ -357,14 +519,14 @@
       + (visits ? '' : '<p class="anz-empty">Bu dönemde ziyaret yok.</p>')
       + this.table('Nereden geldiler', f ? '' : 'Birine dokun, bütün sayfa ona göre süzülsün.', 'Kaynak', sources)
       + this.readPages(d, of)
-      + (this.period === 'gun' || !visits ? '' : '<section class="anz-s"><div class="anz-sh"><h2>Hangi gün, hangi saatte geliyorlar</h2><p data-peak></p></div><div class="anz-heat" data-heat></div></section>')
+      + (oneDay || !visits ? '' : '<section class="anz-s"><div class="anz-sh"><h2>Hangi gün, hangi saatte geliyorlar</h2><p data-peak></p></div><div class="anz-heat" data-heat></div></section>')
       + this.table('Reklam kampanyaları', '', 'Kampanya', campaigns)
       + this.table('Hangi cihazdan geldiler', '', 'Cihaz', group(devices, 1, function (k) { return DEVICES[k]; }, ''));
 
     var bars = d.buckets.map(function (b) { return { short: b[0], full: b[1], n: 0, c: 0 }; });
     rows.forEach(function (r) { if (bars[r[0]]) { bars[r[0]].n += r[2]; bars[r[0]].c += r[6]; } });
     this.chart(el.querySelector('[data-chart]'), bars, 'ziyaret', function (b) { return whole(b.n) + ' ziyaret<br>' + whole(b.c) + ' kişi ulaştı'; });
-    if (this.period !== 'gun' && visits) { this.heat(el.querySelector('[data-heat]'), el.querySelector('[data-peak]'), t.hours.filter(of(0))); }
+    if (!oneDay && visits) { this.heat(el.querySelector('[data-heat]'), el.querySelector('[data-peak]'), t.hours.filter(of(0)), this.weekdays(d)); }
   };
 
   /* Visits by something: how many, how long they stayed, how many of them reached the business. */
@@ -398,7 +560,14 @@
       }).join('') + '</tbody></table>' + (rows.length > TOP ? '<button type="button" class="anz-more" data-all>' + (this.long ? 'Kısa listeye dön' : 'Daha fazla göster') + '</button>' : '') + '</div></section>';
   };
 
-  Screen.prototype.heat = function (el, peak, rows) {
+  /* The days of the week that fall into the shown days: a day that was not measured is not an empty day. */
+  Screen.prototype.weekdays = function (d) {
+    var out = [];
+    for (var v = d.from; v <= d.to && out.length < 7; v = later(v, 1)) { out.push((day(v).getUTCDay() + 6) % 7); }
+    return out.sort();
+  };
+
+  Screen.prototype.heat = function (el, peak, rows, weekdays) {
     var cell = DAYS.map(function () { return Array.apply(null, Array(24)).map(function () { return { n: 0, c: 0 }; }); });
     rows.forEach(function (r) { cell[r[1]][r[2]].n += r[3]; cell[r[1]][r[2]].c += r[4]; });
     var most = 0;
@@ -411,8 +580,8 @@
     peak.textContent = says;
     var head = '<span></span>';
     for (var h = 0; h < 24; h++) { head += '<span class="anz-hh">' + (h % 3 ? '' : (h < 10 ? '0' : '') + h) + '</span>'; }
-    el.innerHTML = '<div class="anz-hg" role="img" aria-label="Güne ve saate göre ziyaret. ' + says + '">' + head + cell.map(function (day, i) {
-      return '<span class="anz-hd"><span>' + DAYS[i] + '</span><em>' + DAY[i] + '</em></span>' + day.map(function (x, h2) {
+    el.innerHTML = '<div class="anz-hg" role="img" aria-label="Güne ve saate göre ziyaret. ' + says + '">' + head + weekdays.map(function (i) {
+      return '<span class="anz-hd"><span>' + DAYS[i] + '</span><em>' + DAY[i] + '</em></span>' + cell[i].map(function (x, h2) {
         return '<b data-c="' + i + '.' + h2 + '">' + (x.n ? '<i style="opacity:' + (0.14 + 0.86 * x.n / most).toFixed(2) + '"></i>' : '') + '</b>';
       }).join('');
     }).join('') + '</div><p class="anz-key" aria-hidden="true">Az<span><i style="opacity:.14"></i></span><span><i style="opacity:.4"></i></span><span><i style="opacity:.7"></i></span><span><i></i></span>Çok</p><div class="anz-tip" hidden></div>';

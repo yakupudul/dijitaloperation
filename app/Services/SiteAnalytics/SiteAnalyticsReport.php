@@ -20,8 +20,6 @@ final class SiteAnalyticsReport
 {
     public const string TZ = 'Europe/Istanbul';
 
-    public const array PERIODS = ['gun' => 'Bugün', 'hafta' => '7 gün', 'ay' => 'Bu ay', 'uc' => '3 ay'];
-
     /** The order the screen draws them in. */
     public const array KINDS = [VisitRecorder::WHATSAPP, VisitRecorder::PHONE, VisitRecorder::FORM];
 
@@ -30,28 +28,24 @@ final class SiteAnalyticsReport
 
     private const int MAX_RECENT = 60;
 
-    private const array MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-
-    private const array DAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
-
     public function __construct(private readonly SiteMeters $meters, private readonly ContactMatcher $matcher, private readonly SiteTrafficReport $traffic) {}
 
     /** @return array<string, mixed> */
     public function for(DigitalAsset $site, string $period, ?CarbonImmutable $now = null): array
     {
         $now = ($now ?? CarbonImmutable::now())->setTimezone(self::TZ);
-        $period = isset(self::PERIODS[$period]) ? $period : 'ay';
         if ($site->brand_id !== null) {
             rescue(fn (): int => $this->matcher->run((int) $site->brand_id));
         }
         $meter = $this->meters->for($site);
-        [$from, $before, $label, $beforeLabel] = $this->range($period, $now);
-        $beforeTo = $this->beforeEnd($period, $before, $from, $now);
-        $buckets = $this->buckets($period, $from, $now);
+        $first = $meter->first_visit_at !== null ? CarbonImmutable::instance($meter->first_visit_at)->setTimezone(self::TZ) : null;
+        $span = AnalyticsPeriod::for($period, $now, $first);
+        [$from, $to] = [$span->from, $span->to];
+        $buckets = $span->buckets();
 
         $sources = $pages = [];
-        $contacts = $this->contacts($site->id, $from, $now);
-        $visits = $this->visits($site->id, $from, $now);
+        $contacts = $this->contacts($site->id, $from, $to);
+        $visits = $this->visits($site->id, $from, $to);
         $titles = $this->titles($site->id, $from);
         $top = $visits->groupBy('entry_path')->map(fn (Collection $rows): int => (int) $rows->sum('n'));
         // A page that brought a contact is always named, however few visits it had.
@@ -71,24 +65,28 @@ final class SiteAnalyticsReport
             $this->bucket($buckets, $row->at), $source($row->source), $page($row->entry_path), (int) array_search($row->contact_kind, self::KINDS, true),
         ]);
         $seen = $visits->map(fn (object $row): array => [$source($row->source), $page($row->entry_path), (int) $row->n])->all();
-        $compare = $meter->first_visit_at !== null && $meter->first_visit_at->lte($before);
         $prior = null;
-        if ($compare) {
-            $prior = $this->grouped($this->contacts($site->id, $before, $beforeTo), fn (object $row): array => [
+        if ($span->before !== null) {
+            $prior = $this->grouped($this->contacts($site->id, ...$span->before), fn (object $row): array => [
                 $source($row->source), $page($row->entry_path), (int) array_search($row->contact_kind, self::KINDS, true),
             ]);
         }
-        $recent = $this->recent($site, $now, $from, $source, $page);
-        $traffic = $this->traffic->for($site, $from, $now, array_column($buckets, 0), $source, $compare ? [$before, $beforeTo] : null);
+        $recent = $this->recent($site, $now, $from, $to, $source, $page);
+        $traffic = $this->traffic->for($site, $from, $to, array_column($buckets, 0), $source, $span->before);
 
         return [
-            'period' => $period,
-            'label' => $label,
-            'before_label' => $beforeLabel,
+            'period' => $span->key,
+            // The days shown and the first measured day, for the calendar; the days compared with, if there are any.
+            'from' => $from->toDateString(),
+            'to' => $to->toDateString(),
+            'first' => $first?->toDateString(),
+            'compared' => $span->before !== null ? [$span->before[0]->toDateString(), $span->before[1]->subSecond()->toDateString()] : null,
+            'label' => $span->label(),
+            'before_label' => $span->beforeLabel,
             'state' => ! $meter->is_enabled ? 'off' : ($meter->first_visit_at === null ? 'waiting' : 'on'),
-            'since' => $meter->first_visit_at !== null ? self::day(CarbonImmutable::instance($meter->first_visit_at)->setTimezone(self::TZ), $now) : '',
-            // Whether measurement began inside the period: its first days are then missing, not empty.
-            'partial' => $meter->first_visit_at !== null && $meter->first_visit_at->gt($from),
+            'since' => $first !== null ? AnalyticsPeriod::day($first, $now) : '',
+            // Measurement began inside the asked days: the days before it are missing, not empty, and left out.
+            'partial' => $span->clipped,
             'buckets' => array_map(fn (array $b): array => [$b[1], $b[2]], $buckets),
             'people' => $people,
             'visits' => $this->merged($seen),
@@ -98,52 +96,6 @@ final class SiteAnalyticsReport
             'sources' => array_map(TrafficSource::name(...), array_keys($sources)),
             'pages' => array_map(fn (string $path): array => [$path === '' ? 'Diğer sayfalar' : self::pageName($titles[$path] ?? null, $path), $path], array_map(strval(...), array_keys($pages))),
         ];
-    }
-
-    /**
-     * Start of the period, start of the same span before it, and how both are called.
-     *
-     * @return array{0: CarbonImmutable, 1: CarbonImmutable, 2: string, 3: string}
-     */
-    private function range(string $period, CarbonImmutable $now): array
-    {
-        $today = $now->startOfDay();
-
-        return match ($period) {
-            'gun' => [$today, $today->subDay(), self::day($now, $now).', şu ana kadar', 'Dün bu saatte'],
-            'hafta' => [$today->subDays(6), $today->subDays(13), self::span($today->subDays(6), $now), 'Önceki 7 günde'],
-            'uc' => [$today->subDays(90), $today->subDays(181), self::span($today->subDays(90), $now), 'Önceki 3 ayda'],
-            default => [$today->startOfMonth(), $today->startOfMonth()->subMonthNoOverflow(), self::span($today->startOfMonth(), $now), 'Geçen ayın aynı günlerinde'],
-        };
-    }
-
-    private function beforeEnd(string $period, CarbonImmutable $before, CarbonImmutable $from, CarbonImmutable $now): CarbonImmutable
-    {
-        $end = $before->addSeconds((int) $from->diffInSeconds($now));
-
-        return $period === 'ay' && $end->gt($from) ? $from : $end;
-    }
-
-    /** @return list<array{0: CarbonImmutable, 1: string, 2: string}> start, short name under the chart, full name */
-    private function buckets(string $period, CarbonImmutable $from, CarbonImmutable $now): array
-    {
-        $out = [];
-        if ($period === 'gun') {
-            for ($at = $from; $at->lte($now); $at = $at->addHour()) {
-                $out[] = [$at, $at->format('H:i'), $at->format('H:i').' - '.$at->addHour()->format('H:i')];
-            }
-        } elseif ($period === 'uc') {
-            for ($at = $from; $at->lte($now); $at = $at->addWeek()) {
-                $out[] = [$at, $at->day.' '.mb_substr(self::MONTHS[$at->month - 1], 0, 3), $at->day.' '.self::MONTHS[$at->month - 1].' haftası'];
-            }
-        } else {
-            for ($at = $from; $at->lte($now); $at = $at->addDay()) {
-                $name = self::DAYS[$at->dayOfWeek];
-                $out[] = [$at, $period === 'hafta' ? ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'][$at->dayOfWeek] : (string) $at->day, $at->day.' '.self::MONTHS[$at->month - 1].' '.$name];
-            }
-        }
-
-        return $out;
     }
 
     /** @param  list<array{0: CarbonImmutable, 1: string, 2: string}>  $buckets */
@@ -219,10 +171,10 @@ final class SiteAnalyticsReport
      *
      * @return list<array{w: string, k: int, s: int, p: int, t: string, ok: bool, way: list<array{0: string, 1: string}>}>
      */
-    private function recent(DigitalAsset $site, CarbonImmutable $now, CarbonImmutable $from, callable $source, callable $page): array
+    private function recent(DigitalAsset $site, CarbonImmutable $now, CarbonImmutable $from, CarbonImmutable $to, callable $source, callable $page): array
     {
         $visits = SiteVisit::query()->where('digital_asset_id', $site->id)->where('is_automated', false)->whereNotNull('contact_kind')
-            ->whereBetween('contacted_at', [$from->utc(), $now->utc()])->orderByDesc('contacted_at')->limit(self::MAX_RECENT)->with('steps')->get();
+            ->whereBetween('contacted_at', [$from->utc(), $to->utc()])->orderByDesc('contacted_at')->limit(self::MAX_RECENT)->with('steps')->get();
         $ids = $visits->pluck('campaign')->filter(fn (?string $c): bool => $c !== null && ctype_digit($c))->unique()->values()->all();
         $campaigns = $site->brand_id !== null ? AdClickReport::campaignNames((int) $site->brand_id, $ids) : [];
 
@@ -251,7 +203,7 @@ final class SiteAnalyticsReport
             return ['w' => match (true) {
                 $at->isSameDay($now) => 'Bugün '.$at->format('H:i'),
                 $at->isSameDay($now->subDay()) => 'Dün '.$at->format('H:i'),
-                default => $at->day.' '.mb_substr(self::MONTHS[$at->month - 1], 0, 3).' '.$at->format('H:i'),
+                default => $at->day.' '.AnalyticsPeriod::short($at).' '.$at->format('H:i'),
             }, 'k' => (int) array_search($visit->contact_kind, self::KINDS, true), 's' => $source($visit->source), 'p' => $page($visit->entry_path), 't' => $status, 'ok' => $ok, 'way' => $way];
         })->all();
     }
@@ -280,20 +232,6 @@ final class SiteAnalyticsReport
         $slug = trim(str_replace(['-', '_'], ' ', rawurldecode(basename(rtrim($path, '/')))));
 
         return $slug !== '' ? mb_strtoupper(mb_substr($slug, 0, 1)).mb_substr($slug, 1) : $path;
-    }
-
-    private static function day(CarbonImmutable $at, CarbonImmutable $now): string
-    {
-        return $at->day.' '.self::MONTHS[$at->month - 1].($at->year !== $now->year ? ' '.$at->year : '');
-    }
-
-    private static function span(CarbonImmutable $from, CarbonImmutable $to): string
-    {
-        if ($from->isSameDay($to)) {
-            return self::day($to, $to);
-        }
-
-        return $from->month === $to->month && $from->year === $to->year ? $from->day.'-'.self::day($to, $to) : self::day($from, $to).' - '.self::day($to, $to);
     }
 
     private function clock(?\DateTimeInterface $at): string
