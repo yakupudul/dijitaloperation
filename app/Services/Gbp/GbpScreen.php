@@ -24,16 +24,46 @@ final class GbpScreen
         'WEBSITE_CLICKS' => 'website_clicks',
     ];
 
+    /**
+     * Google answers up to yesterday, but its newest three days are zeros or a part of the day (seen on 14 brands,
+     * 2026-12-24). Counted as they are, they look like a fall, so every period ends on the last finished day.
+     */
+    public const int UNFINISHED_DAYS = 3;
+
     private const array STARS = ['ONE' => 1, 'TWO' => 2, 'THREE' => 3, 'FOUR' => 4, 'FIVE' => 5];
 
     public function __construct(private readonly GbpStandardInput $standards) {}
 
-    /** Latest collected performance day of the location (the date picker ends there), else yesterday. */
+    /** The last day Google has finished, from the newest stored day. */
+    public static function finishedDay(string $newest): CarbonImmutable
+    {
+        return CarbonImmutable::parse(substr($newest, 0, 10))->subDays(self::UNFINISHED_DAYS);
+    }
+
+    /**
+     * First and last finished day (Y-m-d) of each profile; one without a finished day is left out.
+     *
+     * @param  list<int>  $resourceIds
+     * @return array<int, array{0: string, 1: string}>
+     */
+    public static function days(array $resourceIds): array
+    {
+        if ($resourceIds === []) {
+            return [];
+        }
+
+        return DB::table('gbp_performance_daily')->whereIn('external_resource_id', $resourceIds)->groupBy('external_resource_id')
+            ->selectRaw('external_resource_id, min(reporting_date) as first_day, max(reporting_date) as last_day')->get()
+            ->mapWithKeys(fn (object $row): array => [(int) $row->external_resource_id => [substr((string) $row->first_day, 0, 10), self::finishedDay((string) $row->last_day)->toDateString()]])
+            ->filter(fn (array $days): bool => $days[0] <= $days[1])->all();
+    }
+
+    /** Last finished performance day of the location (the date picker ends there), else yesterday. */
     public function lastDay(?int $resourceId): CarbonImmutable
     {
-        $latest = $resourceId !== null ? DB::table('gbp_performance_daily')->where('external_resource_id', $resourceId)->max('reporting_date') : null;
+        $days = $resourceId !== null ? self::days([$resourceId])[$resourceId] ?? null : null;
 
-        return $latest !== null ? CarbonImmutable::parse((string) $latest)->startOfDay() : CarbonImmutable::yesterday();
+        return $days !== null ? CarbonImmutable::parse($days[1]) : CarbonImmutable::yesterday();
     }
 
     /**
@@ -80,9 +110,9 @@ final class GbpScreen
     {
         $daily = [];
         $totals = null;
-        $latest = DB::table('gbp_performance_daily')->where('external_resource_id', $resourceId)->max('reporting_date');
+        $latest = self::days([$resourceId])[$resourceId][1] ?? null;
         if ($latest !== null) {
-            [$start, $end] = self::bounds(CarbonImmutable::parse((string) $latest)->startOfDay(), $days);
+            [$start, $end] = self::bounds(CarbonImmutable::parse($latest), $days);
             $empty = array_fill_keys(array_unique(array_values(self::DAILY_METRICS)), 0);
             $rows = DB::table('gbp_performance_daily')->where('external_resource_id', $resourceId)->whereIn('metric', array_keys(self::DAILY_METRICS))
                 ->whereBetween('reporting_date', [$start->toDateString(), $end->toDateString().' 23:59:59'])->get(['reporting_date', 'metric', 'value']);
@@ -104,18 +134,18 @@ final class GbpScreen
     }
 
     /**
-     * Current and previous window sums per screen column (latest collected day = end).
+     * Current and previous window sums per screen column (last finished day = end).
      *
      * @return array{current: array<string, int>, previous: array<string, int>, has_previous: bool}|null
      */
     private function window(int $resourceId, int|SiteRange $days): ?array
     {
-        $latest = DB::table('gbp_performance_daily')->where('external_resource_id', $resourceId)->max('reporting_date');
+        $latest = self::days([$resourceId])[$resourceId][1] ?? null;
         if ($latest === null) {
             return null;
         }
         $range = $days instanceof SiteRange ? $days : new SiteRange($days);
-        $window = $range->window(CarbonImmutable::parse((string) $latest)->startOfDay());
+        $window = $range->window(CarbonImmutable::parse($latest));
         $empty = array_fill_keys(array_unique(array_values(self::DAILY_METRICS)), 0);
         $current = $empty;
         $previous = $empty;
@@ -140,7 +170,7 @@ final class GbpScreen
     }
 
     /**
-     * Start and end day of the analysis: the last $days up to the latest collected day, or the picker's range.
+     * Start and end day of the analysis: the last $days up to the last finished day, or the picker's range.
      *
      * @return array{0: CarbonImmutable, 1: CarbonImmutable}
      */

@@ -155,11 +155,11 @@ final class BrandOverviewTest extends TestCase
         }
         $this->googleAds(40);
         $gbp = $this->gbp();
-        for ($day = 0; $day < 56; $day++) {
-            // Last profile day 10-10: 2 calls a day in the current 28 days, 1 a day before.
+        for ($day = -3; $day < 56; $day++) { // the newest three days are not finished by Google yet
+            // Last finished profile day 10-10: 2 calls a day in the current 28 days, 1 a day before.
             $this->insertFacts('gbp_performance_daily', ['external_resource_id' => $gbp['resource']->id, 'digital_asset_id' => $gbp['asset']->id,
                 'reporting_date' => CarbonImmutable::parse('2026-10-10')->subDays($day)->toDateString(), 'metric' => 'CALL_CLICKS', 'run_id' => 1,
-                'location_name' => 'locations/22', 'value' => $day < 28 ? 2 : 1, 'collected_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+                'location_name' => 'locations/22', 'value' => $day < 0 ? 0 : ($day < 28 ? 2 : 1), 'collected_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
         }
 
         $kpis = $this->kpis();
@@ -210,16 +210,16 @@ final class BrandOverviewTest extends TestCase
         // First profile: last day 10-10, 1 call a day for 56 days. Second: last day 10-01, 3 directions a day for 28 days
         // and 1 website click a day the 28 before; its window ends on its own last day (ending it on 10-10 would give 85
         // now). The views metric is not an interaction.
-        for ($day = 0; $day < 56; $day++) {
+        for ($day = -3; $day < 56; $day++) {
             $this->insertFacts('gbp_performance_daily', ['external_resource_id' => $first['resource']->id, 'digital_asset_id' => $first['asset']->id,
                 'reporting_date' => CarbonImmutable::parse('2026-10-10')->subDays($day)->toDateString(), 'metric' => 'CALL_CLICKS', 'run_id' => 1,
-                'location_name' => 'locations/22', 'value' => 1, 'collected_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+                'location_name' => 'locations/22', 'value' => $day < 0 ? 0 : 1, 'collected_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
             $this->insertFacts('gbp_performance_daily', ['external_resource_id' => $secondResource->id, 'digital_asset_id' => $second->id,
                 'reporting_date' => CarbonImmutable::parse('2026-10-01')->subDays($day)->toDateString(), 'metric' => $day < 28 ? 'BUSINESS_DIRECTION_REQUESTS' : 'WEBSITE_CLICKS',
-                'run_id' => 2, 'location_name' => 'locations/23', 'value' => $day < 28 ? 3 : 1, 'collected_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+                'run_id' => 2, 'location_name' => 'locations/23', 'value' => $day < 0 ? 0 : ($day < 28 ? 3 : 1), 'collected_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
             $this->insertFacts('gbp_performance_daily', ['external_resource_id' => $secondResource->id, 'digital_asset_id' => $second->id,
                 'reporting_date' => CarbonImmutable::parse('2026-10-01')->subDays($day)->toDateString(), 'metric' => 'BUSINESS_IMPRESSIONS_MOBILE_MAPS',
-                'run_id' => 2, 'location_name' => 'locations/23', 'value' => 50, 'collected_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+                'run_id' => 2, 'location_name' => 'locations/23', 'value' => $day < 0 ? 0 : 50, 'collected_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
         }
 
         $kpis = $this->kpis();

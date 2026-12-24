@@ -22,9 +22,6 @@ final class MapReport
     /** The order the screen draws them in; the columns of every row. */
     public const array COLUMNS = ['calls', 'directions', 'website_clicks', 'views'];
 
-    /** Google answers up to yesterday, but the newest days are zeros or a part of the day; they would look like a fall. */
-    private const int UNFINISHED_DAYS = 3;
-
     /** A profile this many days behind the newest one no longer reports; it does not hold the others back. */
     private const int STALE_DAYS = 4;
 
@@ -42,7 +39,7 @@ final class MapReport
         }
         $locations = $this->desk->locations((int) $site->brand_id);
         $resources = $this->daily->resourceIds($locations->modelKeys());
-        $spans = $this->spans(array_values($resources));
+        $spans = GbpScreen::days(array_values($resources));
         $locations = $locations->filter(fn (DigitalAsset $l): bool => isset($resources[$l->id], $spans[$resources[$l->id]]))->values();
         if ($locations->isEmpty()) {
             return null;
@@ -156,19 +153,6 @@ final class MapReport
             $alone($titles, $i) => $titles[$i],
             default => $names[$i],
         }, $short, array_keys($short));
-    }
-
-    /**
-     * @param  list<int>  $resourceIds
-     * @return array<int, array{0: string, 1: string}> first and last finished day of each profile that has numbers
-     */
-    private function spans(array $resourceIds): array
-    {
-        return DB::table('gbp_performance_daily')->whereIn('external_resource_id', $resourceIds)->groupBy('external_resource_id')
-            ->selectRaw('external_resource_id, min(reporting_date) as first_day, max(reporting_date) as last_day')->get()
-            ->mapWithKeys(fn (object $row): array => [(int) $row->external_resource_id => [
-                substr((string) $row->first_day, 0, 10), CarbonImmutable::parse((string) $row->last_day)->subDays(self::UNFINISHED_DAYS)->toDateString(),
-            ]])->filter(fn (array $span): bool => $span[0] <= $span[1])->all();
     }
 
     /**

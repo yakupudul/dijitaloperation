@@ -307,9 +307,9 @@ final class BrandPageQueryCountTest extends TestCase
             'display_name' => 'Şube '.$n, 'status' => CoreExternalResource::STATUS_AVAILABLE]);
         $this->bind($asset, $resource, 'google_business_profile');
         $rows = [];
-        for ($day = 0; $day < 56; $day++) {
+        for ($day = -3; $day < 56; $day++) { // the newest three days are not finished by Google yet
             $rows[] = ['external_resource_id' => $resource->id, 'digital_asset_id' => $asset->id, 'reporting_date' => CarbonImmutable::parse('2026-10-10')->subDays($day)->toDateString(),
-                'metric' => 'CALL_CLICKS', 'run_id' => $n, 'location_name' => 'locations/'.$n, 'value' => $day < 28 ? 2 : 1, 'collected_at' => now(), 'created_at' => now(), 'updated_at' => now()];
+                'metric' => 'CALL_CLICKS', 'run_id' => $n, 'location_name' => 'locations/'.$n, 'value' => $day < 0 ? 0 : ($day < 28 ? 2 : 1), 'collected_at' => now(), 'created_at' => now(), 'updated_at' => now()];
         }
         $this->insertFacts('gbp_performance_daily', $rows);
 

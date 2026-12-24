@@ -1,5 +1,11 @@
 # PRODUCT_CAPABILITY_LEDGER
 
+## 2026-12-24 — İşletme Profili: Google'ın bitirmediği son üç gün sayılmaz
+
+- **Neden:** Google dünü de gönderir ama son üç gün sıfır ya da yarımdır. Her dönem bu günlerle bittiği için bütün harita karşılaştırmaları olduğundan düşük çıkıyordu.
+- **Kural tek yerde:** `GbpScreen::UNFINISHED_DAYS`, `finishedDay()`, `days()`. Kullananlar: İşletme Profili sayfası (Genel Bakış, Analiz, tarih seçici, `OperatorGbpWorkspace`), marka sayfasındaki etkileşim kartı ve yapılan işin sonucu (`MapsOutcomeReader`; 30 ve 90 günün sonucu Google o günleri bitirince ölçülür), Pazarlama (`OwnChannels`), Analiz › Google Harita (`MapReport`). İşletme Profili masasının aylık raporu yeni aya ayın 5'inde geçer.
+- **Durum:** CODED, TESTED.
+
 ## 2026-12-24 — Site ölçümü: Google Harita bölümü (Connector 1.42.0)
 
 - **Neden (yakup):** "Buraya google haritanın verilerini de çekelim mi sence?" Site ölçümü harita kaydından yapılan aramayı ve yol tarifini göremez; çok şubeli markada temasın büyük kısmı oradadır (Avrupadent, 30 gün: 4.578 arama, 2.126 yol tarifi).

@@ -26,10 +26,10 @@ final class GbpPerformance
         ExternalWriteAction::ACTION_PROFILE_UPDATE => 'kategori / hizmet ekleme',
     ];
 
-    /** The month being reported: the last complete calendar month (Y-m). */
+    /** The month being reported: the last calendar month Google has finished (Y-m); its last days come on the 4th. */
     public static function reportMonth(): string
     {
-        return CarbonImmutable::now('Europe/Istanbul')->startOfMonth()->subMonth()->format('Y-m');
+        return CarbonImmutable::now('Europe/Istanbul')->subDays(GbpScreen::UNFINISHED_DAYS + 1)->startOfMonth()->subMonth()->format('Y-m');
     }
 
     /**

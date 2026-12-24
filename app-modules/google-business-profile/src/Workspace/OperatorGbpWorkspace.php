@@ -7,6 +7,7 @@ use App\Models\CoreAssetBinding;
 use App\Models\DigitalAsset;
 use App\Models\Evidence;
 use App\Models\Run;
+use App\Services\Gbp\GbpScreen;
 use App\Services\Integrations\Google\GoogleBusinessProfileBoundCollector;
 use App\Support\Reality\UnavailableWorkspaceShells;
 use Carbon\CarbonImmutable;
@@ -272,11 +273,11 @@ final class OperatorGbpWorkspace implements GbpOperatorWorkspaceContract
     /** @return array<string, mixed> */
     private function performance(int $resourceId, int $days): array
     {
-        $latest = DB::table('gbp_performance_daily')->where('external_resource_id', $resourceId)->max('reporting_date');
+        $latest = GbpScreen::days([$resourceId])[$resourceId][1] ?? null;
         if ($latest === null) {
             return ['available' => false];
         }
-        $end = CarbonImmutable::parse((string) $latest)->startOfDay();
+        $end = CarbonImmutable::parse($latest);
         $currentStart = $end->subDays($days - 1);
         $previousStart = $end->subDays(2 * $days - 1);
         $rows = DB::table('gbp_performance_daily')

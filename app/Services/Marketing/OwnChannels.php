@@ -6,6 +6,7 @@ use App\Models\SocialAccount;
 use App\Models\SocialPost;
 use App\Services\Brand\BrandRowScope;
 use App\Services\Brand\BrandScope;
+use App\Services\Gbp\GbpScreen;
 use App\Support\Demo\DemoMenu;
 use App\Support\SchemaState;
 use Carbon\CarbonImmutable;
@@ -136,11 +137,13 @@ final class OwnChannels
         if ($last === null) {
             return $out;
         }
-        [$from, $to, $pFrom, $pTo] = $this->bounds($month, (string) $last);
+        $last = GbpScreen::finishedDay((string) $last)->toDateString();
+        [$from, $to, $pFrom, $pTo] = $this->bounds($month, $last);
         $metrics = fn (string $f, string $t): array => $base()->whereBetween('reporting_date', [$f, $t])->groupBy('metric')->selectRaw('metric, sum(value) as value')
             ->pluck('value', 'metric')->map(fn ($v): int => (int) $v)->all();
-        $now = $metrics($from, $to);
-        $prev = $metrics($pFrom, $pTo);
+        $now = $metrics($from, min($to, $last));
+        // Until Google finishes the month's first day there is nothing to compare.
+        $prev = $last >= $from ? $metrics($pFrom, $pTo) : [];
         $views = fn (array $m): int => array_sum(array_intersect_key($m, array_flip(self::GBP_VIEWS)));
         $actions = fn (array $m): int => ($m['CALL_CLICKS'] ?? 0) + ($m['BUSINESS_DIRECTION_REQUESTS'] ?? 0) + ($m['WEBSITE_CLICKS'] ?? 0);
         $keywords = [];

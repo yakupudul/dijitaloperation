@@ -709,6 +709,11 @@ final class GbpDeskTest extends TestCase
         $this->assertSame(50, $report['change']['calls']);
         $this->assertTrue($report['complete']);
         $this->assertNull($report['last_year']);
+
+        $this->travelTo(CarbonImmutable::parse('2027-01-04 12:00', 'Europe/Istanbul'));
+        $this->assertSame('2026-11', GbpPerformance::reportMonth(), 'Google has not finished the last days of December yet');
+        $this->travelTo(CarbonImmutable::parse('2027-01-05 12:00', 'Europe/Istanbul'));
+        $this->assertSame('2026-12', GbpPerformance::reportMonth());
     }
 
     public function test_gaps_shared_by_most_branches_are_shown_once_and_rows_keep_only_their_own(): void

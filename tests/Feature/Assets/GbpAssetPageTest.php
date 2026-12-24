@@ -136,10 +136,10 @@ final class GbpAssetPageTest extends TestCase
             'average_rating' => 4.6, 'total_review_count' => 120,
         ]);
         $end = CarbonImmutable::parse('2026-09-21');
-        for ($day = 0; $day < 56; $day++) {
+        for ($day = -3; $day < 56; $day++) { // the newest three days are not finished by Google yet
             $date = $end->subDays($day)->toDateString();
-            DB::table('gbp_performance_daily')->insert($base + ['run_id' => $runId, 'reporting_date' => $date, 'metric' => 'CALL_CLICKS', 'value' => $day < 28 ? 2 : 4, 'collected_at' => now()]);
-            DB::table('gbp_performance_daily')->insert($base + ['run_id' => $runId, 'reporting_date' => $date, 'metric' => 'BUSINESS_IMPRESSIONS_MOBILE_MAPS', 'value' => 100, 'collected_at' => now()]);
+            DB::table('gbp_performance_daily')->insert($base + ['run_id' => $runId, 'reporting_date' => $date, 'metric' => 'CALL_CLICKS', 'value' => $day < 0 ? 0 : ($day < 28 ? 2 : 4), 'collected_at' => now()]);
+            DB::table('gbp_performance_daily')->insert($base + ['run_id' => $runId, 'reporting_date' => $date, 'metric' => 'BUSINESS_IMPRESSIONS_MOBILE_MAPS', 'value' => $day < 0 ? 0 : 100, 'collected_at' => now()]);
         }
         foreach ([['implant fiyatları', 120], ['ortodonti', 90]] as [$keyword, $impressions]) {
             DB::table('gbp_search_keywords_monthly')->insert($base + ['run_id' => $runId, 'month_start' => '2026-08-01', 'search_keyword' => $keyword, 'search_keyword_hash' => hash('sha256', $keyword), 'impressions' => $impressions, 'collected_at' => now()]);

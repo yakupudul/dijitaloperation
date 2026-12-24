@@ -68,7 +68,8 @@ final class OutcomeTrackingTest extends TestCase
 
     public function test_apply_stores_the_uniform_baseline_of_the_30_days_before(): void
     {
-        $this->gbpDays(-30, -1, 2); // 2 calls a day before apply
+        $this->gbpDays(-33, -4, 2); // 2 calls a day before apply
+        $this->gbpDays(-3, -1, 0);  // not finished by Google yet: the baseline ends before them
         $suggestion = $this->gbpSuggestion('hours');
 
         app(AnalystDecisionStore::class)->markDone($suggestion, $this->admin);
@@ -79,7 +80,7 @@ final class OutcomeTrackingTest extends TestCase
         $this->assertSame(60, $baseline['actions']);
         $this->assertSame(60, $baseline['calls']);
         $this->assertSame(30, $baseline['window_days']);
-        $this->assertSame(['2026-05-02', '2026-05-31'], [$baseline['from'], $baseline['to']]);
+        $this->assertSame(['2026-04-29', '2026-05-28'], [$baseline['from'], $baseline['to']]);
         $this->assertSame(['asset_id' => $this->gbp->id, 'resource_id' => $this->gbpResourceId], $baseline['scope']);
         $this->assertArrayHasKey('captured_at', $baseline);
         $this->assertArrayHasKey('facts', $baseline);
@@ -148,6 +149,9 @@ final class OutcomeTrackingTest extends TestCase
         $this->assertEquals($outcome, $suggestion->fresh()->outcome, 'no double measurement');
 
         $this->travel(60)->days(); // day 91
+        $this->artisan('moxdop:outcomes:measure')->expectsOutputToContain('Ölçülen sonuç: 0')->assertSuccessful(); // Google has not finished day 90
+        $this->gbpDays(91, 93, 0);
+        $this->travel(3)->days();
         $this->artisan('moxdop:outcomes:measure')->expectsOutputToContain('Ölçülen sonuç: 1');
         $outcome = $suggestion->fresh()->outcome;
         $this->assertSame(OutcomeTracker::WORKED, $outcome['d30']['verdict'], 'd30 kept');
@@ -169,7 +173,9 @@ final class OutcomeTrackingTest extends TestCase
 
         $this->travel(31)->days(); // 2026-07-03
         $this->assertSame([], app(OutcomeTracker::class)->measure($small->fresh()), 'waits for the window to be collected');
-        $this->gbpDays(1, 30, 0.5); // 15 actions: below 20 in both periods; collected up to 2026-07-01
+        $this->gbpDays(1, 30, 0.5); // 15 actions: below 20 in both periods
+        $this->assertSame([], app(OutcomeTracker::class)->measure($small->fresh()), 'the last days are not finished yet');
+        $this->gbpDays(31, 33, 0); // finished up to 2026-07-01
         $this->assertSame(['d30'], app(OutcomeTracker::class)->measure($small->fresh()));
         $this->assertSame(OutcomeTracker::UNCLEAR, $small->fresh()->outcome['d30']['verdict']);
         $this->assertSame('veri az (en az 20 etkileşim)', $small->fresh()->outcome['d30']['reason']);

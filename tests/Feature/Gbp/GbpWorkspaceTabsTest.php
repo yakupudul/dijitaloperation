@@ -325,9 +325,10 @@ final class GbpWorkspaceTabsTest extends TestCase
 
     public function test_the_date_picker_range_drives_the_overview_numbers_and_the_analysis(): void
     {
-        foreach (range(0, 55) as $day) {
+        // Google's newest three days are stored as zeros until it finishes them: they are never part of a period.
+        foreach (range(-3, 55) as $day) {
             DB::table('gbp_performance_daily')->insert(['external_resource_id' => $this->resource->id, 'digital_asset_id' => $this->asset->id, 'run_id' => $this->runId, 'location_name' => 'locations/22',
-                'reporting_date' => CarbonImmutable::parse('2026-09-20')->subDays($day)->toDateString(), 'metric' => 'BUSINESS_IMPRESSIONS_MOBILE_MAPS', 'value' => $day < 7 ? 20 : 10,
+                'reporting_date' => CarbonImmutable::parse('2026-09-20')->subDays($day)->toDateString(), 'metric' => 'BUSINESS_IMPRESSIONS_MOBILE_MAPS', 'value' => $day < 0 ? 0 : ($day < 7 ? 20 : 10),
                 'collected_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
         }
 
@@ -346,11 +347,11 @@ final class GbpWorkspaceTabsTest extends TestCase
 
     public function test_overview_shows_the_five_numbers_from_collected_data(): void
     {
-        foreach (range(0, 55) as $day) {
+        foreach (range(-3, 55) as $day) {
             $date = CarbonImmutable::parse('2026-09-20')->subDays($day)->toDateString();
             foreach ([['BUSINESS_IMPRESSIONS_MOBILE_MAPS', $day < 28 ? 30 : 20], ['BUSINESS_IMPRESSIONS_DESKTOP_SEARCH', $day < 28 ? 10 : 20], ['CALL_CLICKS', 2], ['BUSINESS_DIRECTION_REQUESTS', 1], ['WEBSITE_CLICKS', 3]] as [$metric, $value]) {
                 DB::table('gbp_performance_daily')->insert(['external_resource_id' => $this->resource->id, 'digital_asset_id' => $this->asset->id, 'run_id' => $this->runId, 'location_name' => 'locations/22',
-                    'reporting_date' => $date, 'metric' => $metric, 'value' => $value, 'collected_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+                    'reporting_date' => $date, 'metric' => $metric, 'value' => $day < 0 ? 0 : $value, 'collected_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
             }
         }
 
@@ -370,9 +371,9 @@ final class GbpWorkspaceTabsTest extends TestCase
 
     public function test_analysis_tab_shows_daily_split_top_twenty_keywords_and_review_trend(): void
     {
-        foreach (range(0, 9) as $day) {
+        foreach (range(-3, 9) as $day) {
             DB::table('gbp_performance_daily')->insert(['external_resource_id' => $this->resource->id, 'digital_asset_id' => $this->asset->id, 'run_id' => $this->runId, 'location_name' => 'locations/22',
-                'reporting_date' => now()->subDays($day + 1)->toDateString(), 'metric' => 'BUSINESS_IMPRESSIONS_MOBILE_SEARCH', 'value' => 7, 'collected_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+                'reporting_date' => now()->subDays($day + 4)->toDateString(), 'metric' => 'BUSINESS_IMPRESSIONS_MOBILE_SEARCH', 'value' => $day < 0 ? 0 : 7, 'collected_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
         }
         foreach (range(1, 25) as $i) {
             foreach (['2026-07-01', '2026-08-01'] as $month) {
@@ -390,6 +391,9 @@ final class GbpWorkspaceTabsTest extends TestCase
         $this->assertSame(3, array_sum(array_column($analysis['reviews'], 'count')));
 
         $this->page('analysis')->assertSee('Günlük performans')->assertSee('Arama görüntüleme')->assertSee('ifade 24')->assertDontSee('ifade 25')->assertSee('Yorum trendi');
+
+        DB::table('gbp_performance_daily')->where('reporting_date', '<', now()->subDays(3)->toDateString())->delete();
+        $this->assertNull(app(GbpScreen::class)->overview($this->asset, $this->resource->id)['views'], 'a new profile without a finished day has no numbers, not zero');
     }
 
     public function test_settings_tab_is_read_only_brand_and_location_info(): void

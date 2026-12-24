@@ -22,9 +22,9 @@ final class MapsOutcomeReader implements OutcomeMetricReader
 
     public function lastDay(array $scope): ?string
     {
-        $last = DB::table('gbp_performance_daily')->where('external_resource_id', (int) ($scope['resource_id'] ?? 0))->max('reporting_date');
+        $resourceId = (int) ($scope['resource_id'] ?? 0);
 
-        return $last !== null ? substr((string) $last, 0, 10) : null;
+        return $this->lastDays([$resourceId])[$resourceId] ?? null;
     }
 
     public function firstDay(array $scope): ?string
@@ -35,20 +35,14 @@ final class MapsOutcomeReader implements OutcomeMetricReader
     }
 
     /**
-     * lastDay() for several profiles in one query; a profile without rows is left out.
+     * The last day Google has finished, for several profiles in one query; a profile without one is left out.
      *
      * @param  list<int>  $resourceIds
      * @return array<int, string> external resource id => last day (Y-m-d)
      */
     public function lastDays(array $resourceIds): array
     {
-        if ($resourceIds === []) {
-            return [];
-        }
-
-        return DB::table('gbp_performance_daily')->whereIn('external_resource_id', $resourceIds)->groupBy('external_resource_id')
-            ->selectRaw('external_resource_id, MAX(reporting_date) as last_day')->get()
-            ->mapWithKeys(fn (object $row): array => [(int) $row->external_resource_id => substr((string) $row->last_day, 0, 10)])->all();
+        return array_map(fn (array $days): string => $days[1], GbpScreen::days($resourceIds));
     }
 
     public function read(array $scope, string $from, string $to): ?array
