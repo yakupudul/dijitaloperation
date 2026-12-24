@@ -14,13 +14,16 @@ use Illuminate\Support\Facades\DB;
 /**
  * The Google Harita side of the Analiz screen (yakup 2026-12-24: "Buraya google haritanın verilerini de çekelim mi"):
  * calls, directions, website clicks and views of the brand's Business Profiles, read from the collected gbp_* tables.
- * The site's own measurement cannot see these. Google gives a day one to three days later, so the days end where every
- * profile has numbers and are compared with as many days before. No provider calls.
+ * The site's own measurement cannot see these. Google needs about three days to finish a day, so the days end where every
+ * profile has finished numbers and are compared with as many days before. No provider calls.
  */
 final class MapReport
 {
     /** The order the screen draws them in; the columns of every row. */
     public const array COLUMNS = ['calls', 'directions', 'website_clicks', 'views'];
+
+    /** Google answers up to yesterday, but the newest days are zeros or a part of the day; they would look like a fall. */
+    private const int UNFINISHED_DAYS = 3;
 
     /** A profile this many days behind the newest one no longer reports; it does not hold the others back. */
     private const int STALE_DAYS = 4;
@@ -47,7 +50,7 @@ final class MapReport
         $snapshots = $this->desk->snapshots($locations->modelKeys());
         $newest = max(array_column($spans, 1));
         $reporting = array_filter($spans, fn (array $s): bool => $s[1] >= CarbonImmutable::parse($newest)->subDays(self::STALE_DAYS)->toDateString());
-        $last = CarbonImmutable::parse(min(array_column($reporting, 1)), SiteAnalyticsReport::TZ);
+        $last = CarbonImmutable::parse($this->lastWithNumbers(array_keys($reporting), min(array_column($reporting, 1))), SiteAnalyticsReport::TZ);
         $first = CarbonImmutable::parse(min(array_column($spans, 0)), SiteAnalyticsReport::TZ);
         $asked = AnalyticsPeriod::for($period, $now, $first);
         $span = $asked->until($last, CarbonImmutable::parse(max(array_column($reporting, 0)), SiteAnalyticsReport::TZ));
@@ -157,13 +160,28 @@ final class MapReport
 
     /**
      * @param  list<int>  $resourceIds
-     * @return array<int, array{0: string, 1: string}> first and last day of each profile that has numbers
+     * @return array<int, array{0: string, 1: string}> first and last finished day of each profile that has numbers
      */
     private function spans(array $resourceIds): array
     {
         return DB::table('gbp_performance_daily')->whereIn('external_resource_id', $resourceIds)->groupBy('external_resource_id')
             ->selectRaw('external_resource_id, min(reporting_date) as first_day, max(reporting_date) as last_day')->get()
-            ->mapWithKeys(fn (object $row): array => [(int) $row->external_resource_id => [substr((string) $row->first_day, 0, 10), substr((string) $row->last_day, 0, 10)]])->all();
+            ->mapWithKeys(fn (object $row): array => [(int) $row->external_resource_id => [
+                substr((string) $row->first_day, 0, 10), CarbonImmutable::parse((string) $row->last_day)->subDays(self::UNFINISHED_DAYS)->toDateString(),
+            ]])->filter(fn (array $span): bool => $span[0] <= $span[1])->all();
+    }
+
+    /**
+     * Some weeks Google is later than that: the days before $last that hold nothing but zeros are not given yet either.
+     *
+     * @param  list<int>  $resourceIds
+     */
+    private function lastWithNumbers(array $resourceIds, string $last): string
+    {
+        $day = DB::table('gbp_performance_daily')->whereIn('external_resource_id', $resourceIds)->whereIn('metric', array_keys(GbpScreen::DAILY_METRICS))->where('value', '>', 0)
+            ->whereBetween('reporting_date', [CarbonImmutable::parse($last)->subWeek()->toDateString(), $last.' 23:59:59'])->max('reporting_date');
+
+        return $day !== null ? substr((string) $day, 0, 10) : $last;
     }
 
     /** @param  list<int>  $resourceIds */

@@ -244,8 +244,9 @@ final class SiteAnalyticsTest extends TestCase
         $this->getJson($address('yarin'))->assertNotFound();
     }
 
-    public function test_the_map_side_reads_the_profiles_of_the_brand_to_the_last_day_google_gave(): void
+    public function test_the_map_side_reads_the_profiles_of_the_brand_to_the_last_day_google_finished(): void
     {
+        $this->travel(3)->days(); // 25 December
         $report = fn (string $period): ?array => app(SiteAnalyticsReport::class)->for($this->site, $period)['map'];
         $this->assertNull($report('ay'), 'a brand without a profile has no map side');
 
@@ -255,11 +256,16 @@ final class SiteAnalyticsTest extends TestCase
         $this->mapDay($cigli, '2026-11-01', ['CALL_CLICKS' => 4]);
         $this->mapDay($bornova, '2026-11-01', ['CALL_CLICKS' => 1]);
         $this->mapDay($gone, '2026-10-01', ['CALL_CLICKS' => 50]);
+        $this->mapDay($gone, '2026-10-04', ['CALL_CLICKS' => 0]);
         $this->mapDay($cigli, '2026-11-21', ['CALL_CLICKS' => 90]); // later in the month than the days compared with
         $this->mapDay($cigli, '2026-12-01', ['CALL_CLICKS' => 6, 'BUSINESS_DIRECTION_REQUESTS' => 3, 'WEBSITE_CLICKS' => 2, 'BUSINESS_IMPRESSIONS_MOBILE_MAPS' => 40, 'BUSINESS_IMPRESSIONS_DESKTOP_SEARCH' => 10, 'BUSINESS_BOOKINGS' => 7]);
         $this->mapDay($cigli, '2026-12-20', ['CALL_CLICKS' => 5]);
         $this->mapDay($bornova, '2026-12-20', ['CALL_CLICKS' => 1]);
-        $this->mapDay($bornova, '2026-12-21', ['CALL_CLICKS' => 9]); // the other profile has no such day yet
+        $this->mapDay($bornova, '2026-12-21', ['CALL_CLICKS' => 9]);
+        // Google answers up to the day before it is asked, and its last three days are not finished.
+        $this->mapDay($cigli, '2026-12-21', ['CALL_CLICKS' => 1]);
+        $this->mapDay($cigli, '2026-12-23', ['CALL_CLICKS' => 0]);
+        $this->mapDay($bornova, '2026-12-24', ['CALL_CLICKS' => 0]);
 
         $map = $report('ay');
         $this->assertSame(['Bornova', 'Konak', 'Çiğli'], array_column($map['places'], 'name'), 'what every name shares is left out');
@@ -272,10 +278,15 @@ final class SiteAnalyticsTest extends TestCase
         $this->assertSame(['1-20 Aralık', '1', '20'], [$map['label'], $map['buckets'][0][0], $map['buckets'][19][0]]);
 
         $this->assertSame([null, '20 Aralık'], [$report('gun')['rows'], $report('gun')['last_label']], 'days Google has not given yet are missing, not empty');
-        $this->assertSame([['2026-12-09', '2026-12-13'], 'Bir hafta önce aynı günlerde'], [$report('hafta')['compared'], $report('hafta')['before_label']]);
+        $this->assertSame([['2026-12-12', '2026-12-13'], 'Bir hafta önce aynı günlerde'], [$report('hafta')['compared'], $report('hafta')['before_label']]);
         $this->assertNull($report('hepsi')['compared']);
         $this->assertCount(1, $report('2026-12-20_2026-12-20')['buckets'], 'a day has no hours here');
         $this->assertNull($report('2026-11-02_2026-11-20')['compared'], 'the days before are not in every profile');
+
+        $this->mapDay($cigli, '2026-12-26', ['CALL_CLICKS' => 0]);
+        $this->mapDay($bornova, '2026-12-26', ['CALL_CLICKS' => 0]);
+        $this->travel(2)->days();
+        $this->assertSame('2026-12-21', $report('ay')['last'], 'Google is late: a finished day with nothing but zeros is not given yet');
     }
 
     public function test_the_map_side_counts_reviews_and_names_the_searches_of_the_newest_month(): void
