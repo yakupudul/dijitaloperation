@@ -85,7 +85,12 @@ final class ContentMap
         if (count($needles) < 2) {
             return false;
         }
-        $own = self::stems(implode(' ', [(string) $page->title, (string) $page->h1, str_replace(['-', '/'], ' ', SeoText::urlPath((string) $page->url))]));
+        $heading = self::stems(implode(' ', [(string) $page->title, (string) $page->h1]));
+        $slug = self::stems(str_replace(['-', '/'], ' ', SeoText::urlPath((string) $page->url)));
+        // The address speaks for the page only while it still says what the title says: a retitled post keeps its old
+        // slug, and "Psikolog Google ve Instagram reklamı verebilir mi?" at /psikiyatrist-sosyal-medya-paylasim-kurallari-nelerdir/
+        // once owned "psikolog reklam kuralları" through the slug's "kurallari" and was overwritten (2026-12-23).
+        $own = count(array_intersect($slug, $heading)) * 2 >= max(1, min(count($slug), count($heading))) ? array_merge($heading, $slug) : $heading;
         $extra = array_diff(self::stems((string) ($page->title ?: $page->h1)), $needles);
 
         return array_diff($needles, $own) === [] && count($extra) <= (count($needles) >= 3 ? 3 : 1);
