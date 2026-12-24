@@ -28,7 +28,7 @@ final class SiteAnalyticsReport
 
     private const int MAX_RECENT = 60;
 
-    public function __construct(private readonly SiteMeters $meters, private readonly ContactMatcher $matcher, private readonly SiteTrafficReport $traffic) {}
+    public function __construct(private readonly SiteMeters $meters, private readonly ContactMatcher $matcher, private readonly SiteTrafficReport $traffic, private readonly MapReport $map) {}
 
     /** @return array<string, mixed> */
     public function for(DigitalAsset $site, string $period, ?CarbonImmutable $now = null): array
@@ -93,6 +93,8 @@ final class SiteAnalyticsReport
             'before' => $prior,
             'recent' => $recent,
             'traffic' => $traffic,
+            // The brand's Google Maps profiles in the same days; null when the brand has none, or none with numbers yet.
+            'map' => rescue(fn (): ?array => $this->map->for($site, $span->key, $now)),
             'sources' => array_map(TrafficSource::name(...), array_keys($sources)),
             'pages' => array_map(fn (string $path): array => [$path === '' ? 'Diğer sayfalar' : self::pageName($titles[$path] ?? null, $path), $path], array_map(strval(...), array_keys($pages))),
         ];

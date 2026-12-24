@@ -9,8 +9,11 @@ use App\Mcp\Servers\MoxdopServer;
 use App\Mcp\Tools\ChannelData;
 use App\Models\AdClickAddress;
 use App\Models\Brand;
+use App\Models\CoreAssetBinding;
 use App\Models\CoreConnection;
 use App\Models\CoreConnectionCredential;
+use App\Models\CoreExternalResource;
+use App\Models\CoreIntegration;
 use App\Models\DigitalAsset;
 use App\Models\ExternalWriteAction;
 use App\Models\SiteMeter;
@@ -22,6 +25,7 @@ use App\Services\Integrations\WordPress\WordPressConnectorPairingService;
 use App\Services\Retention\DataRetentionService;
 use App\Services\SiteAnalytics\AnalyticsPeriod;
 use App\Services\SiteAnalytics\ContactMatcher;
+use App\Services\SiteAnalytics\MapReport;
 use App\Services\SiteAnalytics\SiteAnalyticsReport;
 use App\Services\SiteAnalytics\SiteMeters;
 use App\Services\SiteAnalytics\TrafficSource;
@@ -240,6 +244,59 @@ final class SiteAnalyticsTest extends TestCase
         $this->getJson($address('yarin'))->assertNotFound();
     }
 
+    public function test_the_map_side_reads_the_profiles_of_the_brand_to_the_last_day_google_gave(): void
+    {
+        $report = fn (string $period): ?array => app(SiteAnalyticsReport::class)->for($this->site, $period)['map'];
+        $this->assertNull($report('ay'), 'a brand without a profile has no map side');
+
+        $cigli = $this->profile('Örnek Klinik Çiğli Şubesi | İmplant', 'Çiğli');
+        $bornova = $this->profile('Örnek Klinik Bornova Şubesi', 'Bornova');
+        $gone = $this->profile('Örnek Klinik Konak Şubesi', 'Konak');
+        $this->mapDay($cigli, '2026-11-01', ['CALL_CLICKS' => 4]);
+        $this->mapDay($bornova, '2026-11-01', ['CALL_CLICKS' => 1]);
+        $this->mapDay($gone, '2026-10-01', ['CALL_CLICKS' => 50]);
+        $this->mapDay($cigli, '2026-11-21', ['CALL_CLICKS' => 90]); // later in the month than the days compared with
+        $this->mapDay($cigli, '2026-12-01', ['CALL_CLICKS' => 6, 'BUSINESS_DIRECTION_REQUESTS' => 3, 'WEBSITE_CLICKS' => 2, 'BUSINESS_IMPRESSIONS_MOBILE_MAPS' => 40, 'BUSINESS_IMPRESSIONS_DESKTOP_SEARCH' => 10, 'BUSINESS_BOOKINGS' => 7]);
+        $this->mapDay($cigli, '2026-12-20', ['CALL_CLICKS' => 5]);
+        $this->mapDay($bornova, '2026-12-20', ['CALL_CLICKS' => 1]);
+        $this->mapDay($bornova, '2026-12-21', ['CALL_CLICKS' => 9]); // the other profile has no such day yet
+
+        $map = $report('ay');
+        $this->assertSame(['Bornova', 'Konak', 'Çiğli'], array_column($map['places'], 'name'), 'what every name shares is left out');
+        $this->assertSame([null, '1 Ekim', null], array_column($map['places'], 'ended'), 'a profile that stopped does not hold the others back');
+        $this->assertSame(['2026-10-01', '2026-12-20', '2026-12-01', '2026-12-20'], [$map['first'], $map['last'], $map['from'], $map['to']]);
+        $this->assertSame([[0, 2, 6, 3, 2, 50], [19, 0, 1, 0, 0, 0], [19, 2, 5, 0, 0, 0]], collect($map['rows'])->sort()->values()->all());
+        $this->assertSame([['2026-11-01', '2026-11-20'], 'Geçen ayın aynı günlerinde'], [$map['compared'], $map['before_label']]);
+        $this->assertSame([[0, 1, 0, 0, 0], [2, 4, 0, 0, 0]], collect($map['before'])->sort()->values()->all());
+        $this->assertSame(20, array_sum($map['weekdays']));
+        $this->assertSame(['1-20 Aralık', '1', '20'], [$map['label'], $map['buckets'][0][0], $map['buckets'][19][0]]);
+
+        $this->assertSame([null, '20 Aralık'], [$report('gun')['rows'], $report('gun')['last_label']], 'days Google has not given yet are missing, not empty');
+        $this->assertSame([['2026-12-09', '2026-12-13'], 'Bir hafta önce aynı günlerde'], [$report('hafta')['compared'], $report('hafta')['before_label']]);
+        $this->assertNull($report('hepsi')['compared']);
+        $this->assertCount(1, $report('2026-12-20_2026-12-20')['buckets'], 'a day has no hours here');
+        $this->assertNull($report('2026-11-02_2026-11-20')['compared'], 'the days before are not in every profile');
+    }
+
+    public function test_the_map_side_counts_reviews_and_names_the_searches_of_the_newest_month(): void
+    {
+        $asset = $this->profile('Örnek Klinik Çiğli', 'Çiğli', 4.8, 120);
+        $this->mapDay($asset, '2026-10-01', ['CALL_CLICKS' => 1]);
+        $this->mapDay($asset, '2026-12-20', ['CALL_CLICKS' => 2]);
+        $row = $this->mapRow($asset);
+        foreach ([['2026-12-05', null], ['2026-12-06', '{"comment":"Teşekkürler"}'], ['2026-10-01', null]] as $i => [$day, $reply]) {
+            DB::table('gbp_reviews')->insert($row + ['review_id' => 'r'.$i, 'star_rating' => 'FIVE', 'create_time' => $day.' 10:00:00', 'review_reply' => $reply, 'raw_payload' => '{}']);
+        }
+        foreach ([['2026-10-01', 'eski arama', 500, null], ['2026-11-01', 'Diş Kliniği', 30, null], ['2026-11-01', 'implant', 80, null], ['2026-11-01', 'nadir arama', null, 15]] as [$month, $word, $n, $under]) {
+            DB::table('gbp_search_keywords_monthly')->insert($row + ['month_start' => $month, 'search_keyword' => $word, 'search_keyword_hash' => hash('sha256', $word), 'impressions' => $n, 'threshold' => $under]);
+        }
+
+        $map = app(SiteAnalyticsReport::class)->for($this->site, 'ay')['map'];
+        $this->assertSame(['name' => 'Örnek Klinik Çiğli', 'ended' => null, 'rating' => 4.8, 'reviews' => 120, 'new' => 2, 'open' => 2], $map['places'][0]);
+        $this->assertSame(['month' => 'Kasım 2026', 'list' => ['implant', 'diş kliniği'], 'rows' => [[0, 0, 80], [1, 0, 30]]], $map['words']);
+        $this->assertSame(['Merkez', 'Konak, İzmir'], MapReport::names(['Örnek Klinik Merkez', 'Örnek Klinik'], ['Bornova, İzmir', 'Konak, İzmir']), 'a name with nothing left is called by its place');
+    }
+
     public function test_a_switched_off_site_is_not_measured(): void
     {
         app(SiteMeters::class)->switch($this->site, false);
@@ -399,7 +456,7 @@ final class SiteAnalyticsTest extends TestCase
         MoxdopServer::tool(ChannelData::class, ['brand_id' => Brand::factory()->create()->id, 'dataset' => 'site.days'])->assertOk()->assertSee('"rows":[]');
     }
 
-    private function website(string $domain, string $version = '1.41.0'): DigitalAsset
+    private function website(string $domain, string $version = '1.42.0'): DigitalAsset
     {
         $site = DigitalAsset::factory()->create(['brand_id' => $this->brand->id, 'type' => 'website', 'cms' => 'wordpress', 'name' => $domain, 'domain' => $domain, 'primary_url' => 'https://'.$domain.'/']);
         $connection = CoreConnection::factory()->create([
@@ -409,6 +466,34 @@ final class SiteAnalyticsTest extends TestCase
         CoreConnectionCredential::factory()->create(['connection_id' => $connection->id, 'encrypted_payload' => ['client_id' => 'client-'.$domain, 'shared_secret' => self::SECRET]]);
 
         return $site;
+    }
+
+    private function profile(string $name, string $area, ?float $rating = null, ?int $reviews = null): DigitalAsset
+    {
+        $asset = DigitalAsset::factory()->create(['brand_id' => $this->brand->id, 'type' => 'google_business_profile', 'status' => 'active', 'name' => 'İşletme Profili · '.$name]);
+        $google = CoreIntegration::query()->where('provider', 'google')->first() ?? CoreIntegration::factory()->google()->create(['status' => CoreIntegration::STATUS_ACTIVE]);
+        $resource = CoreExternalResource::factory()->create(['integration_id' => $google->id, 'provider' => 'google', 'resource_type' => 'google_business_profile', 'external_id' => 'accounts/1/locations/'.$asset->id, 'status' => CoreExternalResource::STATUS_AVAILABLE]);
+        CoreAssetBinding::factory()->create(['digital_asset_id' => $asset->id, 'external_resource_id' => $resource->id, 'capability' => 'google_business_profile', 'status' => CoreAssetBinding::STATUS_ACTIVE]);
+        $snapshot = $this->mapRow($asset);
+        unset($snapshot['collected_at']);
+        DB::table('gbp_location_snapshots')->insert($snapshot + ['title' => $name, 'storefront_address' => json_encode(['locality' => $area]), 'average_rating' => $rating, 'total_review_count' => $reviews, 'captured_at' => now()]);
+
+        return $asset;
+    }
+
+    /** @return array<string, mixed> the columns every collected Maps row has */
+    private function mapRow(DigitalAsset $asset): array
+    {
+        return ['digital_asset_id' => $asset->id, 'external_resource_id' => (int) CoreAssetBinding::query()->where('digital_asset_id', $asset->id)->value('external_resource_id'),
+            'run_id' => $asset->id, 'location_name' => 'locations/'.$asset->id, 'collected_at' => now(), 'created_at' => now(), 'updated_at' => now()];
+    }
+
+    /** @param  array<string, int>  $values */
+    private function mapDay(DigitalAsset $asset, string $day, array $values): void
+    {
+        foreach ($values as $metric => $value) {
+            DB::table('gbp_performance_daily')->insert($this->mapRow($asset) + ['reporting_date' => $day, 'metric' => $metric, 'value' => $value]);
+        }
     }
 
     private function measuredSince(string $when): void

@@ -71,14 +71,45 @@ final class AnalyticsPeriod
         return new self($key, $clipped ? $first->startOfDay() : $from, $to, $clipped, $compared, $label, $now);
     }
 
+    /**
+     * The same days as far as a source that reports late has them; null when it has none of them yet.
+     *
+     * @param  CarbonImmutable  $last  the last day the source has
+     * @param  CarbonImmutable  $complete  the first day the span compared with may start on
+     */
+    public function until(CarbonImmutable $last, CarbonImmutable $complete): ?self
+    {
+        $to = CarbonImmutable::parse($last->toDateString(), SiteAnalyticsReport::TZ)->endOfDay()->min($this->to->endOfDay());
+        if ($to->lt($this->from)) {
+            return null;
+        }
+        $days = (int) $this->from->diffInDays($to->startOfDay()) + 1;
+        [$start, $label] = match (true) {
+            $this->key === 'ay' && $this->from->day === 1 => [$this->from->subMonthNoOverflow(), $this->beforeLabel],
+            $this->key === 'gecen' && $this->from->day === 1 && $to->isSameDay($this->to) => [$this->from->subMonthNoOverflow(), $this->beforeLabel],
+            // Whole weeks back, so that a Sunday is not set against a Monday.
+            $this->key === 'hafta' && ! $this->clipped => [$this->from->subDays(7), 'Bir hafta önce aynı günlerde'],
+            $this->key === 'dort' && ! $this->clipped => [$this->from->subDays(28), 'Dört hafta önce aynı günlerde'],
+            $this->key === 'yil' && ! $this->clipped => [$this->from->subYearNoOverflow(), 'Önceki yılın aynı günlerinde'],
+            default => [$this->from->subDays($days), $days === 1 ? 'Önceki gün' : 'Önceki '.$days.' günde'],
+        };
+        $end = $label === $this->beforeLabel && $this->key === 'gecen' ? $this->from->subSecond() : $start->addDays($days - 1)->endOfDay()->min($this->from->subSecond());
+        $before = $this->key !== 'hepsi' && $complete->toDateString() <= $start->toDateString() ? [$start, $end] : null;
+
+        return new self($this->key, $this->from, $to, $this->clipped, $before, $label, $this->now);
+    }
+
     /** "1-24 Aralık", "24 Aralık, şu ana kadar". */
     public function label(): string
     {
         return self::span($this->from, $this->to, $this->now).($this->key === 'gun' ? ', şu ana kadar' : '');
     }
 
-    /** @return list<array{0: CarbonImmutable, 1: string, 2: string}> the bars: start, short name under the chart, full name */
-    public function buckets(): array
+    /**
+     * @param  bool  $hours  one or two days are drawn by the hour
+     * @return list<array{0: CarbonImmutable, 1: string, 2: string}> the bars: start, short name under the chart, full name
+     */
+    public function buckets(bool $hours = true): array
     {
         $days = (int) $this->from->startOfDay()->diffInDays($this->to->startOfDay()) + 1;
         $oneMonth = $this->from->isSameMonth($this->to);
@@ -86,10 +117,10 @@ final class AnalyticsPeriod
         $at = $this->from;
         while ($at->lte($this->to)) {
             $date = $at->day.' '.self::short($at);
-            if ($days <= 2) {
+            if ($hours && $days <= 2) {
                 $next = $at->addHour();
-                $hours = $at->format('H:i').' - '.$next->format('H:i');
-                $out[] = [$at, $at->format('H:i'), $days === 1 ? $hours : $date.' '.$hours];
+                $hour = $at->format('H:i').' - '.$next->format('H:i');
+                $out[] = [$at, $at->format('H:i'), $days === 1 ? $hour : $date.' '.$hour];
             } elseif ($days <= 62) {
                 $next = $at->addDay();
                 $out[] = [$at, $days <= 7 ? ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'][$at->dayOfWeek] : ($oneMonth ? (string) $at->day : $date), $at->day.' '.self::MONTHS[$at->month - 1].' '.self::DAYS[$at->dayOfWeek]];
@@ -98,7 +129,7 @@ final class AnalyticsPeriod
                 $out[] = [$at, $date, self::span($at, $next->subDay()->min($this->to), $this->now)];
             } else {
                 $next = $at->startOfMonth()->addMonthNoOverflow();
-                $out[] = [$at, self::short($at), self::MONTHS[$at->month - 1].' '.$at->year];
+                $out[] = [$at, self::short($at), self::month($at)];
             }
             $at = $next;
         }
@@ -114,6 +145,12 @@ final class AnalyticsPeriod
     public static function short(CarbonImmutable $at): string
     {
         return mb_substr(self::MONTHS[$at->month - 1], 0, 3);
+    }
+
+    /** "Kasım 2026". */
+    public static function month(CarbonImmutable $at): string
+    {
+        return self::MONTHS[$at->month - 1].' '.$at->year;
     }
 
     private static function span(CarbonImmutable $from, CarbonImmutable $to, CarbonImmutable $now): string

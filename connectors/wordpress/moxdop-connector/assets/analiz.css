@@ -78,6 +78,13 @@
 .anz .anz-kinds svg{color:var(--muted)}
 .anz .anz-kinds b{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums}
 .anz .anz-kinds button:hover svg,.anz .anz-kinds [aria-pressed=true] svg,.anz .anz-kinds [aria-pressed=true]{color:var(--teal)}
+.anz .anz-acts em{font-style:normal;width:58px;text-align:right;font-size:14px;font-variant-numeric:tabular-nums}
+.anz .anz-up,.anz .anz-dn{font-style:normal;font-weight:500;color:var(--ok);white-space:nowrap}
+.anz .anz-dn{color:var(--bad)}
+.anz .anz-side{display:flex;gap:11px;align-items:flex-start;margin-top:16px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;color:var(--text)}
+.anz .anz-side:hover{background:var(--soft)}
+.anz .anz-side svg{color:var(--teal);margin-top:1px}
+.anz .anz-side b{color:var(--ink);font-weight:600}
 .anz .anz-facts{margin:18px 0 0;border-top:1px solid var(--line)}
 .anz .anz-facts div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 .anz .anz-facts dt{margin:0;font-weight:500;color:var(--ink)}
@@ -160,6 +167,9 @@
 .anz .anz-lab{display:none}
 .anz table.anz-vis td.anz-n,.anz table.anz-vis th.anz-n{width:1%;white-space:nowrap}
 .anz table.anz-vis .anz-meter span{width:140px}
+.anz table.anz-vis tr.anz-on{background:var(--soft)}
+.anz .anz-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px;align-items:start}
+.anz .anz-two>section:only-child{grid-column:1/-1}
 
 .anz .anz-heat{position:relative}
 .anz .anz-hg{display:grid;grid-template-columns:96px repeat(24,minmax(0,1fr));gap:2px;align-items:center}
@@ -193,6 +203,9 @@
   .anz .anz-pg{grid-column:1/-1;grid-row:3;color:var(--muted)}
   .anz .anz-st{grid-column:1/-1;grid-row:4}
   .anz .anz-way{padding:2px 14px 16px 20px}
+  .anz .anz-two{grid-template-columns:minmax(0,1fr)}
+  .anz table.anz-two-c td{padding:10px 14px}
+  .anz table.anz-two-c .anz-meter span{width:72px}
   .anz .anz-hidem{display:none!important}
   .anz .anz-lab{display:inline;color:var(--muted)}
   .anz table.anz-stk thead{display:none}
@@ -220,7 +233,7 @@
   .anz .anz-dend{flex-wrap:wrap}
   .anz .anz-dend p{flex:1 1 100%}
   .anz .anz-dend button{flex:1}
-  .anz table.anz-vis td.anz-n{width:auto}
+  .anz table.anz-vis td.anz-n{width:auto;white-space:normal}
   .anz .anz-hg{grid-template-columns:34px repeat(24,minmax(0,1fr));gap:1px}
   .anz .anz-hd{font-size:13px}
   .anz .anz-hd span{display:none}

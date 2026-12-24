@@ -3,7 +3,7 @@ Contributors: moxdop
 Tags: moxdop, website, inventory, seo
 Requires at least: 6.2
 Requires PHP: 7.4
-Stable tag: 1.41.0
+Stable tag: 1.42.0
 License: GPLv2 or later
 
 Siteyi MoxDOP'a bağlar; içerik, SEO ve bakım işleri panelden yönetilir.
@@ -88,6 +88,10 @@ Daily inventory reconciliation complements activity delivery.
 Every remote action is written to the site's MoxDOP management log.
 
 == Changelog ==
+
+= 1.42.0 =
+* Analiz: a third side, Google Harita. Calls, directions, website clicks and views of the business's Google profiles in the chosen days, profile by profile, with the weekdays, the searches they were shown for and the reviews. The site's own measurement cannot see these.
+* Days chosen before the measurement began say so instead of showing zero.
 
 = 1.41.0 =
 * Analiz: a calendar instead of four fixed periods. Ready choices (today, yesterday, 7 days, 28 days, this month, last month, 3 months, 12 months, all) or any two days, with the days it is compared with. Days before the measurement began are left out.

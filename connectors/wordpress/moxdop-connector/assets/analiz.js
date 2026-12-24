@@ -1,6 +1,7 @@
 /*
  * The Analiz screen: who reached the business, from where, over which page and how; and who came: how many, how long
- * they stayed, what they read, when and on which device. One element with
+ * they stayed, what they read, when and on which device; and what happened on the business's Google Harita profiles.
+ * One element with
  * data-analiz="<address that ends with the period parameter>" becomes the screen. The same file draws it in the
  * site's own MoxDOP menu and in the panel, so both always show the same thing.
  */
@@ -10,7 +11,10 @@
   var PERIODS = [['gun', 'Bugün'], ['dun', 'Dün'], ['hafta', 'Son 7 gün'], ['dort', 'Son 28 gün'], ['ay', 'Bu ay'], ['gecen', 'Geçen ay'], ['uc', 'Son 3 ay'], ['yil', 'Son 12 ay'], ['hepsi', 'Tüm zamanlar']];
   var CHOSEN = /^(\d{4}-\d\d-\d\d)_(\d{4}-\d\d-\d\d)$/;
   var MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-  var VIEWS = [['ulasan', 'Ulaşanlar'], ['ziyaret', 'Ziyaretler']];
+  var VIEWS = [['ulasan', 'Ulaşanlar'], ['ziyaret', 'Ziyaretler'], ['harita', 'Google Harita']];
+  var SITE = 'Siteye kimler geldi, nereden geldi, kaçı ulaştı. Botlar ve yönetici girişleri sayılmaz.';
+  var MAPS = 'İşletmeyi Google\'da ve Harita\'da görenler ne yaptı. Sayıları Google verir, site ölçümüne girmez.';
+  var ACTS = [['Arama', 'kez arama düğmesine basıldı', 'tel'], ['Yol tarifi', 'kez yol tarifi istendi', 'yol'], ['Siteye geçiş', 'kez siteye geçildi', 'web'], ['Görünme', 'kez görüldü', 'eye']];
   var DAYS = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
   var DAY = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
   var DEVICES = ['Telefon', 'Bilgisayar', 'Tablet'];
@@ -20,6 +24,9 @@
     wa: '<path d="M4 20l1.300-4.200A8 8 0 1 1 8.300 18.800z"/><path d="M9 9.500c.3 2.600 2.300 4.900 5.200 5.500"/>',
     tel: '<path d="M6 4h3l1.500 4-2 1.500a11 11 0 0 0 6 6l1.500-2 4 1.500v3a1.800 1.800 0 0 1-2 1.800A15.500 15.500 0 0 1 4.200 6 1.800 1.800 0 0 1 6 4z"/>',
     form: '<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8.500 9h7M8.500 12.500h7M8.500 16h4"/>',
+    yol: '<path d="M12 21s-6.500-5.600-6.500-10.800a6.500 6.500 0 0 1 13 0C18.500 15.400 12 21 12 21z"/><circle cx="12" cy="10.200" r="2.300"/>',
+    web: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c5 5 5 11 0 16M12 4c-5 5-5 11 0 16"/>',
+    eye: '<path d="M3 12s3.300-6 9-6 9 6 9 6-3.300 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.600"/>',
     dn: '<path d="M6 9.500l6 6 6-6"/>',
     lt: '<path d="M14.500 6l-6 6 6 6"/>',
     rt: '<path d="M9.500 6l6 6-6 6"/>',
@@ -71,7 +78,9 @@
     this.period = this.kept();
     this.cal = null;
     this.first = '';
+    this.mapped = '';
     this.view = 'ulasan';
+    this.act = 0;
     this.filter = null;
     this.open = '';
     this.long = false;
@@ -91,11 +100,13 @@
       if (hit('[data-date]')) {
         self.calendar(hit);
       } else if ((x = hit('[data-view]'))) {
-        self.view = x.getAttribute('data-view');
-        self.long = false;
-        if (self.view === 'ziyaret' && self.filter && self.filter[0] !== 's') { self.filter = null; }
+        self.turn(x.getAttribute('data-view'));
+      } else if ((x = hit('[data-act]'))) {
+        self.act = Number(x.getAttribute('data-act'));
         self.draw();
-        self.focus('[data-view="' + self.view + '"]');
+        self.focus('[data-act="' + self.act + '"]');
+      } else if ((x = hit('[data-days]'))) {
+        self.show(x.getAttribute('data-days'));
       } else if ((x = hit('[data-f]'))) {
         self.pick(x.getAttribute('data-f'));
       } else if (hit('[data-clear]')) {
@@ -149,6 +160,19 @@
   Screen.prototype.cssEscape = function (s) { return String(s).replace(/["\\]/g, '\\$&'); };
   Screen.prototype.focus = function (selector) { var x = this.el.querySelector(selector); if (x) { x.focus({ preventScroll: true }); } };
 
+  /* Each side filters by what it has: the visits by source, the map by branch, the contacts by everything of the site. */
+  Screen.prototype.turn = function (view) {
+    var f = this.filter && this.filter[0];
+    this.view = view;
+    this.long = false;
+    if (view === 'harita' ? f !== 'm' : f === 'm' || (view === 'ziyaret' && f !== 's')) { this.filter = null; }
+    this.draw();
+    this.focus('.anz-tabs [data-view="' + view + '"]');
+  };
+
+  /* The first day that has numbers, on the side that is open. */
+  Screen.prototype.start = function () { return this.view === 'harita' ? this.mapped : this.first; };
+
   Screen.prototype.pick = function (key) {
     var next = [key.charAt(0), Number(key.slice(1))];
     next.push(this.identity(this.cache[this.period], next[0], next[1]));
@@ -171,6 +195,8 @@
     }).then(function (data) {
       self.cache[period] = self.read(data);
       self.first = data.first || '';
+      self.mapped = data.map ? data.map.first : '';
+      if (self.view === 'harita' && !data.map) { self.view = 'ulasan'; }
       self.error = '';
       if (self.period === period) { self.draw(); }
     }).catch(function (e) {
@@ -189,7 +215,7 @@
 
   Screen.prototype.fits = function (r) { return !this.filter || r[this.filter[0]] === this.filter[1]; };
 
-  Screen.prototype.name = function (d, key, i) { return key === 's' ? d.sources[i] : key === 'p' ? d.pages[i][0] : KINDS[i]; };
+  Screen.prototype.name = function (d, key, i) { return key === 's' ? d.sources[i] : key === 'p' ? d.pages[i][0] : key === 'm' ? d.map.places[i].name : KINDS[i]; };
 
   /* Every answer numbers its sources and pages anew; a picked one is found again by what it is. */
   Screen.prototype.identity = function (d, key, i) { return key === 'p' ? (d.pages[i] || [])[1] : this.name(d, key, i); };
@@ -197,14 +223,13 @@
     var f = this.filter;
     var self = this;
     if (!f) { return; }
-    var all = f[0] === 's' ? d.sources : f[0] === 'p' ? d.pages : KINDS;
+    var all = f[0] === 's' ? d.sources : f[0] === 'p' ? d.pages : f[0] === 'm' ? d.map ? d.map.places : [] : KINDS;
     f[1] = all.map(function (x, i) { return self.identity(d, f[0], i); }).indexOf(f[2]);
     if (f[1] < 0) { this.filter = null; }
   };
 
   Screen.prototype.head = function () {
-    var self = this;
-    return '<div class="anz-head"><div><' + this.tag + '>Analiz</' + this.tag + '><p>Siteye kimler geldi, nereden geldi, kaçı ulaştı. Botlar ve yönetici girişleri sayılmaz.</p></div>'
+    return '<div class="anz-head"><div><' + this.tag + '>Analiz</' + this.tag + '><p>' + (this.view === 'harita' ? MAPS : SITE) + '</p></div>'
       + '<div class="anz-date" data-date>' + this.date() + '</div></div>';
   };
 
@@ -241,18 +266,20 @@
   Screen.prototype.date = function () {
     var self = this;
     var c = this.cal;
-    var shown = range(this.period, this.first);
+    var first = this.start();
+    var shown = range(this.period, first);
     var d = this.cache[this.period];
+    var beside = d && (this.view === 'harita' ? d.map && d.map.compared : d.compared);
     var button = '<button type="button" class="anz-dbtn" data-open aria-haspopup="dialog" aria-expanded="' + !!c + '">' + icon('cal') + '<span><small>' + this.called(this.period) + '</small><b>' + span(shown[0], shown[1]) + '</b></span>'
-      + (d && d.compared ? '<em>karşılaştırma: ' + span(d.compared[0], d.compared[1]) + '</em>' : '') + icon('dn', ' anz-ch') + '</button>';
+      + (beside ? '<em>karşılaştırma: ' + span(beside[0], beside[1]) + '</em>' : '') + icon('dn', ' anz-ch') + '</button>';
     if (!c) { return button; }
-    var limit = ' min="' + this.first + '" max="' + today() + '"';
+    var limit = ' min="' + first + '" max="' + today() + '"';
     return button + '<div class="anz-pop" role="dialog" aria-label="Tarih seçimi"><div class="anz-pre">' + PERIODS.map(function (p) {
-      var early = self.first && range(p[0], '')[1] < self.first;
+      var early = first && range(p[0], '')[1] < first;
       return '<button type="button" data-per="' + p[0] + '" aria-pressed="' + (c.period === p[0]) + '"' + (early ? ' disabled' : '') + '>' + p[1] + '</button>';
     }).join('') + '</div><div class="anz-cal"><div class="anz-dates"><label>Başlangıç<input type="date" data-day-of="a" value="' + c.a + '"' + limit + '></label><i>–</i><label>Bitiş<input type="date" data-day-of="b" value="' + (c.half ? '' : c.b) + '"' + limit + '></label></div>'
       + '<div class="anz-months">' + [-1, 0].map(function (step) { return self.month(monthOf(c.view, step), step); }).join('') + '</div>'
-      + '<div class="anz-dend"><p>' + (c.half ? 'Şimdi bitiş gününü seç.' : this.first ? 'Ölçüm ' + brief(this.first, true) + ' günü başladı.' : '') + '</p><button type="button" class="anz-btn" data-cancel>Vazgeç</button><button type="button" class="anz-btn anz-pri" data-apply>Uygula</button></div></div></div>';
+      + '<div class="anz-dend"><p>' + (c.half ? 'Şimdi bitiş gününü seç.' : first ? (this.view === 'harita' ? 'Google\'ın sayıları ' + brief(first, true) + ' gününden başlıyor.' : 'Ölçüm ' + brief(first, true) + ' günü başladı.') : '') + '</p><button type="button" class="anz-btn" data-cancel>Vazgeç</button><button type="button" class="anz-btn anz-pri" data-apply>Uygula</button></div></div></div>';
   };
 
   Screen.prototype.month = function (start, step) {
@@ -262,10 +289,11 @@
     var t = today();
     var cells = '';
     var arrow = function (by, on, shape, label, extra) { return '<button type="button" class="anz-arrow' + extra + '" data-step="' + by + '" aria-label="' + label + '"' + (on ? '' : ' disabled') + '>' + icon(shape) + '</button>'; };
-    var back = !this.first || start > monthOf(this.first);
+    var first = this.start();
+    var back = !first || start > monthOf(first);
     for (var i = 0; i < count; i++) {
       var v = later(start, i);
-      cells += '<button type="button" data-day="' + v + '" aria-label="' + brief(v, true) + '"' + (i ? '' : ' style="grid-column-start:' + (lead + 1) + '"') + (v > t || (this.first && v < this.first) ? ' disabled' : '') + '><span>' + (i + 1) + '</span></button>';
+      cells += '<button type="button" data-day="' + v + '" aria-label="' + brief(v, true) + '"' + (i ? '' : ' style="grid-column-start:' + (lead + 1) + '"') + (v > t || (first && v < first) ? ' disabled' : '') + '><span>' + (i + 1) + '</span></button>';
     }
     return '<div class="anz-mon"><div class="anz-mh">' + arrow(-1, back, 'lt', 'Önceki ay', step ? '' : ' anz-lone') + '<b>' + MONTHS[d.getUTCMonth()] + ' ' + d.getUTCFullYear() + '</b>' + (step === 0 ? arrow(1, monthOf(start) < monthOf(t), 'rt', 'Sonraki ay', '') : '')
       + '</div><div class="anz-days">' + DAY.map(function (n) { return '<i>' + n + '</i>'; }).join('') + cells + '</div></div>';
@@ -288,7 +316,8 @@
   Screen.prototype.type = function (side, value) {
     var c = this.cal;
     var t = today();
-    value = value > t ? t : this.first && value < this.first ? this.first : value;
+    var first = this.start();
+    value = value > t ? t : first && value < first ? first : value;
     c[side] = value;
     if (side === 'b' || c.half) { c.half = false; c.b = side === 'b' ? value : c.b < value ? value : c.b; }
     if (c.a > c.b) { c[side === 'a' ? 'b' : 'a'] = value; }
@@ -302,7 +331,7 @@
     var c = this.cal;
     var x;
     if (hit('[data-open]')) {
-      var shown = range(this.period, this.first);
+      var shown = range(this.period, this.start());
       this.cal = c ? null : { period: this.period, a: shown[0], b: shown[1], view: shown[1], half: false };
       this.redate();
       this.focus('[data-open]');
@@ -335,8 +364,9 @@
 
   Screen.prototype.tabs = function (d) {
     var self = this;
-    if (!d.traffic) { return ''; }
-    return '<div class="anz-tabs" role="group" aria-label="Görünüm">' + VIEWS.map(function (v) {
+    var views = VIEWS.filter(function (v) { return v[0] === 'ulasan' || d[v[0] === 'harita' ? 'map' : 'traffic']; });
+    if (views.length < 2) { return ''; }
+    return '<div class="anz-tabs" role="group" aria-label="Görünüm">' + views.map(function (v) {
       return '<button type="button" data-view="' + v[0] + '" aria-pressed="' + (self.view === v[0]) + '">' + v[1] + '</button>';
     }).join('') + '</div>';
   };
@@ -355,11 +385,13 @@
       el.innerHTML = this.head() + '<div class="anz-wait" role="status">' + (this.error ? '<p>' + esc(this.error) + '</p><button type="button" class="anz-btn" data-again>Yeniden dene</button>' : '<p>Sayılar geliyor.</p>') + '</div>';
       return;
     }
-    if (!d.since) {
-      el.innerHTML = this.head() + '<div class="anz-wait"><p>' + (d.state === 'off' ? 'Bu sitede ölçüm kapalı.' : 'Ölçüm açık. İlk ziyaret gelince sayılar burada görünür.') + '</p></div>';
+    this.settle(d);
+    if (this.view === 'harita' && d.map) { this.map(d); return; }
+    // Days before the measurement are missing, not empty.
+    if (!d.since || (d.first && d.to < d.first)) {
+      el.innerHTML = this.head() + this.tabs(d) + '<div class="anz-wait"><p>' + (d.since ? 'Site ölçümü ' + esc(d.since) + ' günü başladı, seçtiğin günlerin sayısı yok.' : d.state === 'off' ? 'Bu sitede ölçüm kapalı.' : 'Ölçüm açık. İlk ziyaret gelince sayılar burada görünür.') + '</p></div>';
       return;
     }
-    this.settle(d);
     if (this.view === 'ziyaret' && d.traffic) { this.traffic(d); return; }
 
     var f = this.filter;
@@ -375,7 +407,7 @@
       + '<div class="anz-kinds">' + KINDS.map(function (k, i) {
         return '<button type="button" data-f="k' + i + '" aria-pressed="' + (!!f && f[0] === 'k' && f[1] === i) + '">' + icon(KIND_ICONS[i]) + k + '<b>' + whole(kinds[i] || 0) + '</b></button>';
       }).join('') + '</div>'
-      + '<p class="anz-rate"><b>' + whole(visits) + '</b> ziyaret. Her 100 ziyaretten <b>' + one(visits ? Math.min(100, total / visits * 100) : 0) + '</b> kişi ulaştı.</p></div>'
+      + '<p class="anz-rate"><b>' + whole(visits) + '</b> ziyaret. Her 100 ziyaretten <b>' + one(visits ? Math.min(100, total / visits * 100) : 0) + '</b> kişi ulaştı.</p>' + (f ? '' : this.beside(d)) + '</div>'
       + '<div class="anz-chart" data-chart></div></div>'
       + (d.people.length ? '<section class="anz-s"><div class="anz-sh"><h2>Nereden geldi, neye baktı, nasıl ulaştı</h2><p>Birine dokun, bütün sayfa ona göre süzülsün.</p></div><div class="anz-flow" data-flow></div></section>' : '')
       + '<section class="anz-s"><div class="anz-sh"><h2>Son temaslar</h2>' + (list.length ? '<p>Satırı açınca kişinin sitedeki yolu görünür.</p>' : '') + '</div><div class="anz-box">'
@@ -598,6 +630,116 @@
       });
       b.addEventListener('pointerleave', function () { tip.hidden = true; });
     });
+  };
+
+  /* One line on the contacts side: what the map brought in the same days, because the site cannot see it. */
+  Screen.prototype.beside = function (d) {
+    var m = d.map;
+    if (!m || !m.rows || !(total(m.rows, 2) + total(m.rows, 3))) { return ''; }
+    return '<button type="button" class="anz-side" data-view="harita">' + icon('yol') + '<span>Bunlara ek olarak Google Harita\'da ' + esc(m.label) + ' arasında <b>' + whole(total(m.rows, 2)) + '</b> arama, <b>' + whole(total(m.rows, 3)) + '</b> yol tarifi var.</span></button>';
+  };
+
+  /*
+   * The Google Harita side. Rows of d.map: rows [bar, branch, calls, directions, to the site, views],
+   * before [branch, …the same four], week [branch, weekday, …the same four], words.rows [word, branch, times shown].
+   */
+  Screen.prototype.map = function (d) {
+    var el = this.el;
+    var m = d.map;
+    var f = this.filter;
+    var act = this.act;
+    var of = function (i) { return function (r) { return !f || r[i] === f[1]; }; };
+    var head = this.head() + this.tabs(d) + (f ? this.notes({ map: m }) : '');
+    if (!m.rows) {
+      el.innerHTML = head + '<div class="anz-wait"><p>Google bu günlerin sayısını henüz vermedi, birkaç gün sonra veriyor. Elimizdeki son gün ' + esc(m.last_label) + '.</p><button type="button" class="anz-btn" data-days="hafta">Son 7 güne bak</button></div>';
+      return;
+    }
+    var rows = m.rows.filter(of(1));
+    var before = m.before && m.before.filter(of(0));
+    var now = ACTS.map(function (a, i) { return total(rows, i + 2); });
+    var old = before && ACTS.map(function (a, i) { return total(before, i + 1); });
+
+    el.innerHTML = head + '<div class="anz-lead"><div><div class="anz-big">' + whole(now[act]) + '</div><p class="anz-what">' + ACTS[act][1] + '</p><p class="anz-cmp">' + this.compare({ before: before, label: m.label, before_label: m.before_label }, now[act], old && old[act]) + '</p>'
+      + '<div class="anz-kinds anz-acts">' + ACTS.map(function (a, i) {
+        return '<button type="button" data-act="' + i + '" aria-pressed="' + (act === i) + '">' + icon(a[2]) + a[0] + '<b>' + whole(now[i]) + '</b>' + (old ? '<em>' + moved(now[i], old[i]) + '</em>' : '') + '</button>';
+      }).join('') + '</div>'
+      + '<p class="anz-rate">Google bu sayıları birkaç gün sonra verir. Son gün <b>' + esc(m.last_label) + '</b>.</p></div>'
+      + '<div class="anz-chart" data-chart></div></div>'
+      + this.branches(m)
+      + '<div class="anz-two">' + this.weekly(m, of) + this.words(m, f) + '</div>'
+      + this.reviews(m, f);
+
+    var bars = m.buckets.map(function (b) { return { short: b[0], full: b[1], n: 0, a: [0, 0, 0, 0] }; });
+    rows.forEach(function (r) { bars[r[0]].n += r[act + 2]; ACTS.forEach(function (a, i) { bars[r[0]].a[i] += r[i + 2]; }); });
+    this.chart(el.querySelector('[data-chart]'), bars, ACTS[act][0].toLocaleLowerCase('tr-TR'), function (b) {
+      return ACTS.map(function (a, i) { return a[0] + ' ' + whole(b.a[i]); }).join('<br>');
+    });
+  };
+
+  /* "+%12" in green, "-%8" in red; nothing where the numbers are too small to speak of a change. */
+  function moved(now, old) {
+    var change = old >= 10 ? Math.round((now - old) / old * 100) : 0;
+    return change ? '<i class="' + (change < 0 ? 'anz-dn' : 'anz-up') + '">' + (change < 0 ? '-' : '+') + '%' + whole(Math.abs(change)) + '</i>' : '';
+  }
+
+  Screen.prototype.branches = function (m) {
+    var f = this.filter;
+    var act = this.act;
+    if (m.places.length < 2) { return ''; }
+    var rows = m.places.map(function (p, i) {
+      return { p: p, i: i, now: ACTS.map(function (a, j) { return total(m.rows.filter(function (r) { return r[1] === i; }), j + 2); }), old: m.before && total(m.before.filter(function (r) { return r[0] === i; }), act + 1) };
+    }).sort(function (a, b) { return b.now[act] - a.now[act]; });
+    var most = Math.max(1, rows[0].now[act]);
+    var rest = [0, 1, 2, 3].filter(function (i) { return i !== act; });
+    return '<section class="anz-s"><div class="anz-sh"><h2>Hangi harita kaydında ne oldu</h2><p>Birine dokun, bütün sayfa yalnız onu göstersin.</p></div><div class="anz-box"><table class="anz-stk anz-vis"><thead><tr><th>Kayıt</th><th class="anz-n">' + ACTS[act][0] + '</th>' + (m.before ? '<th class="anz-n">Öncekine göre</th>' : '')
+      + rest.map(function (i) { return '<th class="anz-n">' + ACTS[i][0] + '</th>'; }).join('') + '</tr></thead><tbody>'
+      + rows.map(function (r) {
+        var on = !!f && f[1] === r.i;
+        return '<tr' + (on ? ' class="anz-on"' : '') + '><td class="anz-k"><button type="button" class="anz-link" data-f="m' + r.i + '" aria-pressed="' + on + '">' + esc(r.p.name) + '</button>' + (r.p.ended ? '<small>Son sayısı ' + esc(r.p.ended) + '</small>' : '') + '</td>'
+          + '<td class="anz-n anz-w"><div class="anz-meter"><span><i style="width:' + (r.now[act] / most * 100) + '%"></i></span><em>' + whole(r.now[act]) + '</em></div></td>'
+          + (m.before ? '<td class="anz-n anz-hidem anz-mv">' + moved(r.now[act], r.old) + '</td>' : '')
+          + rest.map(function (i, j) {
+            return '<td class="anz-n' + (j ? ' anz-hidem' : ' anz-w') + '">' + (j ? whole(r.now[i]) : '<span class="anz-hidem">' + whole(r.now[i]) + '</span><span class="anz-lab">' + (m.before && moved(r.now[act], r.old) ? moved(r.now[act], r.old) + ', ' : '') + rest.map(function (k) { return ACTS[k][0].toLocaleLowerCase('tr-TR') + ' ' + whole(r.now[k]); }).join(', ') + '</span>') + '</td>';
+          }).join('') + '</tr>';
+      }).join('') + '</tbody></table></div></section>';
+  };
+
+  /* An average day of the week, once the days hold each of them at least twice. */
+  Screen.prototype.weekly = function (m, of) {
+    var act = this.act;
+    if (Math.min.apply(null, m.weekdays) < 2) { return ''; }
+    var days = DAYS.map(function (name, i) { return { name: name, n: total(m.week.filter(of(0)).filter(function (r) { return r[1] === i; }), act + 2) / m.weekdays[i] }; });
+    var most = Math.max.apply(null, days.map(function (x) { return x.n; }));
+    if (!most) { return ''; }
+    return this.list('Haftanın hangi günü', 'Bir günün ortalaması.', ['Gün', ACTS[act][0]], days.map(function (x) { return [x.name, x.n / most, most < 20 ? one(x.n) : whole(Math.round(x.n))]; }), 0);
+  };
+
+  Screen.prototype.words = function (m, f) {
+    if (!m.words) { return ''; }
+    var n = {};
+    m.words.rows.forEach(function (r) { if (!f || r[1] === f[1]) { n[r[0]] = (n[r[0]] || 0) + r[2]; } });
+    var rows = Object.keys(n).map(function (i) { return [m.words.list[i], n[i]]; }).sort(function (a, b) { return b[1] - a[1]; });
+    if (!rows.length) { return ''; }
+    return this.list('Ne arayınca göründü', m.words.month + '. Google bunu ay ay verir.', ['Aranan', 'Görünme'], rows.map(function (r) { return [r[0], r[1] / rows[0][1], whole(r[1])]; }), SHORT);
+  };
+
+  /* A short table of names with a bar; the long ones open further. */
+  Screen.prototype.list = function (title, note, heads, rows, short) {
+    var cut = short && !this.long ? rows.slice(0, short) : rows.slice(0, LONG);
+    return '<section class="anz-s"><div class="anz-sh"><h2>' + title + '</h2><p>' + esc(note) + '</p></div><div class="anz-box"><table class="anz-vis anz-two-c"><thead><tr><th>' + heads[0] + '</th><th class="anz-n">' + heads[1] + '</th></tr></thead><tbody>'
+      + cut.map(function (r) { return '<tr><td class="anz-k">' + esc(r[0]) + '</td><td class="anz-n"><div class="anz-meter"><span><i style="width:' + (r[1] * 100) + '%"></i></span><em>' + r[2] + '</em></div></td></tr>'; }).join('')
+      + '</tbody></table>' + (short && rows.length > short ? '<button type="button" class="anz-more" data-all>' + (this.long ? 'Kısa listeye dön' : 'Daha fazla göster') + '</button>' : '') + '</div></section>';
+  };
+
+  Screen.prototype.reviews = function (m, f) {
+    var rows = m.places.filter(function (p, i) { return p.reviews !== null && (!f || f[1] === i); }).sort(function (a, b) { return b.new - a.new || b.reviews - a.reviews; });
+    if (!rows.length) { return ''; }
+    var many = m.places.length > 1;
+    return '<section class="anz-s"><div class="anz-sh"><h2>Yorumlar</h2></div><div class="anz-box"><table class="anz-stk anz-vis"><thead><tr>' + (many ? '<th>Kayıt</th>' : '') + '<th' + (many ? ' class="anz-n"' : '') + '>Bu dönemde gelen</th><th class="anz-n">Cevap bekleyen</th><th class="anz-n">Bütün yorumlar</th><th class="anz-n">Ortalama puan</th></tr></thead><tbody>'
+      + rows.map(function (p) {
+        return '<tr>' + (many ? '<td class="anz-k">' + esc(p.name) + '</td>' : '') + '<td class="' + (many ? 'anz-n' : 'anz-k') + '"><span class="anz-lab">Bu dönemde gelen </span>' + whole(p.new) + '</td><td class="anz-n"><span class="anz-lab">Cevap bekleyen </span>' + whole(p.open) + '</td>'
+          + '<td class="anz-n"><span class="anz-lab">Bütün yorumlar </span>' + whole(p.reviews) + '</td><td class="anz-n"><span class="anz-lab">Ortalama puan </span>' + (p.rating === null ? '<span class="anz-mut">Yok</span>' : one(p.rating)) + '</td></tr>';
+      }).join('') + '</tbody></table></div></section>';
   };
 
   /* Columns of the drawing: the biggest ones by name, the rest in one that cannot be picked. */

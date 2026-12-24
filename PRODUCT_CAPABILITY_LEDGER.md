@@ -1,5 +1,12 @@
 # PRODUCT_CAPABILITY_LEDGER
 
+## 2026-12-24 — Site ölçümü: Google Harita bölümü (Connector 1.42.0)
+
+- **Neden (yakup):** "Buraya google haritanın verilerini de çekelim mi sence?" Site ölçümü harita kaydından yapılan aramayı ve yol tarifini göremez; çok şubeli markada temasın büyük kısmı oradadır (Avrupadent, 30 gün: 4.578 arama, 2.126 yol tarifi).
+- **Ekran:** Analiz'in üçüncü bölümü. Arama, yol tarifi, siteye geçiş, görünme (biri seçilir, grafik ve tablolar ona göre çizilir); kayıt kayıt tablo ve öncekine göre değişim; bir kayda dokununca bütün sayfa onu gösterir; haftanın günleri; en yeni ayın aramaları; yorumlar. Ulaşanlar bölümünde haritadan gelenler tek satırda yazar. Panelde ve sitenin MoxDOP menüsünde aynı.
+- **Kural:** `MapReport`, yalnız toplanmış `gbp_*` tabloları, sağlayıcı çağrısı yok. Google günü 1-3 gün geç verir: dönem, bütün kayıtların sayısı olan son günde biter ve eşit sayıda günle karşılaştırılır (`AnalyticsPeriod::until`). 4 günden fazla geride kalan kayıt ötekileri bekletmez, "Son sayısı …" yazar. Takvim bu bölümde Google verisinin ilk gününden açılır.
+- **Durum:** CODED, TESTED (`SiteAnalyticsTest::test_the_map_side_*`; panelde ve gerçek WordPress yönetiminde 1440 ve 390 genişlikte denendi).
+
 ## 2026-12-24 — Site ölçümü: takvimli tarih seçimi (Connector 1.41.0)
 
 - **Neden (yakup):** "analiz kısmındaki tarih filtresi çalışmıyor. tarih filtresini çok daha iyi yap. moxdopdaki takvim filtresi gibi yap." Sitelerin MoxDOP menüsünde düğmeler gerçekten çalışmıyordu: `add_query_arg` boş değerin "=" işaretini siliyor, dönem MoxDOP'a ulaşmıyor, hep "Bu ay" geliyordu. Panelde çalışıyordu ama ölçüm iki günlük olduğu için üç seçenek aynı sayıyı gösteriyordu.
