@@ -36,6 +36,7 @@ add_action('init', function () {
 	mxv_tohumla();
 	mxp_menu_kur();
 	mxv_metin_ekle();
+	mxv_yt_esle();
 	mxp_menu_v2();
 	mxp_v15();
 	mxp_v16();
@@ -65,6 +66,10 @@ function mxv_veri($p): array
 	$yt = (string) get_post_meta($p->ID, '_mxv_yt', true);
 	$dosya = (string) get_post_meta($p->ID, '_mxv_dosya', true);
 	$on = (string) get_post_meta($p->ID, '_mxv_onizleme', true);
+	/* YouTube bağlantısı varsa video oradan oynar, sitedeki dosya yedek kalır. */
+	if ($yt !== '') {
+		$dosya = $on = '';
+	}
 	$bicim = (string) get_post_meta($p->ID, '_mxv_bicim', true) ?: ($yt ? 'yatay' : 'dikey');
 	$thumb_id = (int) get_post_thumbnail_id($p);
 	$kapak = $thumb_id ? (string) wp_get_attachment_image_url($thumb_id, $bicim === 'dikey' ? 'medium_large' : 'large') : '';
@@ -103,6 +108,8 @@ function mxv_liste(array $q = [], int $n = -1, string $order = 'sira'): array
 	}
 	if (($q['kaynak'] ?? '') === 'yt') {
 		$meta[] = ['key' => '_mxv_yt', 'value' => '', 'compare' => '!='];
+		/* Dosyası da olanlar kendi şeridinde görünür, burada tekrarlanmaz. */
+		$meta[] = ['relation' => 'OR', ['key' => '_mxv_dosya', 'compare' => 'NOT EXISTS'], ['key' => '_mxv_dosya', 'value' => '']];
 	}
 	if (($q['kaynak'] ?? '') === 'dosya') {
 		$meta[] = ['key' => '_mxv_dosya', 'value' => '', 'compare' => '!='];
@@ -408,7 +415,7 @@ function mxv_kutu(WP_Post $post): void
 		echo '</span>' . ($help ? '<span class="description">' . esc_html($help) . '</span>' : '') . '</p>';
 	};
 	$f('yt', 'YouTube bağlantısı', $yt ? 'https://www.youtube.com/watch?v=' . $yt : '', 'Video YouTube\'daysa bağlantısını yapıştırın (kısa video bağlantısı da olur). Kapak görseli seçmezseniz YouTube\'un kapağı kullanılır.');
-	$f('dosya', 'Ya da video dosyası (mp4)', (string) get_post_meta($post->ID, '_mxv_dosya', true), 'Videoyu siteye yüklediyseniz. Sesli oynayan asıl dosya.', 'video');
+	$f('dosya', 'Ya da video dosyası (mp4)', (string) get_post_meta($post->ID, '_mxv_dosya', true), 'Videoyu siteye yüklediyseniz. YouTube bağlantısı da varsa video YouTube\'dan oynar.', 'video');
 	$f('onizleme', 'Sessiz önizleme dosyası (isteğe bağlı)', (string) get_post_meta($post->ID, '_mxv_onizleme', true), 'Kayan şeritte ve sağ alttaki küçük pencerede oynayan kısa, hafif dosya. Boşsa asıl dosya kullanılır.', 'video');
 	echo '<p><b>Biçim</b><br>';
 	foreach (['oto' => 'Kendiliğinden belirle', 'dikey' => 'Dikey (kısa video)', 'yatay' => 'Yatay'] as $k => $l) {
@@ -594,6 +601,28 @@ function mxv_metin_ekle(): void
 				add_post_meta($p->ID, '_mxv_sayfa', (int) $pg->ID);
 				$var[] = (int) $pg->ID;
 			}
+		}
+	}
+}
+
+/* ------------------------------------------------------------------ Kanalda da bulunan videoların YouTube karşılığı (bir kez) */
+
+function mxv_yt_esle(): void
+{
+	if (get_option('mxv_yt_v1')) {
+		return;
+	}
+	update_option('mxv_yt_v1', 1, true);
+	$es = [
+		'DfKuEBgx5OW' => 'oxq8-leOnyI',
+		'DfXkB07xkPW' => 'WjjjDomW8zE',
+		'DfiD1rLxe2i' => 'zSbefmjOoy4',
+		'DfnCm64xPJ9' => 'Ne1y5qjuO9Q',
+	];
+	foreach (mxv_dosyali_videolar() as $p) {
+		$k = mxv_anahtar((int) $p->ID);
+		if (isset($es[$k])) {
+			update_post_meta($p->ID, '_mxv_yt', $es[$k]);
 		}
 	}
 }
