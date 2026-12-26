@@ -1,4 +1,9 @@
-/* Telefonda portreler kendi oranında durur, kırpılmaz. */
+/* Portreler kendi oranında durur, kırpılmaz; başın üstünde pay kalır. */
+.about-photo,.ab-photo{background:#fff;padding-top:26px}
+.ab-photo{aspect-ratio:auto}
+.ab-photo img{display:block;height:auto;aspect-ratio:4/5}
 @media (max-width:760px){
-  .ab-photo,.hero-photo{aspect-ratio:4/5}
+  .ab-photo{aspect-ratio:auto}
+  .hero-photo{aspect-ratio:4/5}
+  .about{padding-top:16px}
 }
