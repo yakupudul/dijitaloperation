@@ -4,6 +4,11 @@ defined('ABSPATH') || exit;
 
 final class MoxDOP_Connector_Admin
 {
+    const APP_URL = 'https://app.moximu.com';
+
+    /** Why the last pairing try failed, for the screen that opens right after it. */
+    const REFUSAL = 'moxdop_connector_pair_refusal';
+
     private $secrets;
 
     public function __construct(MoxDOP_Connector_Secrets $secrets)
@@ -95,6 +100,10 @@ final class MoxDOP_Connector_Admin
             'Bu eklenti sitenin sayfalarını, SEO alanlarını ve sağlığını MoxDOP\'a bildirir. Şifre, yorum, form mesajı ya da dosya göndermez. Aşağıdaki izinler sen açmadıkça kapalıdır; açtığın işler de MoxDOP\'ta onaylanmadan yapılmaz.');
         $messages = ['paired' => ['Site MoxDOP\'a bağlandı.', 'ok'], 'disconnected' => ['Bağlantı kesildi, yerel anahtar silindi.', 'ok'], 'saved' => ['Kaydedildi.', 'ok'],
             'failed' => ['Bağlanamadı. MoxDOP adresini (https) ve tek kullanımlık kodu kontrol edip yeniden dene.', 'error']];
+        $why = $notice === 'failed' ? get_transient(self::REFUSAL) : false;
+        if (is_string($why) && $why !== '') {
+            $messages['failed'][0] = 'Bağlanamadı. '.$why;
+        }
         if (isset($messages[$notice])) {
             echo MoxDOP_Connector_Admin_UI::notice($messages[$notice][0], $messages[$notice][1]);
         }
@@ -110,8 +119,8 @@ final class MoxDOP_Connector_Admin
         echo '<div class="mxa-card"><h2>'.($paired ? 'Bağlantıyı yenile' : 'Bağla').'</h2><p>MoxDOP\'ta bu web sitesi için tek kullanımlık bağlantı kodu al ve buraya yaz. Yenilerken eski bağlantı, yenisi kurulana kadar çalışmaya devam eder.</p>';
         echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="moxdop_connector_pair">';
         wp_nonce_field('moxdop_connector_pair');
-        echo '<div class="mxa-row"><label for="moxdop_app_url">MoxDOP adresi</label><div><input class="mxa-wide" id="moxdop_app_url" name="moxdop_app_url" type="url" required placeholder="https://app.moximu.com" value="'.esc_attr($app).'"></div></div>';
-        echo '<div class="mxa-row"><label for="moxdop_pairing_code">Tek kullanımlık kod</label><div><input class="mxa-wide" id="moxdop_pairing_code" name="moxdop_pairing_code" type="text" required autocomplete="off" pattern="MXD-[0-9]+-[A-Za-z2-9]{24}" placeholder="MXD-…"></div></div>';
+        echo '<div class="mxa-row"><label for="moxdop_app_url">MoxDOP adresi</label><div><input class="mxa-wide" id="moxdop_app_url" name="moxdop_app_url" type="url" required placeholder="'.esc_attr(self::APP_URL).'" value="'.esc_attr($app !== '' ? $app : self::APP_URL).'"></div></div>';
+        echo '<div class="mxa-row"><label for="moxdop_pairing_code">Tek kullanımlık kod</label><div><input class="mxa-wide" id="moxdop_pairing_code" name="moxdop_pairing_code" type="text" required autocomplete="off" pattern="\s*MXD-[0-9]+-[A-Za-z2-9]{24}\s*" title="MXD- ile başlayan kodun tamamı" placeholder="MXD-…"></div></div>';
         echo '<div class="mxa-actions"><button type="submit" class="button button-primary">'.($paired ? 'Bağlantıyı yenile' : 'Bağla').'</button></div></form></div>';
 
         echo '<div class="mxa-card"><h2>MoxDOP\'un yapabilecekleri</h2><p>Açtığın her iş MoxDOP\'ta bir yönetici onaylamadan yapılmaz ve geri alınabilir.</p>';
@@ -154,13 +163,18 @@ final class MoxDOP_Connector_Admin
         }
         check_admin_referer('moxdop_connector_pair');
 
-        $app_url = isset($_POST['moxdop_app_url']) ? esc_url_raw(wp_unslash($_POST['moxdop_app_url'])) : '';
+        $app = isset($_POST['moxdop_app_url']) ? wp_parse_url(esc_url_raw(wp_unslash($_POST['moxdop_app_url']))) : [];
         $code = isset($_POST['moxdop_pairing_code']) ? sanitize_text_field(wp_unslash($_POST['moxdop_pairing_code'])) : '';
-        if (wp_parse_url($app_url, PHP_URL_SCHEME) !== 'https' || ! preg_match('/^MXD-\d+-[A-Z2-9]{24}$/', strtoupper($code))) {
-            $this->redirect('failed');
+        if (! is_array($app) || ($app['scheme'] ?? '') !== 'https' || ($app['host'] ?? '') === '') {
+            $this->refused('MoxDOP adresi https:// ile başlamalı: '.self::APP_URL);
+        }
+        // The address of a MoxDOP screen pasted whole works too: only its origin is used.
+        $app_url = 'https://'.$app['host'].(isset($app['port']) ? ':'.$app['port'] : '');
+        if (! preg_match('/^MXD-\d+-[A-Z2-9]{24}$/', strtoupper($code))) {
+            $this->refused('Kod eksik ya da fazla kopyalanmış. MXD- ile başlayan kodun tamamını kopyalayıp yeniden yapıştır.');
         }
 
-        $response = wp_remote_post(untrailingslashit($app_url).'/api/connectors/wordpress/pair', [
+        $response = wp_remote_post($app_url.'/api/connectors/wordpress/pair', [
             'timeout' => 30,
             'redirection' => 0,
             'sslverify' => true,
@@ -175,14 +189,18 @@ final class MoxDOP_Connector_Admin
                 'plugin_version' => MOXDOP_CONNECTOR_VERSION,
             ]),
         ]);
-        if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 201) {
-            $this->redirect('failed');
+        if (is_wp_error($response)) {
+            $this->refused('Site MoxDOP\'a ulaşamadı, hosting dışarı giden bağlantıyı engelliyor olabilir: '.$response->get_error_message());
         }
 
         $decoded = json_decode(wp_remote_retrieve_body($response), true);
+        $status = (int) wp_remote_retrieve_response_code($response);
+        if ($status !== 201) {
+            $this->refused(self::refusal($status, is_array($decoded) ? $decoded : []));
+        }
         $data = is_array($decoded) && is_array($decoded['data'] ?? null) ? $decoded['data'] : [];
         if (! wp_is_uuid((string) ($data['client_id'] ?? '')) || strlen((string) ($data['shared_secret'] ?? '')) < 40) {
-            $this->redirect('failed');
+            $this->refused('MoxDOP\'un cevabı eksik geldi. MoxDOP\'ta yeni kod üretip yeniden dene.');
         }
 
         $stored = $this->secrets->store([
@@ -191,11 +209,31 @@ final class MoxDOP_Connector_Admin
             'paired_at' => (string) ($data['paired_at'] ?? gmdate('c')),
         ]);
         if (is_wp_error($stored)) {
-            $this->redirect('failed');
+            $this->refused('Bağlantı anahtarı bu sunucuda saklanamadı. Hosting PHP\'de Sodium ya da OpenSSL\'i açmalı.');
         }
 
-        update_option('moxdop_connector_app_url', untrailingslashit($app_url), false);
+        update_option('moxdop_connector_app_url', $app_url, false);
+        delete_transient(self::REFUSAL);
         $this->redirect('paired');
+    }
+
+    /** What MoxDOP answered: its own sentence (422), or what the answer says about the address. */
+    public static function refusal($status, array $answer)
+    {
+        if ($status === 422 && is_string($answer['message'] ?? null) && trim($answer['message']) !== '') {
+            return $answer['message'];
+        }
+        if ($status === 429) {
+            return 'Kısa sürede çok fazla deneme yapıldı. Bir dakika bekleyip yeniden dene.';
+        }
+
+        return 'Bu adresten MoxDOP\'un cevabı gelmedi (HTTP '.$status.'). Adres '.self::APP_URL.' olmalı; doğruysa birazdan yeniden dene.';
+    }
+
+    private function refused($why)
+    {
+        set_transient(self::REFUSAL, sanitize_text_field($why), 5 * MINUTE_IN_SECONDS);
+        $this->redirect('failed');
     }
 
     public function disconnect()

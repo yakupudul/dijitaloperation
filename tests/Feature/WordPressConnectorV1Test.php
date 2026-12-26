@@ -103,6 +103,57 @@ final class WordPressConnectorV1Test extends TestCase
     }
 
     #[Test]
+    public function a_new_wordpress_with_plain_permalinks_pairs_and_is_asked_through_rest_route(): void
+    {
+        $this->asset->update(['domain' => 'example.com/klinik', 'primary_url' => 'https://example.com/klinik']);
+        $issued = app(WordPressConnectorPairingService::class)->issue($this->asset->fresh(), $this->admin);
+
+        $this->postJson('/api/connectors/wordpress/pair', [
+            ...$this->pairingPayload($issued['code']),
+            'site_url' => 'https://example.com/klinik/', 'home_url' => 'https://example.com/klinik/',
+            'status_url' => 'https://example.com/klinik/index.php?rest_route=/moxdop/v1/status',
+            'snapshot_url' => 'https://example.com/klinik/index.php?rest_route=/moxdop/v1/snapshot',
+        ])->assertCreated();
+
+        $config = $issued['connection']->fresh()->config;
+        $this->assertSame('https://example.com/klinik/wp-json/moxdop/v1/status', $config['status_url'], 'every site is kept with the same address form');
+        $this->assertSame('https://example.com/klinik/wp-json/moxdop/v1/snapshot', $config['snapshot_url']);
+        $this->assertSame('query', $config['rest_transport'], 'the address that exists on this site is used from the first request');
+    }
+
+    #[Test]
+    public function a_refused_pairing_says_why_in_words_the_site_admin_can_act_on(): void
+    {
+        $pairing = app(WordPressConnectorPairingService::class);
+        $refusal = fn (array $payload): array => $this->postJson('/api/connectors/wordpress/pair', $payload)->assertUnprocessable()->json();
+
+        $first = $this->pairingPayload($pairing->issue($this->asset, $this->admin)['code']);
+        $second = $this->pairingPayload($pairing->issue($this->asset, $this->admin)['code']);
+        $this->assertSame('code_unknown', $refusal($first)['reason'], 'a newer code replaced it');
+
+        $answer = $refusal(['home_url' => 'https://www.example.org/'] + $second);
+        $this->assertSame('other_site', $answer['reason']);
+        $this->assertStringContainsString('MoxDOP\'ta seçilen adres https://example.com/, bu sitenin adresi https://www.example.org/.', $answer['message']);
+        $this->assertStringNotContainsString('example.com', $refusal(['home_url' => 'https://www.example.org/'] + $first)['message'], 'the site is named only to the holder of its code');
+
+        $answer = $refusal(['status_url' => 'https://example.com/api-2/moxdop/v1/status'] + $second);
+        $this->assertSame('rest_address', $answer['reason']);
+        $this->assertStringContainsString('https://example.com/api-2/moxdop/v1/status', $answer['message']);
+
+        $this->assertStringContainsString('https:// ile başlamıyor (http://example.com/)', $refusal(['site_url' => 'http://example.com/', 'home_url' => 'http://example.com/'] + $second)['message']);
+
+        $this->travel(16)->minutes();
+        $answer = $refusal($second);
+        $this->assertSame('code_expired', $answer['reason']);
+        $this->assertStringContainsString('15 dakika', $answer['message']);
+        $this->assertSame('code_unknown', $refusal(['pairing_code' => substr($second['pairing_code'], 0, -24).str_repeat('Z', 24)] + $second)['reason'], 'an expiry is told only to the holder of the code');
+
+        $third = $this->pairingPayload($pairing->issue($this->asset, $this->admin)['code']);
+        $this->postJson('/api/connectors/wordpress/pair', $third)->assertCreated();
+        $this->assertSame('code_unknown', $refusal($third)['reason'], 'a code works once');
+    }
+
+    #[Test]
     public function team_member_cannot_issue_pairing_credentials(): void
     {
         $member = User::factory()->create();
@@ -509,7 +560,9 @@ final class WordPressConnectorV1Test extends TestCase
             ->assertSee('moxdop-wordpress-connector-'.config('moxdop-wordpress.connector_version').'.zip')
             ->assertDontSee('DEMO CONNECTOR PACKAGE')
             ->call('issuePairingCode')
-            ->assertSet('messageTone', 'success');
+            ->assertSet('messageTone', 'success')
+            ->assertSee('Kod saat 14:15 olana kadar geçerli.')
+            ->assertSee('https://example.com/wp-admin/admin.php?page=moxdop-connector');
     }
 
     #[Test]

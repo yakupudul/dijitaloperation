@@ -58,9 +58,7 @@ final class WordPressConnectorPairingService
             $random = strtoupper(Str::random(24));
             $random = str_replace(['0', '1', 'I', 'O'], ['2', '3', 'J', 'P'], $random);
             $code = 'MXD-'.$connection->id.'-'.$random;
-            $expiresAt = CarbonImmutable::now('UTC')->addMinutes(
-                max(5, (int) config('moxdop-wordpress.pairing_ttl_minutes', 15)),
-            );
+            $expiresAt = CarbonImmutable::now('UTC')->addMinutes(self::codeMinutes());
 
             $connection->forceFill([
                 'name' => 'WordPress Connector',
@@ -82,6 +80,12 @@ final class WordPressConnectorPairingService
         });
     }
 
+    /** How long a pairing code is valid. */
+    public static function codeMinutes(): int
+    {
+        return max(5, (int) config('moxdop-wordpress.pairing_ttl_minutes', 15));
+    }
+
     /**
      * @param  array{
      *   pairing_code:string,
@@ -93,6 +97,8 @@ final class WordPressConnectorPairingService
      *   plugin_version:string
      * }  $payload
      * @return array{connection_id:int,client_id:string,shared_secret:string,paired_at:string}
+     *
+     * @throws WordPressPairingRefused
      */
     public function complete(array $payload): array
     {
@@ -107,29 +113,40 @@ final class WordPressConnectorPairingService
                 ->first();
 
             if (! $connection instanceof CoreConnection || ! $connection->digitalAsset instanceof DigitalAsset) {
-                throw new InvalidArgumentException('Pairing code is invalid or expired.');
+                throw WordPressPairingRefused::unknownCode();
             }
 
             $config = is_array($connection->config) ? $connection->config : [];
             $expiresAt = CarbonImmutable::parse((string) ($config['pairing_code_expires_at'] ?? '1970-01-01'), 'UTC');
             $pairingPending = ($config['pairing_state'] ?? null) === self::PAIRING_PENDING
                 || (($config['pairing_state'] ?? null) === self::PAIRED && ($config['pairing_rotation_pending'] ?? false) === true);
-            if (! $pairingPending
-                || $expiresAt->isPast()
-                || ! hash_equals((string) ($config['pairing_code_hash'] ?? ''), $this->codeHash($payload['pairing_code']))) {
-                throw new InvalidArgumentException('Pairing code is invalid or expired.');
+            if (! $pairingPending || ! hash_equals((string) ($config['pairing_code_hash'] ?? ''), $this->codeHash($payload['pairing_code']))) {
+                throw WordPressPairingRefused::unknownCode();
+            }
+            if ($expiresAt->isPast()) {
+                throw WordPressPairingRefused::expiredCode();
             }
 
-            $this->urls->assertMatchesAsset($connection->digitalAsset, [
-                $payload['site_url'],
-                $payload['home_url'],
-                $payload['status_url'],
-                $payload['snapshot_url'],
-            ]);
-            $this->urls->assertHttpsEndpoint($payload['status_url']);
-            $this->urls->assertHttpsEndpoint($payload['snapshot_url']);
-            $this->urls->assertConnectorEndpoint($payload['status_url'], 'status');
-            $this->urls->assertConnectorEndpoint($payload['snapshot_url'], 'snapshot');
+            $statusUrl = WordPressConnectorUrlGuard::pathForm($payload['status_url']);
+            $snapshotUrl = WordPressConnectorUrlGuard::pathForm($payload['snapshot_url']);
+            try {
+                $this->urls->assertMatchesAsset($connection->digitalAsset, [$payload['site_url'], $payload['home_url'], $statusUrl, $snapshotUrl]);
+            } catch (InvalidArgumentException) {
+                throw WordPressPairingRefused::otherSite((string) ($connection->digitalAsset->primary_url ?: $connection->digitalAsset->domain), $payload['home_url']);
+            }
+            try {
+                foreach (['status' => $statusUrl, 'snapshot' => $snapshotUrl] as $operation => $url) {
+                    $this->urls->assertHttpsEndpoint($url);
+                    $this->urls->assertConnectorEndpoint($url, $operation);
+                }
+            } catch (InvalidArgumentException) {
+                throw WordPressPairingRefused::restAddress($payload['status_url']);
+            }
+            $transport = (string) ($config['rest_transport'] ?? 'path');
+            if (WordPressConnectorUrlGuard::isPlainPermalink($payload['status_url']) && str_starts_with($transport, 'path')) {
+                // No /wp-json/ address on this site yet: the requests start with rest_route, which works in every setting.
+                $config['rest_transport'] = str_replace('path', 'query', $transport);
+            }
 
             $clientId = (string) Str::uuid();
             $sharedSecret = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
@@ -154,8 +171,8 @@ final class WordPressConnectorPairingService
                     'pairing_state' => self::PAIRED,
                     'site_url' => $payload['site_url'],
                     'home_url' => $payload['home_url'],
-                    'status_url' => $payload['status_url'],
-                    'snapshot_url' => $payload['snapshot_url'],
+                    'status_url' => $statusUrl,
+                    'snapshot_url' => $snapshotUrl,
                     'installation_id' => $payload['installation_id'],
                     'plugin_version' => $payload['plugin_version'],
                     'paired_at' => $pairedAt->toIso8601String(),
@@ -212,7 +229,7 @@ final class WordPressConnectorPairingService
     private function connectionIdFromCode(string $code): int
     {
         if (! preg_match('/^MXD-(\d+)-[A-Z2-9]{24}$/', strtoupper(trim($code)), $matches)) {
-            throw new InvalidArgumentException('Pairing code is invalid or expired.');
+            throw WordPressPairingRefused::unknownCode();
         }
 
         return (int) $matches[1];

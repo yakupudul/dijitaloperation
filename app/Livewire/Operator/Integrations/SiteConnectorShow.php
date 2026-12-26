@@ -35,6 +35,7 @@ final class SiteConnectorShow extends Component
 
     public ?string $pairingCode = null;
 
+    /** Until when the code works, "14:15" in Turkish time. */
     public ?string $pairingExpiresAt = null;
 
     public string $message = '';
@@ -68,7 +69,7 @@ final class SiteConnectorShow extends Component
         try {
             $issued = $pairing->issue($asset, $actor);
             $this->pairingCode = $issued['code'];
-            $this->pairingExpiresAt = $issued['expires_at']->toIso8601String();
+            $this->pairingExpiresAt = $issued['expires_at']->timezone('Europe/Istanbul')->format('H:i');
             $this->messageTone = 'success';
             $this->message = 'Tek kullanımlık eşleştirme kodu üretildi.';
         } catch (Throwable $error) {

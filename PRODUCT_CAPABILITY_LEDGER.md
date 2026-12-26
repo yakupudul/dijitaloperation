@@ -1,5 +1,13 @@
 # PRODUCT_CAPABILITY_LEDGER
 
+## 2026-12-26 — Eşleştirme: yeni kurulan WordPress de bağlanır, bağlanamayan site nedenini söyler (Connector 1.42.1)
+
+- **Neden (yakup):** "eşleştirme kodunu yapıştırmama rağmen eşleştirilmiyor." Yeni kurulan WordPress'te kalıcı bağlantı ayarı "Düz" gelir; o sitede `/wp-json/` adresi yoktur, REST `index.php?rest_route=…` adresinden cevap verir. MoxDOP yalnız `/wp-json/` adresini kabul ettiği için doğru kodu da reddediyor, eklenti her durumda aynı cümleyi ("adresi ve kodu kontrol et") gösteriyordu.
+- **Eşleştirme:** `WordPressConnectorUrlGuard::pathForm` bu adresi herkesinkiyle aynı biçimde saklar, istekler `rest_route` ile gider (`rest_transport` = `query`). Sitedeki eklentinin sürümü fark etmez. Sonradan "Düz"e alınan site de kopmaz: `/wp-json/` sunucunun kendi 404 sayfasını verirse istemci öteki adresi dener.
+- **Neden bağlanmadı:** `WordPressPairingRefused` (`code_unknown`, `code_expired`, `other_site`, `rest_address`) ve https olmayan site adresi Türkçe cümleyle döner; 1.42.1 bu cümleyi ekranda gösterir, MoxDOP'a ulaşamayan siteyi, çok fazla denemeyi ve yanlış adresi de ayırır. Sitenin adı yalnız geçerli kodu olana söylenir. MoxDOP adresi kutuda hazır gelir.
+- **Panel:** kodun geçerlilik saati Türkiye saatiyle yazar; yanında "Kodu kopyala" ve "Eklentiyi aç".
+- **Durum:** CODED, TESTED (`WordPressConnectorV1Test`, `WordPressConnectorSiteResponseTest`, `WordPressConnectorPairingScreenTest`; "Düz" ayarlı gerçek bir WordPress 7.2 kurulumunda 1.42.0 ve 1.42.1 eklentiyle tarayıcıda denendi).
+
 ## 2026-12-24 — Site ölçümü: Google Harita bölümü (Connector 1.42.0)
 
 - **Neden (yakup):** "Buraya google haritanın verilerini de çekelim mi sence?" Site ölçümü harita kaydından yapılan aramayı ve yol tarifini göremez; çok şubeli markada temasın büyük kısmı oradadır (Avrupadent, 30 gün: 4.578 arama, 2.126 yol tarifi).

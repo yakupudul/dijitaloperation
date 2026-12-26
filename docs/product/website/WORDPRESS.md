@@ -26,7 +26,9 @@ sitesinde ikisi birlikte çalışır; connector Public Discovery’nin yerine ge
 2. Kodun yalnızca HMAC hash’i ve son kullanma zamanı DB’ye yazılır; açık metin kod yazılmaz.
 3. WordPress yöneticisi production plugin ekranında `https://app.moximu.com` ve kodu girer.
 4. Plugin `POST /api/connectors/wordpress/pair` çağrısında site/home ve iki REST endpoint’ini gönderir.
-5. MoxDOP Website host eşleşmesini, HTTPS’i ve `/wp-json/moxdop/v1/{status|snapshot}` yollarını doğrular.
+5. MoxDOP Website host eşleşmesini, HTTPS’i ve `/wp-json/moxdop/v1/{status|snapshot}` yollarını doğrular. Kalıcı bağlantısı
+   "Düz" olan sitenin `index.php?rest_route=/moxdop/v1/…` adresi de aynı biçimde saklanır. Reddederken nedenini söyler
+   (`reason`, `message`).
 6. MoxDOP tek sefer gösterilen client ID + 256-bit shared secret üretir. MoxDOP tarafı Laravel
    encrypted cast, WordPress tarafı Sodium secretbox veya AES-256-GCM ile saklar.
 7. Pairing code yeniden kullanılamaz. Credential rotation, yeni pairing tamamlanana kadar çalışan

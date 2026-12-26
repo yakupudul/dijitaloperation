@@ -67,7 +67,7 @@
                         <span class="row-icon" aria-hidden="true"><svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></svg></span>
                         <div class="min-w-0 flex-1">
                             <p class="truncate text-sm font-medium text-gray-900 dark:text-white">{{ $selected->primary_url ?: $selected->domain }}</p>
-                            <p class="mt-0.5 text-[13px] text-gray-500 dark:text-gray-400">{{ $isPaired ? 'Eklenti eşleşmiş; bağlantıyı doğrulayabilirsiniz.' : 'Eşleştirme kodu üretip WordPress’teki MoxDOP Connector ekranına girin.' }}</p>
+                            <p class="mt-0.5 text-[13px] text-gray-500 dark:text-gray-400">{{ $isPaired ? 'Eklenti eşleşmiş; bağlantıyı doğrulayabilirsiniz.' : 'Eşleştirme kodu üretip sitenin WordPress panelindeki MoxDOP menüsüne yapıştırın.' }}</p>
                         </div>
                         <div class="flex w-full flex-wrap gap-1.5 sm:w-auto sm:flex-nowrap">
                             @if ($connection?->credential)
@@ -81,7 +81,11 @@
                             <div class="min-w-0 flex-1">
                                 <p class="text-[13px] text-gray-500">Tek kullanımlık kod</p>
                                 <code class="mt-1 block break-all font-mono text-base font-semibold text-gray-900 dark:text-white">{{ $pairingCode }}</code>
-                                <p class="mt-1 text-xs text-gray-500" title="Kod veritabanında açık metin tutulmaz.">WordPress, Ayarlar, MoxDOP Connector ekranına girin. Son kullanma: {{ $pairingExpiresAt }}.</p>
+                                <p class="mt-1 text-[13px] text-gray-500" title="Kod veritabanında açık metin tutulmaz.">Sitenin WordPress panelinde MoxDOP menüsünü açıp yapıştırın. Kod saat {{ $pairingExpiresAt }} olana kadar geçerli.</p>
+                            </div>
+                            <div class="flex w-full flex-wrap gap-1.5">
+                                <button type="button" x-data="{ copied: false }" x-on:click="navigator.clipboard.writeText(@js($pairingCode)).then(() => { copied = true; setTimeout(() => copied = false, 1500) })" class="btn"><span x-text="copied ? 'Kopyalandı' : 'Kodu kopyala'">Kodu kopyala</span></button>
+                                <a href="{{ rtrim($selected->primary_url ?: 'https://'.$selected->domain, '/') }}/wp-admin/admin.php?page=moxdop-connector" target="_blank" rel="noopener noreferrer" class="btn">Eklentiyi aç ↗</a>
                             </div>
                         </div>
                     @endif
@@ -199,7 +203,7 @@
             @foreach ([
                 'Production ZIP paketini indirin ve WordPress’e eklenti olarak kurup etkinleştirin.',
                 'Yukarıda ilgili Website için tek kullanımlık kod üretin.',
-                'WordPress, Ayarlar, MoxDOP Connector altında https://app.moximu.com adresini ve kodu girin.',
+                'Sitenin WordPress panelinde MoxDOP menüsünü açın, https://app.moximu.com adresini ve kodu girin.',
                 'Bağlantıyı doğrulayın; ardından Website entegrasyonundan veri çekimini başlatın.',
             ] as $step)
                 <li class="card-row items-start">

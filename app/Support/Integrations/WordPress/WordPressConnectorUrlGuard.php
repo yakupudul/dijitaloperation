@@ -56,6 +56,37 @@ final class WordPressConnectorUrlGuard
         }
     }
 
+    /**
+     * A WordPress whose permalinks are "Düz" (how a new one starts) has no /wp-json/ address: its REST API answers at
+     * "https://site/index.php?rest_route=/moxdop/v1/status".
+     */
+    public static function isPlainPermalink(string $url): bool
+    {
+        return self::restRoute($url) !== '';
+    }
+
+    /**
+     * The address in the form MoxDOP keeps for every site ("https://site/wp-json/moxdop/v1/status"); the requests of a
+     * plain permalink site go through `rest_route` (WordPressConnectorClient::queryUrl).
+     */
+    public static function pathForm(string $url): string
+    {
+        $url = trim($url);
+        $route = self::restRoute($url);
+        if ($route === '') {
+            return $url;
+        }
+
+        return preg_replace('#(?:/index\.php)?/*$#', '', (string) strtok($url, '?')).'/wp-json/'.ltrim($route, '/');
+    }
+
+    private static function restRoute(string $url): string
+    {
+        parse_str((string) parse_url(trim($url), PHP_URL_QUERY), $query);
+
+        return is_string($query['rest_route'] ?? null) ? $query['rest_route'] : '';
+    }
+
     private function host(string $value): ?string
     {
         $value = trim($value);

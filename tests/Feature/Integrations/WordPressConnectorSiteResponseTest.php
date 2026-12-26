@@ -227,6 +227,49 @@ final class WordPressConnectorSiteResponseTest extends TestCase
     }
 
     #[Test]
+    public function a_paired_site_switched_to_plain_permalinks_is_reached_through_the_rest_route_address(): void
+    {
+        $seen = [];
+        Http::swap(new Factory);
+        Http::fake(function (Request $request) use (&$seen) {
+            $seen[] = $request->method().' '.$request->url();
+
+            return str_contains($request->url(), '/wp-json/')
+                ? Http::response('<html><body><h1>404</h1><p>Not Found</p></body></html>', 404, ['Server' => 'LiteSpeed'])
+                : Http::response($this->signedJson($request, ['results' => [['ok' => true]]]), 200, ['Content-Type' => 'application/json']);
+        });
+        $client = app(WordPressConnectorClient::class);
+
+        $client->applyFixes($this->connection, [['type' => 'seo_title', 'object_id' => 5, 'reference' => 'r', 'value' => 'Yeni']]);
+
+        $this->assertSame('POST https://example.com/?rest_route=%2Fmoxdop%2Fv1%2Ffixes', end($seen));
+        $this->assertSame('query', $this->connection->fresh()->config['rest_transport']);
+
+        $seen = [];
+        $client->health($this->connection->fresh());
+        $this->assertSame(['GET https://example.com/?rest_route=%2Fmoxdop%2Fv1%2Fhealth'], $seen, 'the connection keeps the address that works');
+    }
+
+    #[Test]
+    public function a_404_of_the_connector_itself_is_its_answer_and_is_not_asked_again(): void
+    {
+        $seen = 0;
+        Http::swap(new Factory);
+        Http::fake(function () use (&$seen) {
+            $seen++;
+
+            return Http::response(['code' => 'moxdop_not_found', 'message' => 'No MoxDOP draft with this id.', 'data' => ['status' => 404]], 404);
+        });
+
+        try {
+            app(WordPressConnectorClient::class)->health($this->connection);
+            $this->fail('The answer is an error.');
+        } catch (RuntimeException) {
+            $this->assertSame(1, $seen);
+        }
+    }
+
+    #[Test]
     public function a_host_that_blocks_the_ipv6_address_is_reached_over_ipv4(): void
     {
         $seen = [];

@@ -362,7 +362,8 @@ final class WordPressConnectorClient
      * 2026-10-09: even the home page answered 403 over IPv6) and through WordPress's other REST address
      * (`/?rest_route=/moxdop/v1/…`, which path rules do not cover). The way that worked is kept for the connection
      * (`config.rest_transport`) and tried first next time. Every connector version accepts both addresses: `rest_route`
-     * is signed as a query parameter, the way WordPress hands it to the plugin.
+     * is signed as a query parameter, the way WordPress hands it to the plugin. A site whose permalinks are "Düz" has no
+     * /wp-json/ address (the server's own 404 page) and is reached the same way.
      *
      * @param  array<string, scalar>  $query
      * @return array<string, mixed>
@@ -393,6 +394,9 @@ final class WordPressConnectorClient
                         return $this->pulled($connection, $method, $url, $route, $query, $payload, $secret, $timeout);
                     }
                     throw $e;
+                }
+                if (! $viaQuery && $i < count($order) - 1 && self::addressMissing($response['response'])) {
+                    continue;
                 }
                 if (self::serverRefusal($response['response'])) {
                     if ($i < count($order) - 1) {
@@ -516,6 +520,12 @@ final class WordPressConnectorClient
     public static function serverRefusal(Response $response): bool
     {
         return in_array($response->status(), [403, 406, 415], true) && ! is_array(json_decode($response->body(), true));
+    }
+
+    /** Nobody answered at the address: 404 with a page that is not WordPress's JSON, so the connector did not run. */
+    private static function addressMissing(Response $response): bool
+    {
+        return $response->status() === 404 && ! is_array(json_decode($response->body(), true));
     }
 
     /**

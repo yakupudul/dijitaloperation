@@ -468,7 +468,7 @@ final class SiteAnalyticsTest extends TestCase
         MoxdopServer::tool(ChannelData::class, ['brand_id' => Brand::factory()->create()->id, 'dataset' => 'site.days'])->assertOk()->assertSee('"rows":[]');
     }
 
-    private function website(string $domain, string $version = '1.42.0'): DigitalAsset
+    private function website(string $domain, string $version = '1.42.1'): DigitalAsset
     {
         $site = DigitalAsset::factory()->create(['brand_id' => $this->brand->id, 'type' => 'website', 'cms' => 'wordpress', 'name' => $domain, 'domain' => $domain, 'primary_url' => 'https://'.$domain.'/']);
         $connection = CoreConnection::factory()->create([
