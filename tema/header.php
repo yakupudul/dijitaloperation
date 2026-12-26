@@ -1,4 +1,4 @@
-<?php if (! defined('ABSPATH')) { exit; } ?><!doctype html>
+<?php if (! defined('ABSPATH')) { exit; } wp_enqueue_style('mxp-foto', MXP_URI . '/assets/foto.css', ['mxp-site'], (string) filemtime(MXP_DIR . '/assets/foto.css')); ?><!doctype html>
 <html <?php language_attributes(); ?>>
 <head>
 <meta charset="<?php bloginfo('charset'); ?>">

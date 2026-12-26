@@ -1,0 +1,4 @@
+/* Telefonda portreler kendi oranında durur, kırpılmaz. */
+@media (max-width:760px){
+  .ab-photo,.hero-photo{aspect-ratio:4/5}
+}
