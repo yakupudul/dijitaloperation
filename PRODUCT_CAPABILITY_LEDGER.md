@@ -1,5 +1,13 @@
 # PRODUCT_CAPABILITY_LEDGER
 
+## 2026-12-27 — Üye yazısı: yazı sitesinin yayın kapısı kurallar kontrolünü MoxDOP'a sorar
+
+- **Neden (yakup, 26.12.2026):** mornota.com üyelerin yazı yayımladığı bir platforma dönüşüyor ve "sistemin algoritması öyle bir kurulmalı ki editöre gerek kalmasın". Yayın kapısındaki kurallar kontrolü MoxDOP'taki AI ayarını kullanır: sitede ayrı anahtar durmaz, günlük ve aylık harcama sınırı burada kalır.
+- **Uç:** `POST /api/connectors/wordpress/text-check` (`WordPressConnectorTextCheckController`). Site, bağlantı eklentisinin kimliğiyle imzalar (`WordPressConnectorSignedCall`), yanıt imzalı döner. Gövde: `kind` (post, topic, comment, critique), `genre`, `title`, `text` (en çok 20.000 karakter; uzun metin `part` / `parts` ile parça parça). Yalnız metin gelir, üye adı ya da e-postası gelmez. Yanıt: `verdict` (ok, violation), `rule` (adult, hate, insult, promotion, private_person, other), `sensitive` (kendine zarar verme teması), `note` (yazara tek cümle).
+- **İşleyiş:** `MemberTextCheck` aynı metni bir kez okutur (7 gün saklar), bir site günde en çok 400 çağrı harcar. Karar yoksa (sağlayıcı, bütçe, sınır, tanınmayan yanıt) 503 döner; site yazıyı bekletir ya da yayımlayıp sonra yeniden sorar. İşlem `site.member_text_check` (`MemberTextCheckAgent`, sınıflandırma zinciri), Claude kuyruğuna verilmez çünkü yazar yanıtı bekler; kimse tıklamadan çalışır (`AiBudget::automaticAllowed`). Metni yazmaz ve düzeltmez.
+- **Site tarafı:** eklentide değişiklik yok. Temanın kendisi eklentinin `MoxDOP_Connector_Secrets` ve `MoxDOP_Connector_Canonical_JSON` sınıflarıyla imzalar (tema "Moximu - Yazı Platformu", `inc/kapi.php`).
+- **Durum:** CODED, TESTED (`MemberTextCheckTest`; tema tarafı yerel kopyada sahte yanıtla 16 denemeden geçti). Canlıda henüz çağıran site yok: Mornota teması yayına alınınca başlar.
+
 ## 2026-12-26 — Eşleştirme: yeni kurulan WordPress de bağlanır, bağlanamayan site nedenini söyler (Connector 1.42.1)
 
 - **Neden (yakup):** "eşleştirme kodunu yapıştırmama rağmen eşleştirilmiyor." Yeni kurulan WordPress'te kalıcı bağlantı ayarı "Düz" gelir; o sitede `/wp-json/` adresi yoktur, REST `index.php?rest_route=…` adresinden cevap verir. MoxDOP yalnız `/wp-json/` adresini kabul ettiği için doğru kodu da reddediyor, eklenti her durumda aynı cümleyi ("adresi ve kodu kontrol et") gösteriyordu.

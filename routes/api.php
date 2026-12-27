@@ -8,6 +8,7 @@ use App\Http\Controllers\Integrations\WordPressConnectorCommandsController;
 use App\Http\Controllers\Integrations\WordPressConnectorEventsController;
 use App\Http\Controllers\Integrations\WordPressConnectorPairController;
 use App\Http\Controllers\Integrations\WordPressConnectorReleaseController;
+use App\Http\Controllers\Integrations\WordPressConnectorTextCheckController;
 use App\Http\Controllers\Integrations\WordPressThemeReleaseController;
 use App\Http\Controllers\Operator\FinanceFilesController;
 use App\Http\Controllers\Sales\LeadFormController;
@@ -33,6 +34,11 @@ Route::post('/connectors/wordpress/commands', WordPressConnectorCommandsControll
 Route::post('/connectors/wordpress/analytics', WordPressConnectorAnalyticsController::class)
     ->middleware('throttle:120,1')
     ->name('api.connectors.wordpress.analytics');
+
+// A writing site's publishing gate asks whether a member's text breaks its content rules (signed by the connector, answer signed back).
+Route::post('/connectors/wordpress/text-check', WordPressConnectorTextCheckController::class)
+    ->middleware('throttle:120,1')
+    ->name('api.connectors.wordpress.text-check');
 
 // 1.39.0: what the pages of a measured website report (a page opened, WhatsApp, phone or form used). One address can be
 // a whole mobile network, so the limit is wide.

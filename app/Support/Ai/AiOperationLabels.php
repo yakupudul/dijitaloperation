@@ -86,6 +86,7 @@ final class AiOperationLabels
         'repair.review' => 'Otomatik onarım kontrolü',
         'overlap.check' => 'Aynı konuyu anlatan sayfalar kontrolü',
         'site.doorway_check' => 'Kapı sayfası kontrolü (başka firma adı, hizmet dışı şehir)',
+        'site.member_text_check' => 'Üye yazısı kurallar kontrolü (yazı sitesinin yayın kapısı)',
         'brand.direction_fit' => 'Marka rotası: küme ve yazı fikri uyum kontrolü',
         'site.translation_fix' => 'Bozuk çeviri onarımı',
         'site.setup' => 'Site hazırlığı (sayfa sınıflandırma, hizmet ↔ sayfa)',

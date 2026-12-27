@@ -185,6 +185,10 @@ final class AiBudget
             AiRouteKeys::SITE_QA_ANSWER, AiRouteKeys::SITE_QA_WRITE, 'sales.reply', 'sales.analysis', 'sales.research', 'social.reply', 'backlinks.pack', 'backlinks.quality'], true)) {
             return true;
         }
+        // Üye yazısı (yakup, 2026-12-26): the member who presses "Yayımla" on the site is the one who asks; nobody clicks here.
+        if ($operation === AiRouteKeys::SITE_MEMBER_TEXT_CHECK) {
+            return true;
+        }
         // WhatsApp reply drafts run on their own only when the operator turned automatic suggestions on there.
         if ($operation === WhatsAppReplyAgent::ROUTE) {
             return WhatsAppSuggestions::automaticEnabled();
