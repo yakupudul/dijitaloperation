@@ -125,12 +125,46 @@ trait MoxDOP_Connector_AI_Themes
         return @rmdir($dir);
     }
 
-    private static function theme_reset_caches()
+    /**
+     * Drops PHP's compiled copy of these files, so the next request reads them from disk.
+     *
+     * 1.42.2: never opcache_reset() for this. It switches the code cache off for the whole site until every request that
+     * was already running has ended, this one and its site check included. Every page is compiled from scratch until then;
+     * a live site answered 503 on all pages for a minute or more after one theme file (2026-12-28).
+     *
+     * @param  list<string>  $files  absolute paths
+     */
+    private static function forget_compiled(array $files)
     {
-        wp_clean_themes_cache();
-        if (function_exists('opcache_reset')) {
-            @opcache_reset();
+        if (! function_exists('opcache_invalidate')) {
+            return;
         }
+        foreach ($files as $file) {
+            @opcache_invalidate($file, true);
+        }
+    }
+
+    /** @return bool */
+    private static function put_theme_file($file, $bytes)
+    {
+        if (! wp_mkdir_p(dirname($file)) || @file_put_contents($file, $bytes) === false) {
+            return false;
+        }
+        self::forget_compiled([$file]);
+
+        return true;
+    }
+
+    /** @return bool */
+    private static function remove_theme_file($file)
+    {
+        if (! is_file($file)) {
+            return true;
+        }
+        // Before the delete: PHP 7.4 and 8.0 cannot drop the compiled copy of a file that is already gone.
+        self::forget_compiled([$file]);
+
+        return @unlink($file);
     }
 
     /**
@@ -148,18 +182,18 @@ trait MoxDOP_Connector_AI_Themes
         foreach ((array) $data['files'] as $path => $old) {
             $target = $dir.'/'.$path;
             if ($old === null) {
-                @unlink($target);
+                self::remove_theme_file($target);
+
                 continue;
             }
-            wp_mkdir_p(dirname($target));
-            if (@file_put_contents($target, $old) === false) {
+            if (! self::put_theme_file($target, $old)) {
                 return 'yazılamadı: '.$path;
             }
         }
         if (! empty($data['new_theme']) && is_dir($dir)) {
             self::rmtree($dir);
         }
-        self::theme_reset_caches();
+        wp_clean_themes_cache();
 
         return true;
     }
@@ -243,6 +277,7 @@ trait MoxDOP_Connector_AI_Themes
             }
             if (! empty($item['delete'])) {
                 $plan[$path] = null;
+
                 continue;
             }
             if (isset($item['content_base64'])) {
@@ -275,25 +310,37 @@ trait MoxDOP_Connector_AI_Themes
             return new WP_Error('backup', 'Yedek yazılamadı (wp-content/moxdop-backups); hiçbir dosya değişmedi.');
         }
 
-        $write = static function () use ($plan, $dir) {
+        $written = count(array_filter($plan, static function ($b) {
+            return $b !== null;
+        }));
+        $deleted = count($plan) - $written;
+        $change = null;
+        $write = static function () use ($plan, $dir, $slug, $backup, $caller, $written, $deleted, &$change) {
+            // 1.42.2: the log entry and its undo number come before the first file. When the server cut the request off
+            // during the site check, the files stayed changed and nobody could see it in the log or put them back.
+            $change = self::remember([['theme_files', $slug, $backup]]);
+            MoxDOP_Connector_AI::record($caller, 'write_theme_files', 0, 'Tema '.$slug.': '.$written.' dosya yazıldı, '.$deleted.' silindi', $change, 'ai');
             foreach ($plan as $path => $bytes) {
                 $target = $dir.'/'.$path;
                 if ($bytes === null) {
-                    if (is_file($target) && ! @unlink($target)) {
+                    if (! self::remove_theme_file($target)) {
                         return new WP_Error('write', 'Silinemedi: '.$path);
                     }
+
                     continue;
                 }
-                if (! wp_mkdir_p(dirname($target)) || @file_put_contents($target, $bytes) === false) {
+                if (! self::put_theme_file($target, $bytes)) {
                     return new WP_Error('write', 'Yazılamadı: '.$path.' (klasör izni?)');
                 }
             }
-            self::theme_reset_caches();
+            wp_clean_themes_cache();
 
             return true;
         };
-        $restore = static function () use ($slug, $backup) {
-            self::restore_theme_files($slug, $backup);
+        $restore = static function () use (&$change) {
+            // The site check took its time: read the log again, another change may have been added meanwhile.
+            wp_cache_delete(MoxDOP_Connector_AI::LOG_OPTION, 'options');
+            MoxDOP_Connector_AI::undo_any($change);
         };
 
         $live = in_array($slug, [get_stylesheet(), get_template()], true);
@@ -317,13 +364,6 @@ trait MoxDOP_Connector_AI_Themes
                 return $done;
             }
         }
-
-        $change = self::remember([['theme_files', $slug, $backup]]);
-        $written = count(array_filter($plan, static function ($b) {
-            return $b !== null;
-        }));
-        $deleted = count($plan) - $written;
-        MoxDOP_Connector_AI::record($caller, 'write_theme_files', 0, 'Tema '.$slug.': '.$written.' dosya yazıldı, '.$deleted.' silindi', $change, 'ai');
 
         return array_filter(['theme' => $slug, 'new_theme' => $new_theme, 'written' => $written, 'deleted' => $deleted, 'active' => $live,
             'change_id' => $change, 'site_check' => $check, 'note' => $guarded['note'] ?? null], static function ($v) {
@@ -375,7 +415,7 @@ trait MoxDOP_Connector_AI_Themes
         if (! @rename($dir, $target)) {
             return new WP_Error('write', 'Tema klasörü taşınamadı.');
         }
-        self::theme_reset_caches();
+        wp_clean_themes_cache();
         $change = self::remember([['theme_dir', $slug, $target]]);
         MoxDOP_Connector_AI::record($caller, 'delete_theme', 0, 'Tema kaldırıldı: '.$slug, $change, 'ai');
 
@@ -404,7 +444,8 @@ trait MoxDOP_Connector_AI_Themes
                 if (! @rename((string) $step[2], $dir)) {
                     return 'tema geri taşınamadı: '.$step[1];
                 }
-                self::theme_reset_caches();
+                wp_clean_themes_cache();
+                self::forget_compiled(array_keys(iterator_to_array(new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS)))));
 
                 return true;
         }

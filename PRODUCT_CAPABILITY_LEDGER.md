@@ -1,5 +1,12 @@
 # PRODUCT_CAPABILITY_LEDGER
 
+## 2026-12-28 — Tema dosyası yazmak sitenin kod önbelleğini artık boşaltmaz (Connector 1.42.2)
+
+- **Neden:** hospika.com'da `write_theme_files` ile yapılan iki yazımın ardından bütün sayfalar 60-90 saniye 503 verdi. Eklenti her tema yazımında `opcache_reset()` çağırıyordu: PHP bu çağrıdan sonra, o an çalışan bütün istekler (yazma isteğinin kendisi ve ardından gelen site denetimi dahil) bitene kadar kod önbelleğini sitenin tamamında kapatır, her sayfa baştan derlenir. İstek bu sırada kesilince dosyalar yazılmış, günlüğe kayıt ve geri alma numarası düşmemiş oluyordu.
+- **Eklenti 1.42.2:** yalnız yazılan, silinen ya da geri alınan dosyanın derlenmiş kopyası bırakılır (`opcache_invalidate`, silmeden önce). Günlük kaydı ve geri alma numarası ilk dosyadan önce yazılır: kesilen istek günlükte görünür ve geri alınır, siteyi bozduğu için geri alınan değişikliğin satırı "Geri alındı" olur.
+- **Ölçüm:** yerel WordPress 7.2, aynı anda dört ziyaretçi, üçer yazım. 1.42.1: istek 1,8-2,1 sn, önbellek 1,5-1,7 sn kapalı, sayfalar bu sırada en çok 5 kat yavaş. 1.42.2: istek 0,5-0,7 sn, önbellek hiç kapanmadı, sayfa hızı değişmedi. 503'ün kendisi yerelde oluşmadı; canlıda ilk yazımda ölçülecek.
+- **Durum:** CODED, TESTED (`WordPressConnectorThemeFilesTest`; yazma, silme, geri alma, bozan değişiklik ve kesilen istek gerçek WordPress kurulumunda, dosya saati denetimi açık ve kapalıyken denendi). Sitelere gönderilmedi.
+
 ## 2026-12-26 — Eşleştirme: yeni kurulan WordPress de bağlanır, bağlanamayan site nedenini söyler (Connector 1.42.1)
 
 - **Neden (yakup):** "eşleştirme kodunu yapıştırmama rağmen eşleştirilmiyor." Yeni kurulan WordPress'te kalıcı bağlantı ayarı "Düz" gelir; o sitede `/wp-json/` adresi yoktur, REST `index.php?rest_route=…` adresinden cevap verir. MoxDOP yalnız `/wp-json/` adresini kabul ettiği için doğru kodu da reddediyor, eklenti her durumda aynı cümleyi ("adresi ve kodu kontrol et") gösteriyordu.

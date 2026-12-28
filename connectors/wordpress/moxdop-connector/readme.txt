@@ -3,7 +3,7 @@ Contributors: moxdop
 Tags: moxdop, website, inventory, seo
 Requires at least: 6.2
 Requires PHP: 7.4
-Stable tag: 1.42.1
+Stable tag: 1.42.2
 License: GPLv2 or later
 
 Siteyi MoxDOP'a bağlar; içerik, SEO ve bakım işleri panelden yönetilir.
@@ -88,6 +88,10 @@ Daily inventory reconciliation complements activity delivery.
 Every remote action is written to the site's MoxDOP management log.
 
 == Changelog ==
+
+= 1.42.2 =
+* Writing theme files over the connection no longer empties PHP's code cache for the whole site; only the files that changed are read again. Before, every page was slow until the change and its site check had finished, and a busy site could answer 503 for a minute or more.
+* The log entry and the undo number of a theme change are saved before the first file is written, so a change the server cuts off halfway can still be seen and undone.
 
 = 1.42.1 =
 * Pairing: a failed try says why (the code expired or was used, it belongs to another site, the site address is not https, the site cannot reach MoxDOP) instead of always asking to check the address and the code. The MoxDOP address is filled in.
