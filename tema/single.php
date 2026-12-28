@@ -18,10 +18,21 @@ $mxp_blog = (int) get_option('page_for_posts');
 <section class="pg-body"><div class="wrap pg-grid">
 <article class="prose"><?php echo mxp_content(); // phpcs:ignore ?>
 <?php
+$mxp_ana = [
+	'cocuk-ve-ergen' => 'konya-cocuk-ergen-psikologu',
+	'cift-ve-aile' => 'konya-cift-terapisi',
+	'cinsel-saglik' => 'konya-cinsel-terapi',
+][$mxp_pc->slug ?? ''] ?? '';
 $mxp_ilgili = (string) get_post_meta($mxp_id, '_mxp_ilgili', true);
-$mxp_ip = $mxp_ilgili !== '' ? get_page_by_path($mxp_ilgili) : null;
-if ($mxp_ip) {
-	printf('<p class="post-ilgili">İlgili çalışma alanı <a href="%s">%s</a></p>', esc_url(get_permalink($mxp_ip)), esc_html(get_the_title($mxp_ip)));
+$mxp_link = [];
+foreach (array_unique(array_filter([$mxp_ilgili, $mxp_ana])) as $mxp_yol) {
+	$mxp_ip = get_page_by_path($mxp_yol);
+	if ($mxp_ip && $mxp_ip->post_status === 'publish') {
+		$mxp_link[] = sprintf('<a href="%s">%s</a>', esc_url(get_permalink($mxp_ip)), esc_html(get_the_title($mxp_ip)));
+	}
+}
+if ($mxp_link) {
+	echo '<p class="post-ilgili">İlgili çalışma alanı ' . implode(' · ', $mxp_link) . '</p>'; // phpcs:ignore
 }
 mxp_part('yazar');
 ?>
