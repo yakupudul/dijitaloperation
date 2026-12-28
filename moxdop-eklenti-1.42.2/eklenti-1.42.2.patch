@@ -1,0 +1,589 @@
+From 26e9697f27945f08a62c1fd0991ebb364887fab8 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 28 Dec 2026 13:27:57 +0000
+Subject: [PATCH] =?UTF-8?q?Eklenti:=20tema=20dosyas=C4=B1=20yazmak=20siten?=
+ =?UTF-8?q?in=20kod=20=C3=B6nbelle=C4=9Fini=20art=C4=B1k=20bo=C5=9Faltmaz?=
+ =?UTF-8?q?=20(Connector=201.42.2)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+write_theme_files her yazımda opcache_reset() çağırıyordu. PHP bu çağrıdan sonra o an çalışan bütün istekler, yazma
+isteğinin kendisi ve ardından gelen site denetimi dahil, bitene kadar kod önbelleğini sitenin tamamında kapatır; her sayfa
+baştan derlenir. hospika.com'da 28 Aralık'ta iki yazımın ardından bütün sayfalar 60-90 saniye 503 verdi. İstek bu sırada
+kesildiği için dosyalar yazılmış, günlüğe kayıt ve geri alma numarası düşmemişti.
+
+Artık yalnız yazılan, silinen ya da geri alınan dosyanın derlenmiş kopyası bırakılır. Günlük kaydı ve geri alma numarası
+ilk dosyadan önce yazılır: kesilen istek günlükte görünür ve geri alınır, siteyi bozduğu için geri alınan değişikliğin
+satırı "Geri alındı" olur.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Me1PhNH5n3PD5Zs9Wg6CKG
+---
+ PRODUCT_CAPABILITY_LEDGER.md                  |   7 +
+ config/moxdop-wordpress.php                   |   3 +-
+ .../trait-moxdop-connector-ai-themes.php      |  87 ++++++++---
+ .../moxdop-connector/moxdop-connector.php     |   4 +-
+ .../wordpress/moxdop-connector/readme.txt     |   6 +-
+ .../ExternalWrites/ExternalWritesTest.php     |   2 +-
+ .../Integrations/WordPressManagementTest.php  |   2 +-
+ .../SiteAnalytics/SiteAnalyticsTest.php       |   2 +-
+ tests/Support/connector-theme-write.php       | 144 ++++++++++++++++++
+ .../Unit/WordPressConnectorThemeFilesTest.php |  97 ++++++++++++
+ tests/Unit/WordPressPageCacheExportTest.php   |   4 +-
+ 11 files changed, 326 insertions(+), 32 deletions(-)
+ create mode 100644 tests/Support/connector-theme-write.php
+ create mode 100644 tests/Unit/WordPressConnectorThemeFilesTest.php
+
+diff --git a/PRODUCT_CAPABILITY_LEDGER.md b/PRODUCT_CAPABILITY_LEDGER.md
+index d03e4205..15faa5f5 100644
+--- a/PRODUCT_CAPABILITY_LEDGER.md
++++ b/PRODUCT_CAPABILITY_LEDGER.md
+@@ -1,5 +1,12 @@
+ # PRODUCT_CAPABILITY_LEDGER
+ 
++## 2026-12-28 — Tema dosyası yazmak sitenin kod önbelleğini artık boşaltmaz (Connector 1.42.2)
++
++- **Neden:** hospika.com'da `write_theme_files` ile yapılan iki yazımın ardından bütün sayfalar 60-90 saniye 503 verdi. Eklenti her tema yazımında `opcache_reset()` çağırıyordu: PHP bu çağrıdan sonra, o an çalışan bütün istekler (yazma isteğinin kendisi ve ardından gelen site denetimi dahil) bitene kadar kod önbelleğini sitenin tamamında kapatır, her sayfa baştan derlenir. İstek bu sırada kesilince dosyalar yazılmış, günlüğe kayıt ve geri alma numarası düşmemiş oluyordu.
++- **Eklenti 1.42.2:** yalnız yazılan, silinen ya da geri alınan dosyanın derlenmiş kopyası bırakılır (`opcache_invalidate`, silmeden önce). Günlük kaydı ve geri alma numarası ilk dosyadan önce yazılır: kesilen istek günlükte görünür ve geri alınır, siteyi bozduğu için geri alınan değişikliğin satırı "Geri alındı" olur.
++- **Ölçüm:** yerel WordPress 7.2, aynı anda dört ziyaretçi, üçer yazım. 1.42.1: istek 1,8-2,1 sn, önbellek 1,5-1,7 sn kapalı, sayfalar bu sırada en çok 5 kat yavaş. 1.42.2: istek 0,5-0,7 sn, önbellek hiç kapanmadı, sayfa hızı değişmedi. 503'ün kendisi yerelde oluşmadı; canlıda ilk yazımda ölçülecek.
++- **Durum:** CODED, TESTED (`WordPressConnectorThemeFilesTest`; yazma, silme, geri alma, bozan değişiklik ve kesilen istek gerçek WordPress kurulumunda, dosya saati denetimi açık ve kapalıyken denendi). Sitelere gönderilmedi.
++
+ ## 2026-12-26 — Eşleştirme: yeni kurulan WordPress de bağlanır, bağlanamayan site nedenini söyler (Connector 1.42.1)
+ 
+ - **Neden (yakup):** "eşleştirme kodunu yapıştırmama rağmen eşleştirilmiyor." Yeni kurulan WordPress'te kalıcı bağlantı ayarı "Düz" gelir; o sitede `/wp-json/` adresi yoktur, REST `index.php?rest_route=…` adresinden cevap verir. MoxDOP yalnız `/wp-json/` adresini kabul ettiği için doğru kodu da reddediyor, eklenti her durumda aynı cümleyi ("adresi ve kodu kontrol et") gösteriyordu.
+diff --git a/config/moxdop-wordpress.php b/config/moxdop-wordpress.php
+index 905f807c..bbf27500 100644
+--- a/config/moxdop-wordpress.php
++++ b/config/moxdop-wordpress.php
+@@ -1,7 +1,8 @@
+ <?php
+ 
+ return [
+-    'connector_version' => '1.42.1',
++    'connector_version' => '1.42.2',
++    // 1.42.2 (2026-12-28): a theme file written over the connection no longer empties the code cache of the whole site.
+     // 1.42.1 (yakup 2026-12-26): a pairing that fails says why, the MoxDOP address is filled in.
+     // 1.42.0 (yakup 2026-12-24): a calendar on the Analiz screen, any two days can be asked.
+     // 1.40.0 (yakup 2026-12-24): "Ziyaretler" on the Analiz screen, pages report whether the browser came before.
+diff --git a/connectors/wordpress/moxdop-connector/includes/trait-moxdop-connector-ai-themes.php b/connectors/wordpress/moxdop-connector/includes/trait-moxdop-connector-ai-themes.php
+index c9f4a0fb..94c4eeaf 100644
+--- a/connectors/wordpress/moxdop-connector/includes/trait-moxdop-connector-ai-themes.php
++++ b/connectors/wordpress/moxdop-connector/includes/trait-moxdop-connector-ai-themes.php
+@@ -125,14 +125,48 @@ private static function rmtree($dir)
+         return @rmdir($dir);
+     }
+ 
+-    private static function theme_reset_caches()
++    /**
++     * Drops PHP's compiled copy of these files, so the next request reads them from disk.
++     *
++     * 1.42.2: never opcache_reset() for this. It switches the code cache off for the whole site until every request that
++     * was already running has ended, this one and its site check included. Every page is compiled from scratch until then;
++     * a live site answered 503 on all pages for a minute or more after one theme file (2026-12-28).
++     *
++     * @param  list<string>  $files  absolute paths
++     */
++    private static function forget_compiled(array $files)
+     {
+-        wp_clean_themes_cache();
+-        if (function_exists('opcache_reset')) {
+-            @opcache_reset();
++        if (! function_exists('opcache_invalidate')) {
++            return;
++        }
++        foreach ($files as $file) {
++            @opcache_invalidate($file, true);
+         }
+     }
+ 
++    /** @return bool */
++    private static function put_theme_file($file, $bytes)
++    {
++        if (! wp_mkdir_p(dirname($file)) || @file_put_contents($file, $bytes) === false) {
++            return false;
++        }
++        self::forget_compiled([$file]);
++
++        return true;
++    }
++
++    /** @return bool */
++    private static function remove_theme_file($file)
++    {
++        if (! is_file($file)) {
++            return true;
++        }
++        // Before the delete: PHP 7.4 and 8.0 cannot drop the compiled copy of a file that is already gone.
++        self::forget_compiled([$file]);
++
++        return @unlink($file);
++    }
++
+     /**
+      * Puts the files of a backup back: [theme_files, slug, backup_file].
+      *
+@@ -148,18 +182,18 @@ private static function restore_theme_files($slug, $backup)
+         foreach ((array) $data['files'] as $path => $old) {
+             $target = $dir.'/'.$path;
+             if ($old === null) {
+-                @unlink($target);
++                self::remove_theme_file($target);
++
+                 continue;
+             }
+-            wp_mkdir_p(dirname($target));
+-            if (@file_put_contents($target, $old) === false) {
++            if (! self::put_theme_file($target, $old)) {
+                 return 'yazılamadı: '.$path;
+             }
+         }
+         if (! empty($data['new_theme']) && is_dir($dir)) {
+             self::rmtree($dir);
+         }
+-        self::theme_reset_caches();
++        wp_clean_themes_cache();
+ 
+         return true;
+     }
+@@ -243,6 +277,7 @@ private function tool_write_theme_files(array $args, array $caller)
+             }
+             if (! empty($item['delete'])) {
+                 $plan[$path] = null;
++
+                 continue;
+             }
+             if (isset($item['content_base64'])) {
+@@ -275,25 +310,37 @@ private function tool_write_theme_files(array $args, array $caller)
+             return new WP_Error('backup', 'Yedek yazılamadı (wp-content/moxdop-backups); hiçbir dosya değişmedi.');
+         }
+ 
+-        $write = static function () use ($plan, $dir) {
++        $written = count(array_filter($plan, static function ($b) {
++            return $b !== null;
++        }));
++        $deleted = count($plan) - $written;
++        $change = null;
++        $write = static function () use ($plan, $dir, $slug, $backup, $caller, $written, $deleted, &$change) {
++            // 1.42.2: the log entry and its undo number come before the first file. When the server cut the request off
++            // during the site check, the files stayed changed and nobody could see it in the log or put them back.
++            $change = self::remember([['theme_files', $slug, $backup]]);
++            MoxDOP_Connector_AI::record($caller, 'write_theme_files', 0, 'Tema '.$slug.': '.$written.' dosya yazıldı, '.$deleted.' silindi', $change, 'ai');
+             foreach ($plan as $path => $bytes) {
+                 $target = $dir.'/'.$path;
+                 if ($bytes === null) {
+-                    if (is_file($target) && ! @unlink($target)) {
++                    if (! self::remove_theme_file($target)) {
+                         return new WP_Error('write', 'Silinemedi: '.$path);
+                     }
++
+                     continue;
+                 }
+-                if (! wp_mkdir_p(dirname($target)) || @file_put_contents($target, $bytes) === false) {
++                if (! self::put_theme_file($target, $bytes)) {
+                     return new WP_Error('write', 'Yazılamadı: '.$path.' (klasör izni?)');
+                 }
+             }
+-            self::theme_reset_caches();
++            wp_clean_themes_cache();
+ 
+             return true;
+         };
+-        $restore = static function () use ($slug, $backup) {
+-            self::restore_theme_files($slug, $backup);
++        $restore = static function () use (&$change) {
++            // The site check took its time: read the log again, another change may have been added meanwhile.
++            wp_cache_delete(MoxDOP_Connector_AI::LOG_OPTION, 'options');
++            MoxDOP_Connector_AI::undo_any($change);
+         };
+ 
+         $live = in_array($slug, [get_stylesheet(), get_template()], true);
+@@ -318,13 +365,6 @@ private function tool_write_theme_files(array $args, array $caller)
+             }
+         }
+ 
+-        $change = self::remember([['theme_files', $slug, $backup]]);
+-        $written = count(array_filter($plan, static function ($b) {
+-            return $b !== null;
+-        }));
+-        $deleted = count($plan) - $written;
+-        MoxDOP_Connector_AI::record($caller, 'write_theme_files', 0, 'Tema '.$slug.': '.$written.' dosya yazıldı, '.$deleted.' silindi', $change, 'ai');
+-
+         return array_filter(['theme' => $slug, 'new_theme' => $new_theme, 'written' => $written, 'deleted' => $deleted, 'active' => $live,
+             'change_id' => $change, 'site_check' => $check, 'note' => $guarded['note'] ?? null], static function ($v) {
+                 return $v !== null;
+@@ -375,7 +415,7 @@ private function tool_delete_theme(array $args, array $caller)
+         if (! @rename($dir, $target)) {
+             return new WP_Error('write', 'Tema klasörü taşınamadı.');
+         }
+-        self::theme_reset_caches();
++        wp_clean_themes_cache();
+         $change = self::remember([['theme_dir', $slug, $target]]);
+         MoxDOP_Connector_AI::record($caller, 'delete_theme', 0, 'Tema kaldırıldı: '.$slug, $change, 'ai');
+ 
+@@ -404,7 +444,8 @@ private static function undo_theme_step(array $step)
+                 if (! @rename((string) $step[2], $dir)) {
+                     return 'tema geri taşınamadı: '.$step[1];
+                 }
+-                self::theme_reset_caches();
++                wp_clean_themes_cache();
++                self::forget_compiled(array_keys(iterator_to_array(new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS)))));
+ 
+                 return true;
+         }
+diff --git a/connectors/wordpress/moxdop-connector/moxdop-connector.php b/connectors/wordpress/moxdop-connector/moxdop-connector.php
+index 41fb9299..af0f6824 100644
+--- a/connectors/wordpress/moxdop-connector/moxdop-connector.php
++++ b/connectors/wordpress/moxdop-connector/moxdop-connector.php
+@@ -3,7 +3,7 @@
+ /**
+  * Plugin Name: MoxDOP Website Connector
+  * Description: Siteyi MoxDOP'a bağlar; içerik, SEO ve bakım işleri panelden yönetilir.
+- * Version: 1.42.1
++ * Version: 1.42.2
+  * Requires at least: 6.2
+  * Requires PHP: 7.4
+  * Author: MoxDOP
+@@ -11,7 +11,7 @@
+  */
+ defined('ABSPATH') || exit;
+ 
+-define('MOXDOP_CONNECTOR_VERSION', '1.42.1');
++define('MOXDOP_CONNECTOR_VERSION', '1.42.2');
+ define('MOXDOP_CONNECTOR_FILE', __FILE__);
+ define('MOXDOP_CONNECTOR_DIR', plugin_dir_path(__FILE__));
+ 
+diff --git a/connectors/wordpress/moxdop-connector/readme.txt b/connectors/wordpress/moxdop-connector/readme.txt
+index 7f29aead..102f88ad 100644
+--- a/connectors/wordpress/moxdop-connector/readme.txt
++++ b/connectors/wordpress/moxdop-connector/readme.txt
+@@ -3,7 +3,7 @@ Contributors: moxdop
+ Tags: moxdop, website, inventory, seo
+ Requires at least: 6.2
+ Requires PHP: 7.4
+-Stable tag: 1.42.1
++Stable tag: 1.42.2
+ License: GPLv2 or later
+ 
+ Siteyi MoxDOP'a bağlar; içerik, SEO ve bakım işleri panelden yönetilir.
+@@ -89,6 +89,10 @@ Every remote action is written to the site's MoxDOP management log.
+ 
+ == Changelog ==
+ 
++= 1.42.2 =
++* Writing theme files over the connection no longer empties PHP's code cache for the whole site; only the files that changed are read again. Before, every page was slow until the change and its site check had finished, and a busy site could answer 503 for a minute or more.
++* The log entry and the undo number of a theme change are saved before the first file is written, so a change the server cuts off halfway can still be seen and undone.
++
+ = 1.42.1 =
+ * Pairing: a failed try says why (the code expired or was used, it belongs to another site, the site address is not https, the site cannot reach MoxDOP) instead of always asking to check the address and the code. The MoxDOP address is filled in.
+ * A new WordPress whose permalinks are still "Düz" can be paired; before, MoxDOP refused every code from such a site.
+diff --git a/tests/Feature/ExternalWrites/ExternalWritesTest.php b/tests/Feature/ExternalWrites/ExternalWritesTest.php
+index f1f23353..f14025b9 100644
+--- a/tests/Feature/ExternalWrites/ExternalWritesTest.php
++++ b/tests/Feature/ExternalWrites/ExternalWritesTest.php
+@@ -198,7 +198,7 @@ public function test_plugin_forces_drafts_and_refuses_published_content(): void
+         $this->assertStringNotContainsString('publish', $create, 'the write endpoint never publishes');
+         $this->assertStringNotContainsString('wp_update_post', $controller);
+         $this->assertStringContainsString("get_post_meta(\$post_id, '_moxdop_created', true) !== '1'", $controller);
+-        $this->assertStringContainsString("define('MOXDOP_CONNECTOR_VERSION', '1.42.1')", file_get_contents(base_path('connectors/wordpress/moxdop-connector/moxdop-connector.php')));
++        $this->assertStringContainsString("define('MOXDOP_CONNECTOR_VERSION', '1.42.2')", file_get_contents(base_path('connectors/wordpress/moxdop-connector/moxdop-connector.php')));
+     }
+ 
+     private function googleAdsAsset(): DigitalAsset
+diff --git a/tests/Feature/Integrations/WordPressManagementTest.php b/tests/Feature/Integrations/WordPressManagementTest.php
+index e4a727c5..8deadbd0 100644
+--- a/tests/Feature/Integrations/WordPressManagementTest.php
++++ b/tests/Feature/Integrations/WordPressManagementTest.php
+@@ -232,6 +232,6 @@ public function test_plugin_keeps_login_and_updates_off_by_default(): void
+         $this->assertStringContainsString("get_option('moxdop_connector_login_user', 0)", $management);
+         $this->assertStringContainsString('const LOGIN_TTL = 60;', $management);
+         $this->assertStringContainsString('delete_transient($key);', $management, 'login links are single-use');
+-        $this->assertStringContainsString("define('MOXDOP_CONNECTOR_VERSION', '1.42.1')", file_get_contents(base_path('connectors/wordpress/moxdop-connector/moxdop-connector.php')));
++        $this->assertStringContainsString("define('MOXDOP_CONNECTOR_VERSION', '1.42.2')", file_get_contents(base_path('connectors/wordpress/moxdop-connector/moxdop-connector.php')));
+     }
+ }
+diff --git a/tests/Feature/SiteAnalytics/SiteAnalyticsTest.php b/tests/Feature/SiteAnalytics/SiteAnalyticsTest.php
+index 9051b1ba..737e25bf 100644
+--- a/tests/Feature/SiteAnalytics/SiteAnalyticsTest.php
++++ b/tests/Feature/SiteAnalytics/SiteAnalyticsTest.php
+@@ -468,7 +468,7 @@ public function test_a_co_worker_reads_the_counts_without_any_visitor(): void
+         MoxdopServer::tool(ChannelData::class, ['brand_id' => Brand::factory()->create()->id, 'dataset' => 'site.days'])->assertOk()->assertSee('"rows":[]');
+     }
+ 
+-    private function website(string $domain, string $version = '1.42.1'): DigitalAsset
++    private function website(string $domain, string $version = '1.42.2'): DigitalAsset
+     {
+         $site = DigitalAsset::factory()->create(['brand_id' => $this->brand->id, 'type' => 'website', 'cms' => 'wordpress', 'name' => $domain, 'domain' => $domain, 'primary_url' => 'https://'.$domain.'/']);
+         $connection = CoreConnection::factory()->create([
+diff --git a/tests/Support/connector-theme-write.php b/tests/Support/connector-theme-write.php
+new file mode 100644
+index 00000000..e3e20a8c
+--- /dev/null
++++ b/tests/Support/connector-theme-write.php
+@@ -0,0 +1,144 @@
++<?php
++
++/**
++ * Run by WordPressConnectorThemeFilesTest in a PHP of its own, because PHP's code cache can only be switched on at start.
++ * Just enough of WordPress for the connector to write the files of the active theme in the empty folder $argv[1]. The
++ * page of the site check notes what the request has left behind so far, then the notes are printed as JSON.
++ */
++define('ABSPATH', $argv[1].'/');
++define('WP_CONTENT_DIR', $argv[1].'/wp-content');
++define('THEME', WP_CONTENT_DIR.'/themes/klinik');
++
++final class WP_Error
++{
++    public function __construct(private string $code, private string $message) {}
++
++    public function get_error_code(): string
++    {
++        return $this->code;
++    }
++
++    public function get_error_message(): string
++    {
++        return $this->message;
++    }
++}
++
++$options = [];
++$checks = [];
++
++function is_wp_error($value)
++{
++    return $value instanceof WP_Error;
++}
++function get_option($name, $default = false)
++{
++    return $GLOBALS['options'][$name] ?? $default;
++}
++function add_option($name, $value)
++{
++    $GLOBALS['options'][$name] = $value;
++}
++function update_option($name, $value)
++{
++    $GLOBALS['options'][$name] = $value;
++}
++function wp_cache_delete() {}
++function wp_clean_themes_cache() {}
++function wp_get_current_user()
++{
++    return (object) ['display_name' => 'yonetim'];
++}
++function get_stylesheet()
++{
++    return 'klinik';
++}
++function get_template()
++{
++    return 'klinik';
++}
++function get_theme_root()
++{
++    return WP_CONTENT_DIR.'/themes';
++}
++function wp_mkdir_p($dir)
++{
++    return is_dir($dir) || mkdir($dir, 0777, true);
++}
++function wp_generate_password()
++{
++    return bin2hex(random_bytes(4));
++}
++function wp_generate_uuid4()
++{
++    return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex(random_bytes(16)), 4));
++}
++function wp_json_encode($value, $flags = 0)
++{
++    return json_encode($value, $flags);
++}
++function wp_strip_all_tags($text)
++{
++    return strip_tags($text);
++}
++function home_url($path)
++{
++    return 'https://klinik.test'.$path;
++}
++function add_query_arg($key, $value, $url)
++{
++    return $url;
++}
++function wp_remote_get()
++{
++    $GLOBALS['checks'][] = state();
++
++    return str_contains((string) file_get_contents(THEME.'/inc/changed.php'), 'broken') ? [500, 'Fatal error'] : [200, '<html></html>'];
++}
++function wp_remote_retrieve_response_code($response)
++{
++    return $response[0];
++}
++function wp_remote_retrieve_body($response)
++{
++    return $response[1];
++}
++function wp_remote_retrieve_header()
++{
++    return '';
++}
++
++require $argv[2].'/includes/class-moxdop-connector-ai.php';
++require $argv[2].'/includes/trait-moxdop-connector-ai-themes.php';
++require $argv[2].'/includes/class-moxdop-connector-ai-full.php';
++
++function state(): array
++{
++    $cache = function_exists('opcache_get_status') ? opcache_get_status(false) : false;
++    $files = [];
++    foreach (['functions.php', 'inc/changed.php', 'inc/gone.php'] as $path) {
++        $files[$path] = ['cached' => $cache && opcache_is_script_cached(THEME.'/'.$path), 'returns' => is_file(THEME.'/'.$path) ? include THEME.'/'.$path : null];
++    }
++
++    return ['cache_on' => $cache['opcache_enabled'] ?? null, 'restart_pending' => $cache['restart_pending'] ?? null, 'files' => $files, 'log' => get_option(MoxDOP_Connector_AI::LOG_OPTION, [])];
++}
++
++function write(array $files): array
++{
++    $GLOBALS['checks'] = [];
++    $result = (new MoxDOP_Connector_AI_Full)->run('write_theme_files', ['files' => $files], ['client_id' => 'moxdop']);
++
++    return ['result' => is_wp_error($result) ? ['error' => $result->get_error_code()] : $result, 'before' => $GLOBALS['checks'][0], 'check' => $GLOBALS['checks'][1], 'after' => state()];
++}
++
++mkdir(THEME.'/inc', 0777, true);
++file_put_contents(THEME.'/functions.php', "<?php\nreturn 'functions';\n");
++file_put_contents(THEME.'/inc/changed.php', "<?php\nreturn 'first';\n");
++file_put_contents(THEME.'/inc/gone.php', "<?php\nreturn 'here';\n");
++state();
++
++$out = ['change' => write([['path' => 'inc/changed.php', 'content' => "<?php\nreturn 'second';\n"], ['path' => 'inc/gone.php', 'delete' => true]])];
++$out['undo'] = ['result' => MoxDOP_Connector_AI::undo_any($out['change']['result']['change_id']), 'after' => state()];
++$out['broken'] = write([['path' => 'inc/changed.php', 'content' => "<?php\nreturn 'broken';\n"]]);
++
++echo json_encode($out);
+diff --git a/tests/Unit/WordPressConnectorThemeFilesTest.php b/tests/Unit/WordPressConnectorThemeFilesTest.php
+new file mode 100644
+index 00000000..c64adb15
+--- /dev/null
++++ b/tests/Unit/WordPressConnectorThemeFilesTest.php
+@@ -0,0 +1,97 @@
++<?php
++
++namespace Tests\Unit;
++
++use Illuminate\Filesystem\Filesystem;
++use PHPUnit\Framework\Attributes\Test;
++use PHPUnit\Framework\TestCase;
++use Symfony\Component\Process\Process;
++
++/**
++ * Connector 1.42.2 (2026-12-28): one theme file written over the connection switched PHP's code cache off for the whole
++ * site, a live site answered 503 for a minute or more, and the request that was cut off meanwhile left no log entry.
++ */
++final class WordPressConnectorThemeFilesTest extends TestCase
++{
++    private const PLUGIN = __DIR__.'/../../connectors/wordpress/moxdop-connector';
++
++    /** @var array<string, mixed>|null */
++    private static ?array $run = null;
++
++    /** @return array<string, mixed> what the site looked like during and after a change, its undo and a change that broke it */
++    private function siteRun(): array
++    {
++        if (self::$run === null) {
++            $site = sys_get_temp_dir().'/moxdop-theme-write-'.bin2hex(random_bytes(6));
++            mkdir($site);
++            try {
++                $php = [PHP_BINARY, '-d', 'opcache.enable=1', '-d', 'opcache.enable_cli=1', '-d', 'opcache.validate_timestamps=0', '-d', 'opcache.file_update_protection=0'];
++                self::$run = json_decode((new Process([...$php, dirname(__DIR__).'/Support/connector-theme-write.php', realpath($site), realpath(self::PLUGIN)]))->mustRun()->getOutput(), true, 512, JSON_THROW_ON_ERROR);
++            } finally {
++                (new Filesystem)->deleteDirectory($site);
++            }
++        }
++
++        return self::$run;
++    }
++
++    #[Test]
++    public function only_the_files_that_changed_leave_the_code_cache(): void
++    {
++        ['before' => $before, 'check' => $check, 'after' => $after] = $this->siteRun()['change'];
++        if (! $before['cache_on']) {
++            $this->markTestSkipped('This PHP has no OPcache.');
++        }
++
++        $this->assertSame([true, true, true], array_column($before['files'], 'cached'));
++        $this->assertSame([true, false, false], array_column($check['files'], 'cached'), 'the other file stays compiled while the pages are checked');
++        $this->assertSame(['functions', 'second', null], array_column($check['files'], 'returns'), 'the new file is used at once');
++        foreach ([$check, $after] as $state) {
++            $this->assertTrue($state['cache_on']);
++            $this->assertFalse($state['restart_pending']);
++        }
++    }
++
++    #[Test]
++    public function the_log_entry_and_its_undo_number_are_there_before_the_site_check(): void
++    {
++        $run = $this->siteRun();
++        $change = $run['change']['result']['change_id'];
++
++        $this->assertSame([], $run['change']['before']['log']);
++        $this->assertSame([$change], array_column($run['change']['check']['log'], 'change_id'), 'a request cut off during the check can still be undone');
++        $this->assertSame('Tema klinik: 1 dosya yazıldı, 1 silindi', $run['change']['check']['log'][0]['summary']);
++        $this->assertCount(1, $run['change']['after']['log'], 'the change is logged once');
++
++        $this->assertTrue($run['undo']['result']['ok']);
++        $this->assertSame(['functions', 'first', 'here'], array_column($run['undo']['after']['files'], 'returns'));
++        $this->assertArrayHasKey('undone_at', $run['undo']['after']['log'][0]);
++    }
++
++    #[Test]
++    public function a_change_that_breaks_the_site_is_put_back_and_its_log_entry_says_so(): void
++    {
++        $broken = $this->siteRun()['broken'];
++
++        $this->assertSame(['error' => 'broke'], $broken['result']);
++        $this->assertSame('broken', $broken['check']['files']['inc/changed.php']['returns']);
++        $this->assertSame('first', $broken['after']['files']['inc/changed.php']['returns']);
++        $this->assertCount(2, $broken['after']['log']);
++        $this->assertArrayHasKey('undone_at', $broken['after']['log'][0]);
++    }
++
++    #[Test]
++    public function no_part_of_the_plugin_empties_the_whole_code_cache(): void
++    {
++        $found = [];
++        foreach ((new Filesystem)->allFiles(self::PLUGIN) as $file) {
++            foreach ($file->getExtension() === 'php' ? token_get_all($file->getContents()) : [] as $token) {
++                if (is_array($token) && ! in_array($token[0], [T_COMMENT, T_DOC_COMMENT], true) && stripos($token[1], 'opcache_reset') !== false) {
++                    $found[] = $file->getFilename().':'.$token[2];
++                }
++            }
++        }
++
++        $this->assertSame([], $found);
++    }
++}
+diff --git a/tests/Unit/WordPressPageCacheExportTest.php b/tests/Unit/WordPressPageCacheExportTest.php
+index ca9900a3..00421fed 100644
+--- a/tests/Unit/WordPressPageCacheExportTest.php
++++ b/tests/Unit/WordPressPageCacheExportTest.php
+@@ -148,9 +148,9 @@ public function the_plugin_files_are_valid_php_and_the_route_keeps_the_one_at_a_
+             $this->assertSame(0, $code, $file.': '.implode("\n", $output));
+         }
+         $plugin = (string) file_get_contents($root.'/moxdop-connector.php');
+-        $this->assertStringContainsString("define('MOXDOP_CONNECTOR_VERSION', '1.42.1')", $plugin);
++        $this->assertStringContainsString("define('MOXDOP_CONNECTOR_VERSION', '1.42.2')", $plugin);
+         $this->assertStringContainsString('class-moxdop-connector-page-cache.php', $plugin);
+-        $this->assertStringContainsString('Stable tag: 1.42.1', (string) file_get_contents($root.'/readme.txt'));
++        $this->assertStringContainsString('Stable tag: 1.42.2', (string) file_get_contents($root.'/readme.txt'));
+ 
+         $controller = (string) file_get_contents($root.'/includes/class-moxdop-connector-rest-controller.php');
+         $this->assertStringContainsString("'/page-cache'", $controller);
+-- 
+2.43.0
+
