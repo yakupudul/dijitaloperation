@@ -28,7 +28,7 @@ class SocialPlanner
     public const int MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 
     /**
-     * @param  array{kind: string, caption?: ?string, linkedin_text?: ?string, threads_text?: ?string, pillar?: ?string, title?: ?string, source_url?: ?string, publish_at: string|CarbonInterface, created_by?: string, platforms?: ?list<string>}  $data
+     * @param  array{kind: string, caption?: ?string, linkedin_text?: ?string, threads_text?: ?string, pillar?: ?string, title?: ?string, source_url?: ?string, publish_at: string|CarbonInterface, created_by?: string, platforms?: ?list<string>, ai_label?: ?bool}  $data
      * @param  list<array{bytes: string, name: string}>  $files
      */
     public function create(array $data, array $files): SocialPost
@@ -49,11 +49,12 @@ class SocialPlanner
         if ($kind === 'carousel' && (count($files) < 2 || count($files) > 10)) {
             throw new InvalidArgumentException('Kaydırmalı gönderi 2-10 dosya ister.');
         }
+        $aiLabel = $this->aiLabel($kind, $data['ai_label'] ?? false);
         $publishAt = $data['publish_at'] instanceof CarbonInterface
             ? Carbon::instance($data['publish_at'])
             : Carbon::parse((string) $data['publish_at'], self::TIMEZONE);
 
-        return DB::transaction(function () use ($data, $files, $kind, $publishAt): SocialPost {
+        return DB::transaction(function () use ($data, $files, $kind, $publishAt, $aiLabel): SocialPost {
             $post = SocialPost::query()->create([
                 'brand_id' => SocialAccount::query()->whereNotNull('brand_id')->value('brand_id'),
                 'kind' => $kind,
@@ -65,6 +66,7 @@ class SocialPlanner
                 'personal_text' => $this->clean($data['personal_text'] ?? null, 3000),
                 'source_url' => $data['source_url'] ?? null,
                 'publish_at' => $publishAt->utc(),
+                'ai_label' => $aiLabel,
                 'media' => [],
                 'status' => SocialPost::DRAFT,
                 'created_by' => $data['created_by'] ?? 'operator',
@@ -105,6 +107,10 @@ class SocialPlanner
                 return false;
             }
             if ($post->kind === 'text' && ! in_array($a->platform, [SocialAccount::LINKEDIN, SocialAccount::THREADS, SocialAccount::LINKEDIN_PERSONAL], true)) {
+                return false;
+            }
+            if ($post->ai_label && $a->platform === SocialAccount::FACEBOOK) {
+                // Facebook has no AI label field for a new post, so a labelled post would appear there without its label.
                 return false;
             }
             if ($a->platform === SocialAccount::LINKEDIN_PERSONAL) {
@@ -243,7 +249,7 @@ class SocialPlanner
         }
     }
 
-    /** @param  array{caption?: ?string, linkedin_text?: ?string, threads_text?: ?string, publish_at?: ?string, title?: ?string}  $data */
+    /** @param  array{caption?: ?string, linkedin_text?: ?string, threads_text?: ?string, personal_text?: ?string, publish_at?: ?string, title?: ?string, ai_label?: ?bool}  $data */
     public function edit(SocialPost $post, array $data): void
     {
         if (! $post->isEditable()) {
@@ -264,6 +270,9 @@ class SocialPlanner
         }
         if (array_key_exists('title', $data)) {
             $update['title'] = $data['title'] !== null ? Str::limit(trim($data['title']), 190, '') : null;
+        }
+        if (isset($data['ai_label'])) {
+            $update['ai_label'] = $this->aiLabel((string) $post->kind, $data['ai_label']);
         }
         $moved = false;
         if (filled($data['publish_at'] ?? null)) {
@@ -338,6 +347,17 @@ class SocialPlanner
         Storage::disk('public')->put($path, $jpeg);
 
         return ['path' => $path, 'type' => 'image', 'width' => $w, 'height' => $h];
+    }
+
+    /** The label exists only for feed posts and Reels: asking for it elsewhere is refused, never dropped in silence. */
+    private function aiLabel(string $kind, mixed $wanted): bool
+    {
+        $wanted = filter_var($wanted, FILTER_VALIDATE_BOOL);
+        if ($wanted && ! in_array($kind, SocialPost::AI_LABEL_KINDS, true)) {
+            throw new InvalidArgumentException('Yapay zekâ etiketi yalnız gönderi, kaydırmalı gönderi ve Reels için konur.');
+        }
+
+        return $wanted;
     }
 
     private function clean(?string $text, int $max): ?string

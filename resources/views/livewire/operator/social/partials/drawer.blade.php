@@ -40,6 +40,7 @@
                     @if ($linePlace)<div class="flex gap-3"><dt class="w-[74px] shrink-0 text-gray-500">Sıra</dt><dd class="text-gray-900 dark:text-white" data-line-place>{{ $linePlace }}</dd></div>@endif
                     <div class="flex gap-3"><dt class="w-[74px] shrink-0 text-gray-500">Hazırlayan</dt><dd class="text-gray-900 dark:text-white">{{ $opened->created_by === 'claude' ? 'Claude' : 'Panel' }}</dd></div>
                     @if (count($media) > 1)<div class="flex gap-3"><dt class="w-[74px] shrink-0 text-gray-500">Medya</dt><dd class="text-gray-900 dark:text-white">{{ count($media) }} dosya; yana kaydırın</dd></div>@endif
+                    @if ($opened->ai_label)<div class="flex gap-3" data-social-ai-label><dt class="w-[74px] shrink-0 text-gray-500">Etiket</dt><dd class="text-gray-900 dark:text-white">Yapay zekâ etiketiyle yayınlanır; Facebook’a gitmez</dd></div>@endif
                     @if ($opened->source_url)<div class="flex gap-3"><dt class="w-[74px] shrink-0 text-gray-500">Kaynak</dt><dd class="min-w-0"><a href="{{ $opened->source_url }}" target="_blank" rel="noopener" class="link-neutral block truncate">{{ $opened->source_url }}</a></dd></div>@endif
                 </dl>
             </div>
@@ -56,6 +57,9 @@
                         <textarea wire:model="editPersonal" rows="6" maxlength="3000" class="mt-1 w-full rounded-lg border border-gray-300 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100" data-social-edit-personal></textarea></label>
                     <label class="block text-[13px] text-gray-500">Yayın zamanı (değiştirirseniz tarih sabitlenir)
                         <input type="datetime-local" wire:model="editTime" class="mt-1 w-full rounded-lg border border-gray-300 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"></label>
+                    @if (in_array($opened->kind, \App\Models\SocialPost::AI_LABEL_KINDS, true))
+                        <label class="flex items-start gap-2 text-[13px] text-gray-500"><input type="checkbox" wire:model="editAiLabel" class="mt-0.5 rounded border-gray-300 dark:border-gray-700 dark:bg-gray-900" data-social-edit-ai-label><span>Ses ya da görüntü yapay zekâ ile üretildi (Instagram’da etiketle çıkar, Facebook’a gitmez)</span></label>
+                    @endif
                     <div class="flex gap-2"><button type="button" wire:click="saveEdit" class="btn-primary">Kaydet</button><button type="button" wire:click="cancelEdit" class="btn">Vazgeç</button></div>
                 </div>
             @else

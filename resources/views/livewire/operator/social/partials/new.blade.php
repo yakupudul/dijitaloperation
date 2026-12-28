@@ -30,6 +30,12 @@
     <label class="block text-sm">Instagram ve Facebook metni
         <textarea wire:model="newCaption" rows="6" maxlength="2200" class="mt-1 w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900"></textarea>
     </label>
+    @if (in_array($newKind, \App\Models\SocialPost::AI_LABEL_KINDS, true))
+        <label class="flex items-start gap-2 text-sm">
+            <input type="checkbox" wire:model="newAiLabel" class="mt-0.5 rounded border-gray-300 dark:border-gray-700 dark:bg-gray-900" data-social-new-ai-label>
+            <span>Ses ya da görüntü yapay zekâ ile üretildi <span class="block text-[13px] text-gray-500">Instagram gönderiyi kendi yapay zekâ etiketiyle gösterir. Facebook’a gönderilmez, çünkü orada etiket paylaşırken eklenemiyor.</span></span>
+        </label>
+    @endif
     @endif
     <label class="block text-sm">LinkedIn metni (boş bırakılırsa LinkedIn’e gitmez)
         <textarea wire:model="newLinkedin" rows="6" maxlength="3000" class="mt-1 w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900"></textarea>

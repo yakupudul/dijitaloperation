@@ -126,6 +126,8 @@ final class SocialPage extends Component
 
     public string $editTime = '';
 
+    public bool $editAiLabel = false;
+
     // Yeni gönderi
     public string $newKind = 'image';
 
@@ -142,6 +144,8 @@ final class SocialPage extends Component
     public string $newPersonal = '';
 
     public string $newTime = '';
+
+    public bool $newAiLabel = false;
 
     /** @var array<int, TemporaryUploadedFile> */
     public array $newFiles = [];
@@ -533,6 +537,7 @@ final class SocialPage extends Component
         $this->editThreads = (string) $post->threads_text;
         $this->editPersonal = (string) $post->personal_text;
         $this->editTime = $post->publish_at->timezone(SocialPlanner::TIMEZONE)->format('Y-m-d\TH:i');
+        $this->editAiLabel = (bool) $post->ai_label;
     }
 
     public function cancelEdit(): void
@@ -549,6 +554,7 @@ final class SocialPage extends Component
         try {
             app(SocialPlanner::class)->edit($this->post($this->editing), [
                 'caption' => $this->editCaption, 'linkedin_text' => $this->editLinkedin, 'threads_text' => $this->editThreads, 'personal_text' => $this->editPersonal, 'publish_at' => $this->editTime,
+                'ai_label' => $this->editAiLabel,
             ]);
             $this->editing = null;
             $this->message = 'Kaydedildi.';
@@ -575,8 +581,9 @@ final class SocialPage extends Component
             app(SocialPlanner::class)->create([
                 'kind' => $this->newKind, 'pillar' => $this->newPillar ?: null, 'title' => $this->newTitle ?: null,
                 'caption' => $this->newCaption, 'linkedin_text' => $this->newLinkedin, 'threads_text' => $this->newThreads, 'personal_text' => $this->newPersonal, 'publish_at' => $this->newTime,
+                'ai_label' => $this->newAiLabel && in_array($this->newKind, SocialPost::AI_LABEL_KINDS, true),
             ], $files);
-            $this->reset(['newFiles', 'newCaption', 'newLinkedin', 'newThreads', 'newPersonal', 'newTitle', 'newPillar']);
+            $this->reset(['newFiles', 'newCaption', 'newLinkedin', 'newThreads', 'newPersonal', 'newTitle', 'newPillar', 'newAiLabel']);
             $this->jump('gonderiler', 'onay');
             $this->message = 'Gönderi plana eklendi; onayınızı bekliyor.';
         } catch (Throwable $e) {
