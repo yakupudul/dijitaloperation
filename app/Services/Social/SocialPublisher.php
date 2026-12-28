@@ -16,7 +16,8 @@ use Throwable;
  * photo, several photos in one post, video and photo story. LinkedIn company page through LinkedInApi once it is
  * connected (a video is checked again until LinkedIn makes it AVAILABLE); without a usable LinkedIn token its row
  * turns "manual" and waits on the screen as "copy and open". A post that failed is retried up to three times when the cause is
- * temporary; otherwise it stays "Yayınlanamadı" with Meta's own message.
+ * temporary; otherwise it stays "Yayınlanamadı" with Meta's own message. A post marked `ai_label` carries Instagram's
+ * AI label (`is_ai_generated`); if Instagram refuses it the post fails, it never goes out without the label.
  */
 class SocialPublisher
 {
@@ -187,18 +188,19 @@ class SocialPublisher
         $container = $target->container_id;
         if ($container === null || $container === '') {
             $caption = $post->kind === 'story' ? null : self::igCaption((string) $post->caption);
+            $label = $post->ai_label ? ['is_ai_generated' => 'true'] : [];
             $container = match ($post->kind) {
-                'carousel' => $this->igCarousel($ig, $token, $media, $caption),
+                'carousel' => $this->igCarousel($ig, $token, $media, $caption, $label),
                 // A Reels post may carry an image after the video: it is the cover shown on the profile grid
                 // (yakup 2026-11-12: without it Instagram shows the first frame, an empty screen in our videos).
                 // Without a cover image the frame at the fifth second is used: our videos open empty and fill in.
-                'reels' => $this->igReels($ig, $token, $media, $caption, app(SocialSchedule::class)->isTrial($post)),
+                'reels' => $this->igReels($ig, $token, $media, $caption, app(SocialSchedule::class)->isTrial($post), $label),
                 'story' => $this->igCreate($ig, $token, $media[0]['type'] === 'video'
                     ? ['media_type' => 'STORIES', 'video_url' => $media[0]['url']]
                     : ['media_type' => 'STORIES', 'image_url' => $media[0]['url']]),
                 default => $media[0]['type'] === 'video'
-                    ? $this->igCreate($ig, $token, ['media_type' => 'REELS', 'video_url' => $media[0]['url'], 'caption' => $caption, 'share_to_feed' => 'true'])
-                    : $this->igCreate($ig, $token, ['image_url' => $media[0]['url'], 'caption' => $caption]),
+                    ? $this->igCreate($ig, $token, ['media_type' => 'REELS', 'video_url' => $media[0]['url'], 'caption' => $caption, 'share_to_feed' => 'true'] + $label)
+                    : $this->igCreate($ig, $token, ['image_url' => $media[0]['url'], 'caption' => $caption] + $label),
             };
         }
 
@@ -229,11 +231,13 @@ class SocialPublisher
      * refuses the container; the video then goes out as an ordinary reel, so a refusal never costs the day's video.
      *
      * @param  list<array{path: string, type: string, url: string}>  $media
+     * @param  array<string, string>  $label
      */
-    private function igReels(string $ig, string $token, array $media, ?string $caption, bool $trial): string
+    private function igReels(string $ig, string $token, array $media, ?string $caption, bool $trial, array $label = []): string
     {
         $params = ['media_type' => 'REELS', 'video_url' => $this->firstOf($media, 'video')['url'], 'caption' => $caption, 'share_to_feed' => 'true']
-            + (($cover = $this->firstOf($media, 'image', false)) !== null ? ['cover_url' => $cover['url']] : ['thumb_offset' => self::REELS_COVER_MS]);
+            + (($cover = $this->firstOf($media, 'image', false)) !== null ? ['cover_url' => $cover['url']] : ['thumb_offset' => self::REELS_COVER_MS])
+            + $label;
         if ($trial) {
             try {
                 return $this->igCreate($ig, $token, $params + ['trial_params' => (string) json_encode(['graduation_strategy' => 'SS_PERFORMANCE'])]);
@@ -259,8 +263,13 @@ class SocialPublisher
         return $id;
     }
 
-    /** @param  list<array{path: string, type: string, url: string}>  $media */
-    private function igCarousel(string $ig, string $token, array $media, ?string $caption): string
+    /**
+     * The AI label belongs to the whole post: it goes on the carousel container, never on the slides (Instagram refuses it there).
+     *
+     * @param  list<array{path: string, type: string, url: string}>  $media
+     * @param  array<string, string>  $label
+     */
+    private function igCarousel(string $ig, string $token, array $media, ?string $caption, array $label = []): string
     {
         $children = [];
         foreach (array_slice($media, 0, 10) as $item) {
@@ -272,7 +281,7 @@ class SocialPublisher
             throw new SocialGraphException('Kaydırmalı gönderi en az iki görsel ister.');
         }
 
-        return $this->igCreate($ig, $token, ['media_type' => 'CAROUSEL', 'children' => implode(',', $children), 'caption' => $caption]);
+        return $this->igCreate($ig, $token, ['media_type' => 'CAROUSEL', 'children' => implode(',', $children), 'caption' => $caption] + $label);
     }
 
     /** @return array{status: string, id: string, permalink: ?string} */

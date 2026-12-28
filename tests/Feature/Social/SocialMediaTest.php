@@ -22,6 +22,7 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -225,6 +226,104 @@ final class SocialMediaTest extends TestCase
 
         Http::assertSent(fn (Request $r): bool => ($r['media_type'] ?? null) === 'CAROUSEL' && $r['children'] === 'CH1,CH2,CH3');
         $this->assertSame('published', $post->fresh()->status);
+    }
+
+    public function test_ai_label_travels_with_the_post_and_keeps_it_off_facebook(): void
+    {
+        $sent = [];
+        Http::fake(function (Request $request) use (&$sent) {
+            if (str_ends_with((string) parse_url($request->url(), PHP_URL_PATH), '/IG1/media')) {
+                $sent[] = $request->data();
+
+                return Http::response(['id' => 'C'.count($sent)]);
+            }
+
+            return Http::response(['status_code' => 'IN_PROGRESS']);
+        });
+        $planner = app(SocialPlanner::class);
+        $video = ['bytes' => "\0\0\0\x18ftypmp42video", 'name' => 'v.mp4'];
+        $image = ['bytes' => $this->png(), 'name' => 'g.png'];
+        $base = ['caption' => 'x', 'publish_at' => '2026-11-09 11:30', 'ai_label' => true];
+
+        foreach (['reels' => [$video], 'image' => [$image], 'carousel' => [$image, $image]] as $kind => $files) {
+            $sent = [];
+            $post = $planner->create(['kind' => $kind] + $base, $files);
+            $this->assertTrue($post->ai_label);
+            $this->assertSame([$this->instagram->id], $post->targets->pluck('social_account_id')->all(), $kind.' goes only where the label can be shown');
+            app(SocialPublisher::class)->publishTarget($post, $post->targets->first());
+
+            // The label is on the post's own container; the slides of a carousel must not carry it.
+            $this->assertSame('true', end($sent)['is_ai_generated'] ?? null, $kind);
+            foreach (array_slice($sent, 0, -1) as $slide) {
+                $this->assertArrayNotHasKey('is_ai_generated', $slide);
+            }
+        }
+
+        // Without the mark nothing changes: both channels, no label field.
+        $sent = [];
+        $plain = $planner->create(['kind' => 'reels', 'ai_label' => false] + $base, [$video]);
+        $this->assertCount(2, $plain->targets);
+        app(SocialPublisher::class)->publishTarget($plain, $plain->targets->firstWhere('social_account_id', $this->instagram->id));
+        $this->assertArrayNotHasKey('is_ai_generated', $sent[0]);
+
+        // Marked later: Facebook leaves the post; unmarked again: it comes back.
+        $planner->edit($plain, ['ai_label' => true]);
+        $this->assertSame([$this->instagram->id], $plain->targets()->pluck('social_account_id')->all());
+        $planner->edit($plain->fresh(), ['ai_label' => false]);
+        $this->assertCount(2, $plain->fresh()->targets);
+        $planner->edit($plain->fresh(), ['caption' => 'y']);
+        $this->assertFalse($plain->fresh()->ai_label, 'editing the text does not touch the label');
+
+        $this->expectExceptionMessage('Yapay zekâ etiketi yalnız gönderi, kaydırmalı gönderi ve Reels için konur.');
+        $planner->create(['kind' => 'story'] + $base, [$image]);
+    }
+
+    public function test_a_labelled_post_never_goes_out_without_its_label(): void
+    {
+        Http::fake(fn (Request $request) => isset($request['is_ai_generated'])
+            ? Http::response(['error' => ['message' => 'Unsupported parameter is_ai_generated.', 'code' => 100]], 400)
+            : Http::response(['id' => 'C1', 'status_code' => 'FINISHED']));
+        app(SocialSchedule::class)->save([1 => '12:30'], null, ['11:00', '11:30']);
+        $post = app(SocialPlanner::class)->create(['kind' => 'reels', 'caption' => 'x', 'publish_at' => '2026-11-09 11:30', 'ai_label' => true], [['bytes' => "\0\0\0\x18ftypmp42video", 'name' => 'v.mp4']]);
+        $post->update(['pinned' => true]);
+        app(SocialPlanner::class)->approve($post, $this->admin->id);
+        $this->travelTo(CarbonImmutable::parse('2026-11-09 11:35', 'Europe/Istanbul'));
+
+        app(SocialPublisher::class)->run();
+
+        $this->assertSame('failed', $post->fresh()->status);
+        $this->assertSame('Unsupported parameter is_ai_generated.', $post->targets()->value('error'));
+        Http::assertNotSent(fn (Request $r): bool => str_contains($r->url(), '/IG1/media') && ! isset($r['is_ai_generated']));
+    }
+
+    public function test_ai_label_is_set_from_the_screen_and_through_mcp(): void
+    {
+        MoxdopServer::tool(SocialPosts::class, [
+            'action' => 'draft', 'kind' => 'reels', 'title' => 'Sesli film', 'caption' => 'Metin', 'publish_at' => '2026-11-10 19:00', 'ai_label' => true,
+            'media' => [['base64' => base64_encode("\0\0\0\x18ftypmp42video"), 'name' => 'v.mp4']],
+        ])->assertOk();
+        $post = SocialPost::query()->latest('id')->firstOrFail();
+        $this->assertTrue($post->ai_label);
+        $this->assertCount(1, $post->targets);
+        MoxdopServer::tool(SocialPosts::class, ['action' => 'list'])->assertOk()->assertSee('ai_label');
+
+        Livewire::actingAs($this->admin)->test(SocialPage::class)
+            ->call('openPost', $post->id)->assertSee('Yapay zekâ etiketiyle yayınlanır')
+            ->call('edit', $post->id)->assertSet('editAiLabel', true)->assertSeeHtml('data-social-edit-ai-label')
+            ->set('editAiLabel', false)->call('saveEdit')->assertDontSee('Yapay zekâ etiketiyle yayınlanır');
+        $this->assertFalse($post->fresh()->ai_label);
+        $this->assertCount(2, $post->fresh()->targets);
+
+        MoxdopServer::tool(SocialPosts::class, ['action' => 'update', 'id' => $post->id, 'ai_label' => true])->assertOk();
+        $this->assertTrue($post->fresh()->ai_label);
+
+        Livewire::actingAs($this->admin)->test(SocialPage::class)->call('setTab', 'yeni')
+            ->assertSeeHtml('data-social-new-ai-label')
+            ->set('newKind', 'story')->assertDontSeeHtml('data-social-new-ai-label')
+            ->set('newKind', 'image')->set('newAiLabel', true)->set('newTime', '2026-11-12T12:30')->set('newCaption', 'z')
+            ->set('newFiles', [UploadedFile::fake()->image('g.jpg', 40, 50)])
+            ->call('createPost')->assertHasNoErrors()->assertSet('newAiLabel', false);
+        $this->assertTrue(SocialPost::query()->latest('id')->firstOrFail()->ai_label);
     }
 
     public function test_linkedin_waits_as_copy_and_open_and_permanent_errors_are_not_retried(): void

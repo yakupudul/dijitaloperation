@@ -31,6 +31,9 @@ class SocialPost extends Model
     /** `text`: no media, only a LinkedIn and / or Threads text; never goes to Instagram or Facebook and keeps its own time. */
     public const array KINDS = ['image', 'carousel', 'reels', 'story', 'text'];
 
+    /** Kinds Instagram can label as made with AI while publishing (`is_ai_generated`); a story has no such field. */
+    public const array AI_LABEL_KINDS = ['image', 'carousel', 'reels'];
+
     public const array PILLARS = ['rehber', 'vaka', 'gundem', 'anlatim', 'guven'];
 
     protected $guarded = [];
@@ -101,6 +104,6 @@ class SocialPost extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['media' => 'array', 'pinned' => 'boolean', 'publish_at' => 'datetime', 'approved_at' => 'datetime', 'removed_at' => 'datetime'];
+        return ['media' => 'array', 'pinned' => 'boolean', 'ai_label' => 'boolean', 'publish_at' => 'datetime', 'approved_at' => 'datetime', 'removed_at' => 'datetime'];
     }
 }
