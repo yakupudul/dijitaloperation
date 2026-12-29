@@ -191,7 +191,7 @@ final class MeasurementSetupTest extends TestCase
 
     public function test_a_second_website_of_the_brand_gets_its_own_property_and_not_the_first_sites(): void
     {
-        // yakup 2026-12-08: izmirdeperde.com belongs to the same brand as deccoperde.com.tr, whose GA4 property is bound.
+        // yakup 2026-12-08: a second website belongs to the same brand as the first one, whose GA4 property is bound.
         $integration = CoreIntegration::query()->firstOrFail();
         $first = DigitalAsset::query()->where('brand_id', $this->brand->id)->where('type', 'website')->firstOrFail();
         $ga4 = CoreExternalResource::factory()->create(['integration_id' => $integration->id, 'provider' => 'google', 'resource_type' => GoogleResourceType::GA4_PROPERTY,

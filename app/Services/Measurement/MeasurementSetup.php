@@ -752,7 +752,7 @@ HTML;
 
     /**
      * The brand's bound GA4 property, Search Console site and Google Ads account (null each when none). With a site id
-     * (a brand with a second website, yakup 2026-12-08: izmirdeperde.com next to deccoperde.com.tr) GA4 and Search
+     * (a brand with a second website, yakup 2026-12-08) GA4 and Search
      * Console come only from that website's own bindings; the Google Ads account stays the brand's.
      *
      * @return array{ga4: ?string, search_console: ?string, google_ads: ?array{customer_id: string, login_customer_id: string}}
