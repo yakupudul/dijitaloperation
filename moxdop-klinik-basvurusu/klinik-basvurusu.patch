@@ -1,0 +1,156 @@
+From 1e298f97d42b0bc3f9808408ce647676bc1ef45c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 14:11:02 +0000
+Subject: [PATCH] =?UTF-8?q?Sayfa=20talebi=20i=C5=9Fi:=20do=C4=9Frulama=20y?=
+ =?UTF-8?q?olu=20sitenin=20kendi=20ekran=C4=B1nda,=20yeni=20durum=20gelinc?=
+ =?UTF-8?q?e=20eski=20i=C5=9F=20kapan=C4=B1r?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- The job on Yapılacaklar no longer says how to verify a claim (that rule is the site's); it sends the
+  operator to the site's own screen, where the way stands beside each claim.
+- A claim that comes again in a new state (ready to approve, code awaited, own e-mail not confirmed)
+  replaces its older open job; the same event twice still gives one job.
+- The test uses invented names.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Me1PhNH5n3PD5Zs9Wg6CKG
+---
+ PRODUCT_CAPABILITY_LEDGER.md          |  1 +
+ app/Services/Assistant/SaleAlerts.php | 25 +++++++++++++-----
+ tests/Feature/Site/SaleAlertsTest.php | 37 ++++++++++++++++++++++++---
+ 3 files changed, 53 insertions(+), 10 deletions(-)
+
+diff --git a/PRODUCT_CAPABILITY_LEDGER.md b/PRODUCT_CAPABILITY_LEDGER.md
+index dfba728e..aa8315e5 100644
+--- a/PRODUCT_CAPABILITY_LEDGER.md
++++ b/PRODUCT_CAPABILITY_LEDGER.md
+@@ -4885,3 +4885,4 @@ ## Müşteri paneli, Sürüm 1 Çekirdek (2026-11-20, yakup: "doğruysa beklemed
+ - **Kendiliğinden olanlar (2026-12-01).** `/kendiliginden` (Sistem › Kurallar): sistemin sorulmadan yaptığı her şey tek listede, açık mı kapalı mı, nereden kapatılır; altında hiçbir zaman kendiliğinden olmayanlar (yorum yanıtı, silme, müşteriye mesaj, reklam bütçesi, noindex). `AutomaticRules`.
+ - **Reklam ile organik çakışması (2026-12-01).** Google Ads › Arama terimleri: sitenin organikte zaten ilk üçte olduğu terimlere son 28 günde ödenen tutar ve terimler (`PaidOrganicOverlap`). Yalnız okur, hesaba yazmaz.
+ - **Site kimliği (2026-12-29).** `SiteIdentity`: a brand with several websites can have one that speaks as a firm of its own. Per website (one `brand_memory` row, kind `site`; Marka › Ayarlar › "Siteye özel anlatım", or `save-brand-fact` with `site_id`): how the site presents itself (the writer's `house_rules`) and words its texts never hold. The never-words are blocking rules of that site only: every AI step that writes for it gets the brand without them (name, areas, facts, epikriz, notes, pages of its own site only), an idea about such a word closes unwritten, a text with one is corrected, held at the last check and refused by the send gate and the red lines. `get-brand` shows them as `site_rules`. A website without the row is told by the brand as before.
++- **Sayfa talebi işi (2026-12-29).** `SaleAlerts`: a directory site's `listing.claim` puts one job on Yapılacaklar. How a claim is verified stands beside it on the site's own screen, so the job only sends the operator there. When the same claim comes again in a new state (ready to approve, code awaited, own e-mail not confirmed) the new job takes the place of the older open one; the same event twice still gives one job.
+diff --git a/app/Services/Assistant/SaleAlerts.php b/app/Services/Assistant/SaleAlerts.php
+index 4a058cad..6fcacc5c 100644
+--- a/app/Services/Assistant/SaleAlerts.php
++++ b/app/Services/Assistant/SaleAlerts.php
+@@ -19,7 +19,9 @@
+  *
+  * Sayfa talebi (yakup 2026-12-14, "page claim gelmiş ya neden söylemiyorsun bana?"): a directory site (hospika.com,
+  * theme hospika) writes `listing.claim` when a clinic asks to manage its page. It rings like an application and puts
+- * one job on Yapılacaklar (call the Ministry-list number, then approve or reject in wp-admin), because only he decides.
++ * one job on Yapılacaklar, because only he decides. How a claim is verified stands beside it on the site's own screen
++ * (Klinik başvuruları), never here: that rule is the site's and changes there. The site ends the title with how far the
++ * claim is (CLAIM_STATES) and writes a new event when that changes; the newer job then takes the older one's place.
+  */
+ final class SaleAlerts
+ {
+@@ -31,6 +33,9 @@ final class SaleAlerts
+ 
+     public const array TYPES = ['commerce.order_paid', 'commerce.application', 'listing.claim'];
+ 
++    /** What the directory site puts behind a claim's title: ready to approve, code awaited, own e-mail not confirmed. */
++    private const array CLAIM_STATES = ['(onaya hazır)', '(kodunu bekle)', '(kendi e-postasını doğrulamadı)'];
++
+     public function __construct(private readonly PushNotifier $push) {}
+ 
+     /** The sound a notification carries, by its dedupe key ('' = none). */
+@@ -79,20 +84,28 @@ public function test(int $userId): int
+             'Deneme: Mevzuat denetimi · 3.000 ₺ · hesap.moximu.com', 'high', null);
+     }
+ 
+-    /** One open job per claim title on Yapılacaklar; the outbox may deliver the same event twice. */
++    /**
++     * One open job per claim on Yapılacaklar. The outbox may deliver the same event twice (nothing changes then), and a
++     * claim comes again when its state changes: the new job is opened and the older one of that claim is closed.
++     */
+     private function claimJob(string $site, string $title, ?string $url): void
+     {
+         $user = Todos::operator();
+         if ($user === null) {
+             return;
+         }
+-        $head = 'Sayfa talebini doğrula ('.$site.'): '.($title !== '' ? str_replace(["\r", "\n"], ' ', $title) : 'yeni talep');
+-        $open = Reminder::query()->where('user_id', $user->id)->where('kind', 'task')->whereNull('done_at')->where('title', QuickCapture::parse($head)['title'])->exists();
+-        if ($open) {
++        $title = $title !== '' ? str_replace(["\r", "\n"], ' ', $title) : 'yeni talep';
++        $claim = trim(str_replace(self::CLAIM_STATES, '', $title));
++        $head = fn (string $title): string => 'Sayfa talebini doğrula ('.$site.'): '.$title;
++        $stored = fn (string $title): string => QuickCapture::parse($head($title))['title'];
++        $open = Reminder::query()->where('user_id', $user->id)->where('kind', 'task')->whereNull('done_at')
++            ->whereIn('title', array_map($stored, [$title, $claim, ...array_map(fn (string $state): string => $claim.' '.$state, self::CLAIM_STATES)]))->get();
++        if ($open->contains('title', $stored($title))) {
+             return;
+         }
+         try {
+-            app(QuickCapture::class)->capture($user, $head."\nBakanlık listesindeki numarayı ara, başvuranın tesisin sahibi ya da yetkilisi olduğunu teyit et; sonra sitenin yönetiminde Klinik başvuruları ekranından onayla ya da reddet.", $url);
++            app(QuickCapture::class)->capture($user, $head($title)."\nKlinik başvuruları ekranını aç. Nasıl doğrulanacağı talebin yanında yazıyor; sonra onayla ya da reddet.", $url);
++            $open->each(fn (Reminder $older) => app(ReminderService::class)->complete($older));
+         } catch (Throwable $error) {
+             report($error);
+         }
+diff --git a/tests/Feature/Site/SaleAlertsTest.php b/tests/Feature/Site/SaleAlertsTest.php
+index d4f5cfe2..1c88051f 100644
+--- a/tests/Feature/Site/SaleAlertsTest.php
++++ b/tests/Feature/Site/SaleAlertsTest.php
+@@ -82,23 +82,52 @@ public function test_the_test_button_sends_an_order_notification_with_the_cash_s
+ 
+     public function test_a_page_claim_rings_and_puts_one_job_on_the_operators_list(): void
+     {
+-        $event = $this->event('listing.claim', 77, 'Dr. Engin Duruk Muayenehanesi · Dr. Engin Duruk');
++        $event = $this->event('listing.claim', 77, 'Çınaraltı Polikliniği · Dt. Deniz Örnek');
+         $this->send([$event])->assertOk();
+         $this->send([$event])->assertOk();
+-        $this->send([$this->event('listing.claim', 77, 'Dr. Engin Duruk Muayenehanesi · Dr. Engin Duruk')])->assertOk(); // a second form send
++        $this->send([$this->event('listing.claim', 77, 'Çınaraltı Polikliniği · Dt. Deniz Örnek')])->assertOk(); // a second form send
+ 
+         $push = DB::table('push_notifications')->where('channel', 'browser')->orderBy('id')->first();
+         $this->assertSame('Yeni sayfa sahiplenme talebi', $push->title);
+-        $this->assertSame('Dr. Engin Duruk Muayenehanesi · Dr. Engin Duruk · panorama.com.tr', $push->body);
++        $this->assertSame('Çınaraltı Polikliniği · Dt. Deniz Örnek · panorama.com.tr', $push->body);
+         $this->assertSame('high', $push->severity);
+ 
+         $jobs = DB::table('reminders')->where('user_id', $this->admin->id)->whereNull('done_at')->get();
+         $this->assertCount(1, $jobs);
+-        $this->assertSame('Sayfa talebini doğrula (panorama.com.tr): Dr. Engin Duruk Muayenehanesi · Dr. Engin Duruk', $jobs[0]->title);
++        $this->assertSame('Sayfa talebini doğrula (panorama.com.tr): Çınaraltı Polikliniği · Dt. Deniz Örnek', $jobs[0]->title);
+         $this->assertSame('https://panorama.com.tr/wp-admin/post.php?post=77&action=edit', $jobs[0]->url);
+         $this->assertNull(DB::table('website_connector_delivery')->value('next_reconcile_at'), 'a claim changes no page');
+     }
+ 
++    public function test_a_claim_that_comes_again_in_a_new_state_takes_the_place_of_its_older_job(): void
++    {
++        $claim = 'Çınaraltı Polikliniği · Dt. Deniz Örnek';
++        $this->send([$this->event('listing.claim', 77, $claim.' (kodunu bekle)')])->assertOk();
++        $this->send([$this->event('listing.claim', 81, 'Başka Klinik · Dt. Deniz Örnek (kodunu bekle)')])->assertOk();
++        $this->send([$this->event('listing.claim', 90, $claim.' (onaya hazır)')])->assertOk();
++        $this->send([$this->event('listing.claim', 90, $claim.' (onaya hazır)')])->assertOk(); // a second form send
++
++        $jobs = DB::table('reminders')->where('user_id', $this->admin->id)->orderBy('id')->get();
++        $this->assertSame([
++            'Sayfa talebini doğrula (panorama.com.tr): '.$claim.' (kodunu bekle)',
++            'Sayfa talebini doğrula (panorama.com.tr): Başka Klinik · Dt. Deniz Örnek (kodunu bekle)',
++            'Sayfa talebini doğrula (panorama.com.tr): '.$claim.' (onaya hazır)',
++        ], $jobs->pluck('title')->all());
++        $this->assertSame([false, true, true], $jobs->map(fn (object $job): bool => $job->done_at === null)->all(), 'only the older job of the same claim is closed');
++        $this->assertSame('Klinik başvuruları ekranını aç. Nasıl doğrulanacağı talebin yanında yazıyor; sonra onayla ya da reddet.', $jobs[2]->notes);
++        $this->assertStringContainsString('post=90', (string) $jobs[2]->url);
++    }
++
++    public function test_a_job_written_before_the_states_existed_is_closed_by_the_same_claim(): void
++    {
++        $claim = 'Çınaraltı Polikliniği · Dt. Deniz Örnek';
++        $this->send([$this->event('listing.claim', 77, $claim)])->assertOk();
++        $this->send([$this->event('listing.claim', 78, $claim.' (kendi e-postasını doğrulamadı)')])->assertOk();
++
++        $open = DB::table('reminders')->where('user_id', $this->admin->id)->whereNull('done_at')->pluck('title')->all();
++        $this->assertSame(['Sayfa talebini doğrula (panorama.com.tr): '.$claim.' (kendi e-postasını doğrulamadı)'], $open);
++    }
++
+     /** @return array<string, mixed> */
+     private function event(string $type, int $orderId, string $title): array
+     {
+-- 
+2.43.0
+
