@@ -221,7 +221,7 @@
         if (e.ctrlKey || e.metaKey || e.shiftKey) return;
         e.preventDefault();
         if (!kutu) olustur();
-        liste = hepsi('a[data-buyut]', a.closest('.serit-yol') || document);
+        liste = hepsi('a[data-buyut]', a.closest('.serit-yol,.yazi') || document);
         kutu.classList.toggle('tek', liste.length < 2);
         goster(liste.indexOf(a));
         kok.style.overflow = 'hidden';

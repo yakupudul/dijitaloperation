@@ -135,7 +135,7 @@ add_filter('post_gallery', function ($cikti, $o) {
     foreach ($ids as $id) {
         if ($g = b1t_gorsel($id, '(max-width:600px) 100vw, 33vw')) {
             $yazi = wp_get_attachment_caption($id);
-            $h .= '<figure>'.$g.($yazi ? '<figcaption>'.esc_html($yazi).'</figcaption>' : '').'</figure>';
+            $h .= '<figure><a href="'.esc_url((string) wp_get_attachment_image_url($id, 'full')).'" data-buyut>'.$g.'</a>'.($yazi ? '<figcaption>'.esc_html($yazi).'</figcaption>' : '').'</figure>';
         }
     }
 

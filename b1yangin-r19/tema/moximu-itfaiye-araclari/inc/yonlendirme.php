@@ -39,13 +39,17 @@ function b1t_eski_adresler(): array
 {
     return [
         '/products/light-duty-rapid-intervention-trucks' => 17, '/products/pickup-rapid-intervention-trucks' => 17, '/products/rapid-intervention-vehicle' => 17,
-        '/products/municipal-fire-trucks' => 19, '/products/pumpers' => 19, '/products/aerial-ladders' => 20, '/products/hydraulic-platforms' => 20,
+        '/products/municipal-fire-trucks' => 19, '/products/municipal-type-fire-trucks' => 19, '/products/pumpers' => 18,
+        '/products/aerial-ladders' => 20, '/products/hydraulic-platforms' => 20, '/products/hydraulic-turntable-ladders' => 20,
         '/products/hazmat-response-vehicle' => 121, '/products/industrial-water-tender-4x2' => 125, '/products/industrial-water-tender-6x4' => 125, '/products/industrial-water-tender-8x4' => 125,
-        '/products/tanker-type-firefighting-vehicle' => 129, '/products/stratus' => 7, '/products/stratus-pb' => 7, '/products/hose-reel-systems' => 7, '/products/hr1-e' => 7,
+        '/products/tanker-type-firefighting-vehicle' => 129, '/products/stratus' => 7, '/products/stratus-pb' => 7, '/products/cumulus' => 7,
+        '/products/hose-reel-systems' => 7, '/products/hr1' => 7, '/products/hr1-e' => 7,
         '/tr/products/hafif-sinif-hizli-mudahale-araclari' => 56, '/tr/products/pickup-tipi-hizli-mudahale-araclari' => 56, '/tr/products/hizli-mudahale-araci-riv' => 56,
-        '/tr/products/belediye-itfaiye-araclari' => 37, '/tr/products/pompali-itfaiye-araclari' => 37, '/tr/products/hidrolik-merdivenler' => 51, '/tr/products/hidrolik-platformlu-itfaiye-araclari' => 51,
+        '/tr/products/belediye-itfaiye-araclari' => 37, '/tr/products/belediye-tipi-itfaiye-araclari' => 37, '/tr/products/pompali-itfaiye-araclari' => 46,
+        '/tr/products/hidrolik-merdivenler' => 51, '/tr/products/hidrolik-platformlu-itfaiye-araclari' => 51, '/tr/products/hidrolik-doner-merdivenli-itfaiye-araclari' => 51,
         '/tr/products/tehlikeli-madde-mudahale-araci-hazmat' => 123, '/tr/products/endustriyel-su-ikmal-araci-4x2' => 127, '/tr/products/endustriyel-su-ikmal-araci-6x4' => 127, '/tr/products/endustriyel-su-ikmal-araci-8x4' => 127,
-        '/tr/products/su-tankeri-tipi-itfaiye-araci' => 131, '/tr/products/stratus-tr' => 61, '/tr/products/stratus-pb-tr' => 61, '/tr/products/cikrik-sistemleri' => 61, '/tr/products/hr1-e-tr' => 61,
+        '/tr/products/su-tankeri-tipi-itfaiye-araci' => 131, '/tr/products/stratus-tr' => 61, '/tr/products/stratus-pb-tr' => 61, '/tr/products/cumulus-tr' => 61,
+        '/tr/products/cikrik-sistemleri' => 61, '/tr/products/hr1-tr' => 61, '/tr/products/hr1-e-tr' => 61,
         '/product-category/fire-trucks/industrial-vehicles/tanker-vehicles' => 129, '/product-category/fire-trucks/industrial-vehicles/fire-tankers' => 129,
         '/services' => 'urunler-en', '/tr/services' => 'urunler-tr',
     ];
@@ -114,4 +118,4 @@ add_action('template_redirect', function () {
         }
         b1t_yonlendir($h ? (string) get_permalink($h) : home_url('/'));
     }
-}, 1);
+}, 0);

@@ -328,6 +328,7 @@ a.kart:hover .kart-ic>.simge{transform:translateX(4px)}
 .biz .metin>*+*{margin-top:14px}
 .b1-galeri{columns:3 240px;column-gap:16px;margin:24px 0 48px!important}
 .b1-galeri figure{break-inside:avoid;margin:0 0 16px}
+.b1-galeri a{display:block}
 .b1-galeri img,.b1-oncu img{width:100%;height:auto}
 .b1-oncu{margin:24px 0 16px!important}
 .b1-galeri figcaption,.b1-oncu figcaption{margin-top:12px;font-size:16px;line-height:1.6;color:#4a4a4a}

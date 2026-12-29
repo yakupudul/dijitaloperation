@@ -85,7 +85,7 @@
 .b1t-genel tbody th{font-size:14px;font-weight:500}
 .b1t-genel tbody th span{display:block;font-size:13px;font-weight:400;color:#50575e}
 .b1t-genel td{width:150px;white-space:nowrap}
-.b1t-genel td a{vertical-align:middle}
+.wp-core-ui .b1t-genel td a{vertical-align:middle}
 .b1t-genel td a:not(.button){margin-left:8px}
 .b1t-bilgi{margin:0;list-style:disc;padding-left:18px}
 .b1t-bilgi li{margin:0 0 8px;font-size:13px;line-height:1.5}
