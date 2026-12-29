@@ -243,9 +243,26 @@ function b1t_form_postala(string $tur, int $id, string $ad, string $eposta, arra
         $basliklar[] = 'Reply-To: '.str_replace(['"', '<', '>', ',', "\n", "\r"], '', $ad).' <'.$eposta.'>';
     }
     $tam = $yol !== '' ? b1t_belge_klasoru().'/'.$yol : '';
-
-    return (bool) wp_mail($alici, trim((string) b1t_v('f_konu', $id)).($ad !== '' ? ': '.$ad : ''), $govde, $basliklar, $tam !== '' && is_file($tam) ? [b1t_belge_adi($ad, $yol) => $tam] : []);
+    try {
+        return (bool) wp_mail($alici, trim((string) b1t_v('f_konu', $id)).($ad !== '' ? ': '.$ad : ''), $govde, $basliklar, $tam !== '' && is_file($tam) ? [b1t_belge_adi($ad, $yol) => $tam] : []);
+    } catch (Throwable $h) {
+        return false;
+    }
 }
+
+/** PHP'nin mail() işlevi kapalı sunucuda iletiler sunucunun kendi posta servisine verilir. */
+add_action('phpmailer_init', function ($p) {
+    if (function_exists('mail') || $p->Mailer !== 'mail') {
+        return;
+    }
+    $p->isSMTP();
+    $p->Host = 'localhost';
+    $p->Port = 25;
+    $p->SMTPAuth = false;
+    $p->SMTPAutoTLS = false;
+    $p->Timeout = 15;
+    $p->Helo = (string) wp_parse_url(home_url(), PHP_URL_HOST);
+}, 99);
 
 /** Dosya, başvuranın adıyla indirilir ve gönderilir. */
 function b1t_belge_adi(string $kisi, string $yol): string
