@@ -8,7 +8,7 @@ while (have_posts()) {
     $logo = $kapak ? '' : b1t_gorsel(get_post_thumbnail_id(), '(max-width:767px) 100vw, 480px', ['loading' => '', 'fetchpriority' => 'high']);
     b1t_acilis([
         'sinif' => 'acilis-haber', 'ust' => esc_html(get_the_date('d.m.Y')), 'baslik' => esc_html(get_the_title()), 'metin' => b1t_v('metin', $id), 'gorsel' => $kapak,
-        'yan' => $logo !== '' ? '<div class="acilis-yan">'.$logo.'</div>' : '',
+        'yan' => $logo !== '' ? '<div class="acilis-yan'.(b1t_logo_mu((int) get_post_thumbnail_id()) ? '' : ' acilis-yan-resim').'">'.$logo.'</div>' : '',
     ]); ?>
 <article class="yazi"><div class="yazi-ic metin"><?php the_content(); ?></div>
 <?php $galeri = b1t_vl('galeri', $id);

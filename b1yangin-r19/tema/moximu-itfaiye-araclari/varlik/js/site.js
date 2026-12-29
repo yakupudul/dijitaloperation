@@ -7,7 +7,6 @@
   var genis = matchMedia('(min-width: 1025px)');
   var hepsi = function (s, k) { return Array.prototype.slice.call((k || document).querySelectorAll(s)); };
 
-  /* menü */
   var ac = document.querySelector('.menu-ac');
   var menu = document.getElementById('menu');
   function menuDurum(acik) {
@@ -64,7 +63,6 @@
     }
   });
 
-  /* açılış fotoğrafı sayfa kaydıkça çok az büyür */
   var foto = document.querySelector('[data-buyu]');
   if (foto && !az) {
     var bekliyor = false;
@@ -79,7 +77,6 @@
     ciz();
   }
 
-  /* ekrana giren bölümler ve sayılar */
   var girenler = hepsi('.gel').filter(function (e) { return !e.closest('.acilis'); });
   var sayilar = hepsi('[data-say]').filter(function (e) { return /^\d{1,3}([.,]\d{3})*$|^\d+$/.test(e.textContent.trim()); });
   function say(e) {
@@ -125,7 +122,6 @@
     });
   }
 
-  /* ana sayfa: ürün grubunun üstüne gelince fotoğrafı değişir */
   var gruplar = hepsi('.grup');
   var adlar = hepsi('.gruplar-liste a[data-grup]');
   adlar.forEach(function (a) {
@@ -137,7 +133,6 @@
     a.addEventListener('focus', sec);
   });
 
-  /* fotoğraf ve ürün şeritleri */
   hepsi('[data-serit]').forEach(function (s) {
     var yol = s.querySelector('.serit-yol');
     var once = s.querySelector('.serit-once');
@@ -183,7 +178,6 @@
     kur();
   });
 
-  /* fotoğrafa tıklayınca büyük hali */
   var kareler = hepsi('a[data-buyut]');
   if (kareler.length && 'HTMLDialogElement' in window) {
     var kutu, resim, sira = 0, liste = [];
@@ -236,7 +230,6 @@
     });
   }
 
-  /* formlar */
   hepsi('form[data-form]').forEach(function (f) {
     var uyari = {};
     try { uyari = JSON.parse(f.dataset.uyari || '{}'); } catch (h) { uyari = {}; }
@@ -336,7 +329,6 @@
     });
   });
 
-  /* kariyer: düğme başvuru formunu açar */
   var basvuru = document.getElementById('basvuru');
   if (basvuru) {
     var dgm = basvuru.querySelector('.form-ac');

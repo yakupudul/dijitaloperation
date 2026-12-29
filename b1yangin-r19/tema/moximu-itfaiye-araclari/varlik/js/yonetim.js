@@ -3,7 +3,6 @@
   var degisti = false;
   var isaretle = function () { degisti = true; };
 
-  /* sıralama */
   function sirala(kok) {
     var k = $(kok);
     k.find('.b1t-satirlar').addBack('.b1t-satirlar').each(function () {
@@ -15,7 +14,6 @@
     });
   }
 
-  /* liste satırları */
   function satirAdi(s) {
     var l = s.closest('.b1t-liste');
     var k = l.data('baslik');
@@ -76,7 +74,6 @@
     if (s.closest('.b1t-liste').data('baslik') === $(this).data('k')) satirAdi(s);
   });
 
-  /* yalnız belirli türlerde görünen alanlar */
   function kosullar(kok) {
     $(kok).find('[data-yalniz]').addBack('[data-yalniz]').each(function () {
       var t = $(this).closest('.b1t-ic').find('[data-k=tur]').first().val();
@@ -85,7 +82,6 @@
   }
   $(document).on('change', '.b1t-ic [data-k=tur]', function () { kosullar($(this).closest('.b1t-ic')); });
 
-  /* bağlantı */
   $(document).on('change', '.b1t-link select', function () {
     var g = $(this).siblings('input');
     if (this.value === '*') {
@@ -96,13 +92,11 @@
     g.trigger('change');
   });
 
-  /* renk */
   $(document).on('input', '.b1t-renk input[type=color]', function () { $(this).siblings('input').val(this.value).trigger('change'); });
   $(document).on('input', '.b1t-renk input[type=text]', function () {
     if (/^#[0-9a-f]{6}$/i.test(this.value)) $(this).siblings('input').val(this.value);
   });
 
-  /* karakter sayısı */
   function say(g) {
     var en = +g.dataset.say;
     var o = $(g).siblings('.b1t-sayac');
@@ -112,7 +106,6 @@
   }
   $(document).on('input', '[data-say]', function () { say(this); });
 
-  /* ortam seçimi */
   function kucuk(m) { var s = m.sizes || {}; return (s.medium || s.large || s.full || m).url; }
   function buyukluk(m) { return (m.filename || m.title) + (m.width && m.height ? ' · ' + m.width + ' × ' + m.height : ''); }
   $(document).on('click', '.b1t-sec', function () {
@@ -169,7 +162,6 @@
   });
   $(document).on('click', '.b1t-cikar', function () { $(this).closest('li').remove(); isaretle(); });
 
-  /* tablo */
   function izgaraOku(k) {
     try { var d = JSON.parse(k.children('input').val() || '[]'); return Array.isArray(d) ? d : []; } catch (e) { return []; }
   }
@@ -241,7 +233,6 @@
     var k = $(this).closest('.b1t-ic').find('.b1t-izgara').first();
     if (k.length) izgaraDegis(k, function (d) { return d; });
   });
-  /* Excel'den yapıştırılan hücreler */
   function hucreler(m) {
     var d = [[]], x = '', t = false;
     m = m.replace(/\r\n?/g, '\n').replace(/\n$/, '');

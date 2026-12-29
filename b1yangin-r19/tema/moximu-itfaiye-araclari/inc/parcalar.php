@@ -32,6 +32,14 @@ function b1t_beyaz_zemin(int $id): bool
     return $d !== '' ? $d === '1' : in_array($id, [141, 142, 143, 144, 145, 789, 793, 794, 795], true);
 }
 
+/** Logo gibi zemini boş görseller beyaz kutuda durur, fotoğraflar kendi oranında. */
+function b1t_logo_mu(int $id): bool
+{
+    $d = get_post_meta($id, '_b1t_beyaz', true);
+
+    return $d !== '' ? $d === '1' : in_array(get_post_mime_type($id), ['image/png', 'image/gif', 'image/svg+xml'], true);
+}
+
 function b1t_dugme($yazi, $link, string $sinif = 'ana', string $simge = '', string $ek = ''): string
 {
     $yazi = trim(b1t_t($yazi));
@@ -177,7 +185,7 @@ function b1t_haber_karti(WP_Post $y, int $sira = 0, string $etiket = 'h2'): stri
         $ozet = rtrim((string) preg_replace('/\s+\S*$/u', '', mb_substr($ozet, 0, 200)), ' ,.;:').'…';
     }
     $foto = b1t_gorsel(get_post_thumbnail_id($y), '(max-width:767px) 100vw, (max-width:1024px) 50vw, 33vw', ['alt' => '']);
-    $h = '<a class="haber gel" style="--sira:'.$sira.'" href="'.esc_url(get_permalink($y)).'">'.($foto ? '<span class="haber-foto">'.$foto.'</span>' : '');
+    $h = '<a class="haber gel" style="--sira:'.$sira.'" href="'.esc_url(get_permalink($y)).'">'.($foto ? '<span class="haber-foto'.(b1t_logo_mu((int) get_post_thumbnail_id($y)) ? '' : ' haber-foto-resim').'">'.$foto.'</span>' : '');
     $h .= '<span class="haber-ic"><span class="haber-ust">'.(($e = b1t_t(b1t_o('h_etiket'))) !== '' ? '<b>'.$e.'</b>' : '').'<time datetime="'.esc_attr(get_the_date('Y-m-d', $y)).'">'.esc_html(get_the_date('d.m.Y', $y)).'</time></span>';
     $h .= '<'.$etiket.' class="haber-ad">'.esc_html(get_the_title($y)).'</'.$etiket.'>'.($ozet !== '' ? '<span class="haber-ozet">'.esc_html($ozet).'</span>' : '');
 
