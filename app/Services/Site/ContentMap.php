@@ -43,7 +43,7 @@ final class ContentMap
      * words with "Klinik web sitesinde fiyat yazılır mı?" and overwrote that page. A title naming a branch the other
      * title does not name is another subject.
      */
-    private const array BRANCHES = ['dis', 'estet', 'plast', 'derma', 'cildi', 'goz', 'psiko', 'fizyo', 'fizik', 'diyet', 'sac', 'tup', 'ortod',
+    private const array BRANCHES = ['dis', 'estet', 'plast', 'derma', 'cildi', 'goz', 'psiko', 'psiki', 'fizyo', 'fizik', 'diyet', 'sac', 'tup', 'ortod',
         'kadin', 'jinek', 'cocuk', 'sunne', 'urolo', 'kardi', 'onkol', 'kulak', 'ortop', 'nopro', 'beyin', 'veter'];
 
     /** @var array<int, Collection<int, Page>> */
@@ -58,6 +58,20 @@ final class ContentMap
             array_filter($words, fn (string $w): bool => mb_strlen($w) >= 3 && ! in_array($w, self::FILLER, true) && ! ctype_digit($w)))));
     }
 
+    /**
+     * Whether one title names a branch the other does not (texts or their stems).
+     *
+     * @param  string|list<string>  $a
+     * @param  string|list<string>  $b
+     */
+    public static function otherBranch(string|array $a, string|array $b): bool
+    {
+        $x = is_array($a) ? $a : self::stems($a);
+        $y = is_array($b) ? $b : self::stems($b);
+
+        return array_intersect(array_diff($x, $y), self::BRANCHES) !== [] || array_intersect(array_diff($y, $x), self::BRANCHES) !== [];
+    }
+
     /** Whether two titles name the same subject (shared topic words, Dice). */
     public static function sameSubject(string $a, string $b): bool
     {
@@ -66,7 +80,7 @@ final class ContentMap
         if (count($x) < 2 || count($y) < 2) {
             return false;
         }
-        if (array_intersect(array_diff($x, $y), self::BRANCHES) !== [] || array_intersect(array_diff($y, $x), self::BRANCHES) !== []) {
+        if (self::otherBranch($x, $y)) {
             return false;
         }
         $shared = count(array_intersect($x, $y));

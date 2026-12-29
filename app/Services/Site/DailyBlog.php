@@ -512,8 +512,8 @@ final class DailyBlog
         if (preg_match('/moxdop/iu', $text) === 1) {
             $out[] = 'MoxDOP adı geçiyor';
         }
-        if (preg_match('/garanti|kesin sonuç|kesinlikle (?:birinci|ilk) sıra|yüzde ?yüz|%\s?100|100\s?%|sonuç sözü/iu', $text, $m) === 1) {
-            $out[] = 'garanti ifadesi var («'.$m[0].'»)';
+        if (($promise = self::promise($text)) !== null) {
+            $out[] = 'garanti ifadesi var («'.$promise.'»)';
         }
         if (preg_match('/₺|(?<!\p{L})(?:TL|TRY|KDV)(?!\p{L})|(?<!\p{L})(?:lira|euro|dolar)(?:\p{L}{0,4})(?!\p{L})|[€$£]|\d\s?(?:bin|milyon)\s?(?:tl|lira)/u', $text, $m) === 1
             || preg_match('/(?<!\p{L})(?:lira|euro|dolar)/iu', $text, $m) === 1) {
@@ -535,6 +535,29 @@ final class DailyBlog
         }
 
         return $out;
+    }
+
+    /**
+     * A promise of results in the text; null when there is none. A rule that forbids the promise ("sonuç sözü
+     * verilmez", "garanti vermeyin") is the article's subject, not a promise (2026-12-28: four articles on the
+     * advertising rules were held for naming the rule).
+     */
+    public static function promise(string $text): ?string
+    {
+        preg_match_all('/garanti\p{L}*|kesin sonuç|kesinlikle (?:birinci|ilk) sıra|yüzde ?yüz|%\s?100|100\s?%|sonuç sözü/iu', $text, $all, PREG_OFFSET_CAPTURE);
+        foreach ($all[0] as [$hit, $at]) {
+            $before = mb_strcut($text, max(0, $at - 60), min(60, $at));
+            $after = mb_strcut($text, $at + strlen($hit), 70);
+            $denied = '(?:verilmez|verilemez|verilmemeli|verilmemelidir|vermez|vermeyin|vermemeli|vermemelidir|veremez|kullanılmaz|kullanılamaz|kullanılmamalı|yasak|yasaktır|yasaklanır|yer almaz|yer alamaz|içermez|içermemeli|olmaz|olamaz|sayılır|kabul edilmez|aykırı|sakın|kaçın)';
+            if (preg_match('/^[\p{L}\s,]{0,40}?'.$denied.'/iu', $after) === 1 || preg_match('/(?:yasak|kaçının|kaçınılır|kaçınılmalı|yazılmaz|kullanılmaz|değil)[\p{L}\s,:]{0,25}$/iu', $before) === 1
+                || preg_match('/^\p{L}*\s+(?:veren|vaat eden)\s+(?:ajans|ifade|reklam)/iu', $after) === 1) {
+                continue;
+            }
+
+            return $hit;
+        }
+
+        return null;
     }
 
     /** @param  list<string>  $problems */
@@ -560,7 +583,9 @@ final class DailyBlog
                 ->get(['id', 'action'])->map(fn (Suggestion $s): string => (string) data_get($s->action, 'article.title', '')));
         foreach ($titles as $other) {
             $theirs = self::tokens(preg_replace('/\s*[·|]\s*.*$/u', '', $other) ?? $other);
-            if (count($theirs) < 2) {
+            // Another branch is another subject (2026-12-28: "Psikolog hasta yorumlarına nasıl cevap verir?" was held as
+            // the same subject as the orthodontics one, 29 branch articles waited and no post went out on 28 Dec).
+            if (count($theirs) < 2 || ContentMap::otherBranch($title, $other)) {
                 continue;
             }
             $common = count(array_intersect($mine, $theirs));

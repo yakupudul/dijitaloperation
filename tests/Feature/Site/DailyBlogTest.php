@@ -84,6 +84,20 @@ final class DailyBlogTest extends SiteTestCase
         $this->assertStringContainsString('aynı konuda yazı var', implode(' ', DailyBlog::problems($clean, $this->idea('Tekrar'), $this->site)));
     }
 
+    public function test_another_branch_is_another_subject_and_a_forbidden_promise_is_not_a_promise(): void
+    {
+        $this->page('/rehber/ortodonti-hasta-yorumlarina-nasil-cevap-verir/', 'Ortodonti hasta yorumlarına nasıl cevap verir?');
+        $psikolog = ['title' => 'Psikolog hasta yorumlarına nasıl cevap verir?', 'html' => $this->body()];
+        $this->assertSame([], DailyBlog::problems($psikolog, $this->idea('Psikolog yorum'), $this->site));
+        $this->assertTrue(ContentMap::otherBranch('Psikolog reklam kuralları', 'Psikiyatrist reklam kuralları'));
+        $this->assertFalse(ContentMap::otherBranch('Diş kliniği reklam kuralları', 'Diş kliniği reklam yasağı'));
+
+        $this->assertNull(DailyBlog::promise('<p>Tanıtımda sonuç sözü verilmez ve garanti ifadesi kullanılmaz.</p>'));
+        $this->assertNull(DailyBlog::promise('<p>Yönetmelik yüzde yüz başarı gibi ifadeleri yasaklar; garanti veren ajanslardan uzak durun.</p>'));
+        $this->assertSame('garanti', DailyBlog::promise('<p>Bu yöntemle ilk sayfayı garanti ediyoruz.</p>'));
+        $this->assertNotNull(DailyBlog::promise('<p>Size kesin sonuç sunuyoruz.</p>'));
+    }
+
     public function test_one_line_takes_the_waiting_titles_and_the_weekly_cycle_leaves_the_site(): void
     {
         Queue::fake();

@@ -89,7 +89,7 @@ final class ContentAutopilot
      * The check's rules (2026-11-28): the reviewer knows the brand's services and places, links and language are checked
      * by rule, and only a blocking problem holds an article. Articles held under earlier rules are checked once more.
      */
-    public const int REVIEW_RULES = 5;
+    public const int REVIEW_RULES = 6;
 
     /** Below this content score an on-topic article was scored against a brief of another idea: the brief is dropped. */
     public const int FOREIGN_BRIEF_SCORE = 10;
