@@ -244,7 +244,13 @@ function b1t_form_postala(string $tur, int $id, string $ad, string $eposta, arra
     }
     $tam = $yol !== '' ? b1t_belge_klasoru().'/'.$yol : '';
 
-    return (bool) wp_mail($alici, trim((string) b1t_v('f_konu', $id)).($ad !== '' ? ': '.$ad : ''), $govde, $basliklar, $tam !== '' && is_file($tam) ? [$tam] : []);
+    return (bool) wp_mail($alici, trim((string) b1t_v('f_konu', $id)).($ad !== '' ? ': '.$ad : ''), $govde, $basliklar, $tam !== '' && is_file($tam) ? [b1t_belge_adi($ad, $yol) => $tam] : []);
+}
+
+/** Dosya, başvuranın adıyla indirilir ve gönderilir. */
+function b1t_belge_adi(string $kisi, string $yol): string
+{
+    return (sanitize_file_name(remove_accents($kisi)) ?: 'basvuru').'.'.pathinfo($yol, PATHINFO_EXTENSION);
 }
 
 function b1t_form_cevap(bool $tamam, int $id, array $hatalar = [], int $kod = 200): void

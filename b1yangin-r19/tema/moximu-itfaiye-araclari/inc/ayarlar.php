@@ -111,14 +111,19 @@ add_action('admin_post_b1t_ayar', function () {
             }
         }
     }
-    update_option($kayit, $d);
+    b1t_ayar_yaz($kayit, $d);
     if ($o !== null) {
-        update_option($okayit, $o);
+        b1t_ayar_yaz($okayit, $o);
     }
     b1t_onbellek_bosalt();
     wp_safe_redirect(b1t_ayar_adresi($ekran, $dil).'&durum=tamam');
     exit;
 });
+
+function b1t_ayar_yaz(string $kayit, array $d): void
+{
+    $d ? update_option($kayit, $d) : delete_option($kayit);
+}
 
 /** Menü, alt bölüm ve kartlar bütün sayfalarda ortaktır; bir kayıt değişince önbellek boşaltılır. */
 function b1t_onbellek_bosalt(): void

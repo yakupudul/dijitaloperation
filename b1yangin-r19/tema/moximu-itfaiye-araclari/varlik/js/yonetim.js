@@ -280,6 +280,16 @@
       addEventListener('beforeunload', function (e) { if (degisti) { e.preventDefault(); e.returnValue = ''; } });
       addEventListener('pageshow', function () { $('.b1t-form [type=submit]').prop('disabled', false); });
     }
+    $(document).on('postbox-moved', function (e, kutu) {
+      if (!window.tinymce) return;
+      $(kutu).find('textarea.wp-editor-area').each(function () {
+        var d = tinymce.get(this.id);
+        if (!d) return;
+        d.save();
+        tinymce.execCommand('mceRemoveEditor', true, this.id);
+        tinymce.execCommand('mceAddEditor', true, this.id);
+      });
+    });
     $(document).on('postbox-toggled', function () { $('.b1t-izgara textarea:visible').each(function () { boy(this); }); });
     $(document).on('click', '.b1t-ac', function () { $(this).closest('.b1t-satir').find('.b1t-izgara textarea').each(function () { boy(this); }); });
   });

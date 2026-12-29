@@ -34,7 +34,12 @@ function b1t_alan_oku(array $a, int $id)
 function b1t_alan_yaz(array $a, int $id, $d): void
 {
     $m = $a['m'] ?? '_b1t_'.$a['k'];
-    if (b1t_esit($a, $d, b1t_sayfa_ilk($id)[$a['k']] ?? '') || (isset($a['m']) && $d === '')) {
+    $ilk = b1t_sayfa_ilk($id)[$a['k']] ?? '';
+    if (isset($a['m'])) {
+        $d = b1t_yaz($d, b1t_dil($id));
+        $ilk = b1t_yaz($ilk, b1t_dil($id));
+    }
+    if (b1t_esit($a, $d, $ilk) || (isset($a['m']) && $d === '')) {
         delete_post_meta($id, $m);
     } else {
         update_post_meta($id, $m, wp_slash($d));
@@ -84,7 +89,9 @@ function b1t_suz(array $alan, $d)
     $s = is_scalar($d) ? (string) $d : '';
     switch ($alan['t']) {
         case 'uzun':
-            return trim(wp_kses(str_replace(["\r\n", "\r"], "\n", $s), b1t_etiketler()));
+            $s = str_replace(["\r\n", "\r"], "\n", $s);
+
+            return trim(! empty($alan['duz']) ? b1t_duz($s) : str_replace('&amp;', '&', wp_kses($s, b1t_etiketler())));
         case 'zengin':
             return trim(wp_kses_post(str_replace(["\r\n", "\r"], "\n", $s)));
         case 'sayi':
@@ -130,8 +137,16 @@ function b1t_suz(array $alan, $d)
 
             return $l;
         default:
-            return trim((string) preg_replace('/\s*\n\s*/', ' ', wp_kses(str_replace("\r", '', $s), b1t_etiketler())));
+            $s = (string) preg_replace('/\s*\n\s*/', ' ', str_replace("\r", '', $s));
+
+            return trim(! empty($alan['duz']) ? b1t_duz($s) : str_replace('&amp;', '&', wp_kses($s, b1t_etiketler())));
     }
+}
+
+/** Arama başlığı, telefon ve konu gibi yerlerde etiket kalmaz. */
+function b1t_duz(string $s): string
+{
+    return str_replace(['&amp;', '&lt;', '&gt;', '&quot;'], ['&', '<', '>', '"'], wp_strip_all_tags($s));
 }
 
 /** Site içi adresler alan adı olmadan saklanır; site taşınınca da çalışır. */
@@ -167,7 +182,7 @@ function b1t_izgara_suz($d): array
     foreach ((array) $d as $satir) {
         if (is_array($satir)) {
             $l[] = array_map(function ($x) {
-                return trim(sanitize_textarea_field(str_replace("\r", '', is_scalar($x) ? (string) $x : '')));
+                return trim(str_replace(['&lt;', '&amp;'], ['<', '&'], sanitize_textarea_field(str_replace("\r", '', is_scalar($x) ? (string) $x : ''))));
             }, array_values($satir));
         }
     }
@@ -330,7 +345,7 @@ function b1t_medya_girdisi(array $alan, string $n, int $id): void
     $b = $id ? (array) wp_get_attachment_metadata($id) : [];
     $dosya = $id ? wp_basename((string) get_attached_file($id)) : '';
     $enaz = (int) ($alan['enaz'] ?? 0);
-    echo '<div class="b1t-medya" data-tur="'.esc_attr($tur).'"'.($enaz ? ' data-enaz="'.$enaz.'"' : '').'><input type="hidden" '.$n.' value="'.($id ?: '').'">';
+    echo '<div class="b1t-medya'.(! empty($alan['koyu']) ? ' b1t-koyu' : '').'" data-tur="'.esc_attr($tur).'"'.($enaz ? ' data-enaz="'.$enaz.'"' : '').'><input type="hidden" '.$n.' value="'.($id ?: '').'">';
     echo '<span class="b1t-onizle">'.($u !== '' ? '<img src="'.esc_url($u).'" alt="">' : '').'</span><span class="b1t-medya-ic"><span class="b1t-dosya">'.esc_html($dosya.(! empty($b['width']) && ! empty($b['height']) ? ' · '.$b['width'].' × '.$b['height'] : '')).'</span>';
     echo '<span class="b1t-kucuk"'.($enaz && ! empty($b['width']) && $b['width'] < $enaz ? '' : ' hidden').'>Geniş ekranda bulanık görünebilir, en az '.$enaz.' piksel genişlik önerilir.</span>';
     echo '<span><button type="button" class="button b1t-sec">'.($id ? 'Değiştir' : 'Seç').'</button> <button type="button" class="button-link b1t-kaldir"'.($id ? '' : ' hidden').'>Kaldır</button></span></span></div>';
@@ -398,24 +413,63 @@ function b1t_link_girdisi(string $n, string $m): void
 /** Bir dilde değişen fotoğraf, öteki dilde de aynı fotoğraf duruyorsa orada da değişir. */
 function b1t_foto_esle(array $a, $eski, $yeni, $oteki)
 {
-    if (in_array($a['t'], ['gorsel', 'gorseller', 'video'], true)) {
+    $foto = ['gorsel', 'gorseller', 'video'];
+    if (in_array($a['t'], $foto, true)) {
         return b1t_esit($a, $eski, $oteki) && ! b1t_esit($a, $eski, $yeni) ? $yeni : null;
     }
-    if ($a['t'] !== 'liste' || ! is_array($eski) || ! is_array($yeni) || ! is_array($oteki) || count($eski) !== count($yeni) || count($eski) !== count($oteki)) {
+    if ($a['t'] !== 'liste' || ! is_array($eski) || ! is_array($yeni) || ! is_array($oteki) || count($eski) !== count($oteki)) {
         return null;
     }
     $eski = array_values($eski);
     $yeni = array_values($yeni);
     $oteki = array_values($oteki);
-    $degisti = false;
-    foreach ($a['alt'] as $b) {
-        if (! in_array($b['t'], ['gorsel', 'gorseller', 'video'], true)) {
+    $fotolar = array_filter($a['alt'], function ($b) use ($foto) { return in_array($b['t'], $foto, true); });
+    if (! $fotolar) {
+        return null;
+    }
+    $imza = function ($satir) use ($a, $foto) {
+        $h = [];
+        foreach ($a['alt'] as $b) {
+            if (! in_array($b['t'], $foto, true)) {
+                $h[] = b1t_suz($b, $satir[$b['k']] ?? '');
+            }
+        }
+
+        return (string) wp_json_encode($h);
+    };
+    $ei = array_map($imza, $eski);
+    $yi = array_map($imza, $yeni);
+    if (count(array_unique(array_merge($ei, $yi))) < 2) {
+        /* yalnız fotoğraftan oluşan liste: sırası ve sayısı da aynı kalır */
+        return b1t_esit($a, $eski, $oteki) && ! b1t_esit($a, $eski, $yeni) ? $yeni : null;
+    }
+    /* satırın eski yeri yazılarından bulunur; yer değiştiren satırın fotoğrafı değişmiş sayılmaz */
+    $yer = [];
+    $bos = array_keys($eski);
+    foreach ($yi as $i => $x) {
+        $aday = array_values(array_filter($bos, function ($j) use ($ei, $x) { return $ei[$j] === $x; }));
+        if ($aday) {
+            $yer[$i] = in_array($i, $aday, true) ? $i : $aday[0];
+            $bos = array_diff($bos, [$yer[$i]]);
+        }
+    }
+    foreach (count($eski) === count($yeni) ? array_keys($yeni) : [] as $i) {
+        if (isset($yer[$i]) || ! in_array($i, $bos, true)) {
             continue;
         }
-        foreach ($yeni as $i => $satir) {
-            $e = $eski[$i][$b['k']] ?? '';
-            if (! b1t_esit($b, $e, $satir[$b['k']] ?? '') && b1t_esit($b, $e, $oteki[$i][$b['k']] ?? '')) {
-                $oteki[$i][$b['k']] = $satir[$b['k']] ?? '';
+        foreach ($a['alt'] as $b) {
+            if (! in_array($b['t'], array_merge($foto, ['secim', 'isaret', 'gizli']), true) && ($x = b1t_suz($b, $yeni[$i][$b['k']] ?? '')) !== '' && $x !== [] && $x === b1t_suz($b, $eski[$i][$b['k']] ?? '')) {
+                $yer[$i] = $i;
+                break;
+            }
+        }
+    }
+    $degisti = false;
+    foreach ($yer as $i => $j) {
+        foreach ($fotolar as $b) {
+            $e = $eski[$j][$b['k']] ?? '';
+            if (! b1t_esit($b, $e, $yeni[$i][$b['k']] ?? '') && b1t_esit($b, $e, $oteki[$j][$b['k']] ?? '')) {
+                $oteki[$j][$b['k']] = $yeni[$i][$b['k']] ?? '';
                 $degisti = true;
             }
         }
@@ -431,13 +485,17 @@ add_action('add_meta_boxes', function ($tur, $yazi) {
         return;
     }
     b1t_ekran_dili(b1t_dil($yazi->ID));
+    $ilkli = b1t_alanli_sayfa($yazi);
     foreach (b1t_kayit_kutulari($yazi) as $kod => $kutu) {
-        add_meta_box('b1t-'.$kod, $kutu['b'], function ($yazi) use ($kod, $kutu) {
+        add_meta_box('b1t-'.$kod, $kutu['b'], function ($yazi) use ($kod, $kutu, $ilkli) {
             wp_nonce_field('b1t_kaydet', 'b1t_belge', false);
             b1t_kutu_icerigi($kod, $kutu, function ($a) use ($yazi) {
                 return b1t_alan_oku($a, $yazi->ID);
-            });
+            }, 'b1t', $ilkli);
         }, $yazi->post_type, 'normal', $kod === 'seo' ? 'default' : 'high');
+    }
+    if ($yazi->post_type !== 'page') {
+        add_meta_box('postexcerpt', $yazi->post_type === 'post' ? 'Kısa özet: haber listesinde ve arama sonuçlarında görünür' : 'Kısa özet: ürün listesinde ve sayfa başında görünür', 'post_excerpt_meta_box', $yazi->post_type, 'normal', 'core');
     }
 }, 10, 2);
 
@@ -495,6 +553,15 @@ add_action('wp_creating_autosave', function ($otomatik) {
     }
 }, 20);
 
+/** Yalnız alanlar değişmişse de önizleme kaydı yenilenir. */
+add_filter('_wp_post_revision_fields', function ($alanlar) {
+    if (is_admin() && isset($_POST['b1t_onizleme']) && sanitize_key(wp_unslash($_POST['wp-preview'] ?? '')) === 'dopreview') {
+        $alanlar['b1t_onizleme'] = 'Alanlar';
+    }
+
+    return $alanlar;
+});
+
 /** Alan değişiklikleri sürümlerde de saklanır, eski sürüme dönülebilir. */
 add_filter('wp_post_revision_meta_keys', function ($anahtarlar, $tur) {
     $liste = ['post' => ['yazi'], 'product' => ['urun'], 'page' => ['ana', 'kurumsal', 'hakkimizda', 'misyon', 'kariyer', 'iletisim', 'kvkk', 'haberler', 'sade']][$tur] ?? [];
@@ -538,6 +605,7 @@ add_action('edit_form_after_title', function ($yazi) {
     if (! in_array($yazi->post_type, ['page', 'post', 'product'], true) || $yazi->post_status === 'auto-draft') {
         return;
     }
+    echo '<input type="hidden" name="b1t_onizleme" value="1">';
     $dil = b1t_dil($yazi->ID);
     $oteki = function_exists('pll_get_post') ? (int) pll_get_post($yazi->ID, $dil === 'tr' ? 'en' : 'tr') : 0;
     b1t_dil_seridi($dil, $oteki && $oteki !== $yazi->ID ? (string) get_edit_post_link($oteki, 'raw') : '', $yazi->post_status === 'publish' ? (string) get_permalink($yazi) : '');

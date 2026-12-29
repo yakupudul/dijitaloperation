@@ -398,7 +398,7 @@ a.kart:hover .kart-ic>.simge{transform:translateX(4px)}
 .alt{background:var(--koyu);color:#fff;padding:120px 0 40px}
 .alt-ic{width:min(100% - 2*var(--yan),1344px);margin-inline:auto;display:flex;flex-direction:column;gap:72px}
 .alt-ust{display:flex;justify-content:space-between;gap:32px}
-.alt-soz{width:28%}
+.alt-soz{width:29%}
 .alt-soz p{margin-top:24px;font-size:44px;line-height:1.04;font-weight:500;letter-spacing:-.025em}
 .alt-sutunlar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px;width:66.7%}
 .alt-sutun h2{margin-bottom:20px;font-size:13px;line-height:1.2;font-weight:600;letter-spacing:.06em}

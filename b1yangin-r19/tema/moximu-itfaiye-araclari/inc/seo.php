@@ -143,6 +143,15 @@ add_action('wp_head', function () {
     echo '<meta name="twitter:card" content="summary_large_image">'."\n";
 }, 6);
 
+/** Dili belli olmayan ziyaretçiye İngilizce sayfa önerilir. */
+add_filter('pll_rel_hreflang_attributes', function ($l) {
+    if (is_array($l) && ! empty($l['en']) && ! isset($l['x-default'])) {
+        $l['x-default'] = $l['en'];
+    }
+
+    return $l;
+});
+
 /** Arama motorlarına firma, sayfa yolu ve haber bilgisi */
 add_action('wp_head', function () {
     if (is_404() || is_search()) {

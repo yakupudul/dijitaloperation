@@ -99,5 +99,11 @@ for i,d in enumerate(('en','tr')):
     for k,x in SEO[d].items():
         if k!='k': o[k]['seo_baslik'],o[k]['seo_metin']=x
     assert all(len(x)<=158 for x in SEO[d]['k'].values()),[len(x) for x in SEO[d]['k'].values()]
+    def alan(v):
+        if isinstance(v,str): return re.sub(r'12[.,]000 m²','{tesis alanı}',v)
+        if isinstance(v,list): return [alan(i) for i in v]
+        if isinstance(v,dict): return {k:alan(x) for k,x in v.items()}
+        return v
+    o=alan(o)
     open(HEDEF+d+'.php','w').write("<?php\ndefined('ABSPATH') || exit;\n\nreturn "+php(o)+";\n")
     json.dump(o,open('/tmp/n/uret/veri_%s.json'%d,'w'),ensure_ascii=False,indent=1)

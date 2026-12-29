@@ -30,9 +30,9 @@ function b1t_form_kutusu(): array
             b1t_alan('etiket', 'Soru', 'metin', ['g' => 6]),
             b1t_alan('tur', 'Türü', 'secim', ['g' => 3, 's' => ['metin' => 'Kısa yazı', 'uzun' => 'Uzun yazı', 'eposta' => 'E-posta', 'telefon' => 'Telefon', 'secim' => 'Listeden seçme', 'coklu' => 'Birden çok seçme', 'dosya' => 'Dosya (PDF, Word)', 'onay' => 'Onay kutusu']]),
             b1t_alan('en', 'Genişlik', 'secim', ['g' => 3, 's' => ['yarim' => 'Yarım', 'tam' => 'Tam']]),
-            b1t_alan('ipucu', 'Kutunun içindeki soluk yazı', 'metin', ['g' => 6]),
+            b1t_alan('ipucu', 'Kutunun içindeki soluk yazı', 'metin', ['g' => 6, 'duz' => 1]),
             b1t_alan('zorunlu', 'Doldurulması zorunlu', 'isaret', ['g' => 6]),
-            b1t_alan('secenek', 'Seçenekler (her satıra bir tane)', 'uzun', ['r' => 3, 'yalniz' => 'secim,coklu']),
+            b1t_alan('secenek', 'Seçenekler (her satıra bir tane)', 'uzun', ['r' => 3, 'yalniz' => 'secim,coklu', 'duz' => 1]),
         ]]),
     ]];
 }
@@ -147,10 +147,10 @@ function b1t_kutular(string $tur): array
                     b1t_alan('a_yer', 'Adres satırının adı', 'metin', ['g' => 4]), b1t_alan('a_ilet', 'E-posta satırının adı', 'metin', ['g' => 4]), b1t_alan('a_sosyal', 'Sosyal medya satırının adı', 'metin', ['g' => 4]),
                 ]],
                 'form' => ['b' => 'Başvuru formu', 'y' => 'Başvurular Firma bilgileri ekranındaki kariyer adresine gider ve Form kayıtları bölümünde saklanır.', 'a' => [
-                    b1t_alan('f_baslik', 'Başlık', 'metin', ['g' => 6]), b1t_alan('f_konu', 'Gelen e-postanın konusu', 'metin', ['g' => 6]),
+                    b1t_alan('f_baslik', 'Başlık', 'metin', ['g' => 6]), b1t_alan('f_konu', 'Gelen e-postanın konusu', 'metin', ['g' => 6, 'duz' => 1]),
                     b1t_alan('f_metin', 'Açıklama', 'uzun', ['r' => 2]),
                     b1t_alan('f_ac', 'Formu açan düğme', 'metin', ['g' => 6, 'y' => 'Boş bırakılırsa form hep açık durur.']), b1t_alan('f_gonder', 'Gönderme düğmesi', 'metin', ['g' => 6]),
-                    b1t_alan('f_tamam', 'Gönderilince çıkan yazı', 'metin', ['g' => 6]), b1t_alan('f_hata', 'Gönderilemezse çıkan yazı', 'metin', ['g' => 6]),
+                    b1t_alan('f_tamam', 'Gönderilince çıkan yazı', 'metin', ['g' => 6, 'duz' => 1]), b1t_alan('f_hata', 'Gönderilemezse çıkan yazı', 'metin', ['g' => 6, 'duz' => 1]),
                 ]],
                 'alanlar' => b1t_form_kutusu(),
             ];
@@ -163,12 +163,12 @@ function b1t_kutular(string $tur): array
                 ]],
                 'form' => ['b' => 'Mesaj formu', 'y' => 'Mesajlar Firma bilgileri ekranındaki iletişim adresine gider ve Form kayıtları bölümünde saklanır.', 'a' => [
                     b1t_alan('f_ust', 'Küçük üst yazı', 'metin', ['g' => 4]), b1t_alan('f_baslik', 'Başlık', 'metin', ['g' => 8]),
-                    b1t_alan('f_konu', 'Gelen e-postanın konusu', 'metin', ['g' => 6]), b1t_alan('f_gonder', 'Gönderme düğmesi', 'metin', ['g' => 6]),
-                    b1t_alan('f_tamam', 'Gönderilince çıkan yazı', 'metin', ['g' => 6]), b1t_alan('f_hata', 'Gönderilemezse çıkan yazı', 'metin', ['g' => 6]),
+                    b1t_alan('f_konu', 'Gelen e-postanın konusu', 'metin', ['g' => 6, 'duz' => 1]), b1t_alan('f_gonder', 'Gönderme düğmesi', 'metin', ['g' => 6]),
+                    b1t_alan('f_tamam', 'Gönderilince çıkan yazı', 'metin', ['g' => 6, 'duz' => 1]), b1t_alan('f_hata', 'Gönderilemezse çıkan yazı', 'metin', ['g' => 6, 'duz' => 1]),
                 ]],
                 'alanlar' => b1t_form_kutusu(),
                 'harita' => ['b' => 'Harita', 'a' => [
-                    b1t_alan('harita', 'Haritada aranacak yer', 'metin', ['g' => 8, 'y' => 'Boş bırakılırsa harita görünmez.']), b1t_alan('harita_yakinlik', 'Yakınlık (10 ile 20 arası)', 'sayi', ['g' => 4]),
+                    b1t_alan('harita', 'Haritada aranacak yer', 'metin', ['g' => 8, 'y' => 'Boş bırakılırsa harita görünmez.', 'duz' => 1]), b1t_alan('harita_yakinlik', 'Yakınlık (10 ile 20 arası)', 'sayi', ['g' => 4]),
                 ]],
                 'kurulus' => ['b' => 'Kuruluş yazısı', 'a' => [
                     b1t_alan('k_ust', 'Küçük üst yazı', 'metin', ['g' => 4]), b1t_alan('k_baslik', 'Başlık', 'metin', ['g' => 8]), b1t_alan('k_metin', 'Metin', 'uzun', ['r' => 4]),
@@ -201,14 +201,14 @@ function b1t_kutular(string $tur): array
             ];
         case 'kategori':
             return [
-                'acilis' => ['b' => 'Sayfa başı', 'y' => 'Küçük üst yazı ve sayfa düğmeleri bütün kategorilerde ortaktır; Site düzenleme, Ürünler sayfası ekranından değişir.', 'a' => [
+                'acilis' => ['b' => 'Sayfa başı', 'y' => 'Küçük üst yazı ve sayfa düğmeleri bütün kategorilerde ortaktır; Site düzenle, Ürünler sayfası ekranından değişir.', 'a' => [
                     b1t_alan('baslik', 'Büyük başlık (boşsa kategorinin adı)', 'metin', ['g' => 6]), b1t_alan('metin', 'Başlığın altındaki cümle', 'uzun', ['g' => 6, 'r' => 2]),
                     b1t_alan('gorsel', 'Arka plan fotoğrafı', 'gorsel', ['enaz' => 1600]),
                 ]],
                 'tablolar' => b1t_tablo_kutusu(),
                 'slayt' => ['b' => 'Fotoğraf şeridi', 'y' => 'Fotoğrafları sürükleyerek sıralayabilirsiniz.', 'a' => [b1t_alan('slayt', 'Fotoğraflar', 'gorseller')]],
                 'arama' => ['b' => 'Arama sonuçlarındaki görünüm', 'a' => [
-                    b1t_alan('seo_baslik', 'Arama başlığı (boşsa kategorinin adı)', 'metin', ['say' => 60]), b1t_alan('seo_metin', 'Arama açıklaması (boşsa kendisi yazılır)', 'uzun', ['r' => 2, 'say' => 155]),
+                    b1t_alan('seo_baslik', 'Arama başlığı (boşsa kategorinin adı)', 'metin', ['say' => 60, 'duz' => 1]), b1t_alan('seo_metin', 'Arama açıklaması (boşsa kendisi yazılır)', 'uzun', ['r' => 2, 'say' => 155, 'duz' => 1]),
                 ]],
             ];
     }
@@ -220,12 +220,12 @@ function b1t_kutular(string $tur): array
 function b1t_arama_kutusu(): array
 {
     return ['b' => 'Arama sonuçlarındaki görünüm', 'a' => [
-        b1t_alan('seo_baslik', 'Arama başlığı', 'metin', ['m' => '_moxdop_seo_title', 'say' => 60]),
-        b1t_alan('seo_metin', 'Arama açıklaması', 'uzun', ['m' => '_moxdop_seo_description', 'r' => 2, 'say' => 155]),
+        b1t_alan('seo_baslik', 'Arama başlığı', 'metin', ['m' => '_moxdop_seo_title', 'say' => 60, 'duz' => 1]),
+        b1t_alan('seo_metin', 'Arama açıklaması', 'uzun', ['m' => '_moxdop_seo_description', 'r' => 2, 'say' => 155, 'duz' => 1]),
     ]];
 }
 
-/** Site düzenleme ekranları: anahtar => [ad, dile bağlı mı, kutular] */
+/** Site düzenle ekranları: anahtar => [ad, dile bağlı mı, kutular] */
 function b1t_ayar_ekranlari(): array
 {
     $baglanti = ['ekle' => 'Bağlantı ekle', 'baslik' => 'yazi', 'alt' => [b1t_alan('yazi', 'Yazı', 'metin', ['g' => 6]), b1t_link_alani('link', 'Gideceği sayfa')]];
@@ -233,17 +233,17 @@ function b1t_ayar_ekranlari(): array
     return [
         'firma' => ['Firma bilgileri', false, [
             'iletisim' => ['b' => 'İletişim', 'y' => 'Bu bilgiler sitenin her yerinde kullanılır; burada değişince bütün sayfalarda değişir.', 'a' => [
-                b1t_alan('marka', 'Logonun yanındaki ad', 'metin', ['g' => 12]), b1t_alan('logo', 'Üst bölümdeki logo (koyu zeminde durur)', 'gorsel', ['g' => 6]), b1t_alan('logo_acik', 'Açık zemin logosu (arama sonuçları için)', 'gorsel', ['g' => 6]),
-                b1t_alan('telefon', 'Telefon', 'metin', ['g' => 6]), b1t_alan('eposta', 'Sitede görünen e-posta', 'metin', ['g' => 6]),
-                b1t_alan('adres1', 'Adresin ilk satırı', 'metin', ['g' => 6]), b1t_alan('adres2', 'Adresin ikinci satırı', 'metin', ['g' => 6]),
+                b1t_alan('marka', 'Logonun yanındaki ad', 'metin', ['g' => 12, 'duz' => 1]), b1t_alan('logo', 'Üst bölümdeki logo (koyu zeminde durur)', 'gorsel', ['g' => 6, 'koyu' => 1]), b1t_alan('logo_acik', 'Açık zemin logosu (arama sonuçları için)', 'gorsel', ['g' => 6]),
+                b1t_alan('telefon', 'Telefon', 'metin', ['g' => 6, 'duz' => 1]), b1t_alan('eposta', 'Sitede görünen e-posta', 'metin', ['g' => 6, 'duz' => 1]),
+                b1t_alan('adres1', 'Adresin ilk satırı', 'metin', ['g' => 6, 'duz' => 1]), b1t_alan('adres2', 'Adresin ikinci satırı', 'metin', ['g' => 6, 'duz' => 1]),
                 b1t_alan('yol', 'Google Haritalar bağlantısı', 'adres'),
             ]],
             'form' => ['b' => 'Formların gideceği adresler', 'y' => 'Birden çok adresi virgülle ayırın. Bu adresler sitede görünmez.', 'a' => [
-                b1t_alan('alici_iletisim', 'İletişim formu', 'metin', ['g' => 6]), b1t_alan('alici_kariyer', 'Kariyer başvuruları', 'metin', ['g' => 6]),
-                b1t_alan('gonderen', 'Gönderen adresi', 'metin', ['g' => 6, 'y' => 'Sitenin kendi alan adından bir adres olmalı, yoksa e-postalar istenmeyen klasörüne düşer.']),
+                b1t_alan('alici_iletisim', 'İletişim formu', 'metin', ['g' => 6, 'duz' => 1]), b1t_alan('alici_kariyer', 'Kariyer başvuruları', 'metin', ['g' => 6, 'duz' => 1]),
+                b1t_alan('gonderen', 'Gönderen adresi', 'metin', ['g' => 6, 'y' => 'Sitenin kendi alan adından bir adres olmalı, yoksa e-postalar istenmeyen klasörüne düşer.', 'duz' => 1]),
             ]],
             'kapasite' => ['b' => 'Üretim alanı ve kataloglar', 'y' => 'Üretim alanını metinlerin içine {tesis alanı} yazarak koyabilirsiniz.', 'a' => [
-                b1t_alan('alan_en', 'Üretim alanı, İngilizce', 'metin', ['g' => 6]), b1t_alan('alan_tr', 'Üretim alanı, Türkçe', 'metin', ['g' => 6]),
+                b1t_alan('alan_en', 'Üretim alanı, İngilizce', 'metin', ['g' => 6, 'duz' => 1]), b1t_alan('alan_tr', 'Üretim alanı, Türkçe', 'metin', ['g' => 6, 'duz' => 1]),
                 b1t_alan('katalog_en', 'Katalog, İngilizce', 'belge', ['g' => 6]), b1t_alan('katalog_tr', 'Katalog, Türkçe', 'belge', ['g' => 6]),
             ]],
             'sosyal' => ['b' => 'Sosyal medya', 'y' => 'Boş bırakılan hesap sitede görünmez.', 'a' => [
@@ -285,10 +285,10 @@ function b1t_ayar_ekranlari(): array
                 b1t_alan('h_yok', 'Haber yokken çıkan yazı'),
             ]],
             'form' => ['b' => 'Form uyarıları', 'a' => [
-                b1t_alan('fu_zorunlu', 'Zorunlu alan boşsa', 'metin', ['g' => 6]), b1t_alan('fu_onay', 'Onay verilmediyse', 'metin', ['g' => 6]),
-                b1t_alan('fu_eposta', 'E-posta hatalıysa', 'metin', ['g' => 6]), b1t_alan('fu_telefon', 'Telefon hatalıysa', 'metin', ['g' => 6]),
-                b1t_alan('fu_tur', 'Dosya türü uymuyorsa', 'metin', ['g' => 6]), b1t_alan('fu_boyut', 'Dosya büyükse', 'metin', ['g' => 6]),
-                b1t_alan('fu_sec', 'Dosya seçme düğmesi', 'metin', ['g' => 6]), b1t_alan('fu_bekle', 'Gönderilirken', 'metin', ['g' => 6]),
+                b1t_alan('fu_zorunlu', 'Zorunlu alan boşsa', 'metin', ['g' => 6, 'duz' => 1]), b1t_alan('fu_onay', 'Onay verilmediyse', 'metin', ['g' => 6, 'duz' => 1]),
+                b1t_alan('fu_eposta', 'E-posta hatalıysa', 'metin', ['g' => 6, 'duz' => 1]), b1t_alan('fu_telefon', 'Telefon hatalıysa', 'metin', ['g' => 6, 'duz' => 1]),
+                b1t_alan('fu_tur', 'Dosya türü uymuyorsa', 'metin', ['g' => 6, 'duz' => 1]), b1t_alan('fu_boyut', 'Dosya büyükse', 'metin', ['g' => 6, 'duz' => 1]),
+                b1t_alan('fu_sec', 'Dosya seçme düğmesi', 'metin', ['g' => 6, 'duz' => 1]), b1t_alan('fu_bekle', 'Gönderilirken', 'metin', ['g' => 6, 'duz' => 1]),
             ]],
             'yok' => ['b' => 'Sayfa bulunamadı ekranı', 'a' => [
                 b1t_alan('y_ust', 'Küçük üst yazı', 'metin', ['g' => 4]), b1t_alan('y_baslik', 'Büyük başlık', 'metin', ['g' => 8]), b1t_alan('y_metin', 'Metin', 'uzun', ['r' => 2]),
@@ -302,7 +302,7 @@ function b1t_ayar_ekranlari(): array
         ]],
         'arama' => ['Arama motorları', true, [
             'arama' => ['b' => 'Ürünler sayfası', 'y' => 'Öteki sayfaların ve kategorilerin arama başlığı ile açıklaması kendi düzenleme ekranlarının sonundadır.', 'a' => [
-                b1t_alan('seo_urunler_b', 'Arama başlığı', 'metin', ['say' => 60]), b1t_alan('seo_urunler', 'Arama açıklaması', 'uzun', ['r' => 2, 'say' => 155]),
+                b1t_alan('seo_urunler_b', 'Arama başlığı', 'metin', ['say' => 60, 'duz' => 1]), b1t_alan('seo_urunler', 'Arama açıklaması', 'uzun', ['r' => 2, 'say' => 155, 'duz' => 1]),
             ]],
         ]],
         'renk' => ['Renkler', false, [

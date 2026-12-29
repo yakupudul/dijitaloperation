@@ -34,8 +34,15 @@ add_action('admin_menu', function () {
     }
 }, 99);
 
+add_action('admin_head', function () {
+    echo '<style>#toplevel_page_b1t .wp-menu-name{padding-right:0}</style>';
+});
+
 add_filter('manage_b1t_kayit_posts_columns', function () {
-    return ['cb' => '<input type="checkbox">', 'title' => 'Ad', 'b1t_tur' => 'Form', 'b1t_eposta' => 'E-posta', 'b1t_dosya' => 'Dosya', 'b1t_posta' => 'Bildirim', 'date' => 'Tarih'];
+    return ['cb' => '<input type="checkbox">', 'title' => 'Ad', 'b1t_tur' => 'Form', 'b1t_eposta' => 'E-posta', 'b1t_dosya' => 'Dosya', 'b1t_posta' => 'Bildirim', 'b1t_tarih' => 'Tarih'];
+});
+add_filter('manage_edit-b1t_kayit_sortable_columns', function ($l) {
+    return $l + ['b1t_tarih' => ['date', true]];
 });
 add_action('manage_b1t_kayit_posts_custom_column', function ($sutun, $id) {
     if ($sutun === 'b1t_tur') {
@@ -45,6 +52,8 @@ add_action('manage_b1t_kayit_posts_custom_column', function ($sutun, $id) {
         echo '<a href="'.esc_url('mailto:'.$e).'">'.esc_html($e).'</a>';
     } elseif ($sutun === 'b1t_dosya' && get_post_meta($id, '_b1t_dosya', true)) {
         echo '<a href="'.esc_url(b1t_dosya_adresi($id)).'">İndir</a>';
+    } elseif ($sutun === 'b1t_tarih') {
+        echo esc_html(get_the_date('d.m.Y H:i', $id));
     } elseif ($sutun === 'b1t_posta') {
         echo get_post_meta($id, '_b1t_posta', true) === '1' ? 'E-posta gönderildi' : '<b class="b1t-hata">E-posta gönderilemedi</b>';
     }
@@ -177,10 +186,9 @@ add_action('admin_post_b1t_dosya', function () {
         wp_die('Dosya bulunamadı.', 404);
     }
     $uz = pathinfo($ad, PATHINFO_EXTENSION);
-    $kisi = sanitize_file_name(remove_accents((string) get_post_field('post_title', $id))) ?: 'basvuru';
     nocache_headers();
     header('Content-Type: '.(['pdf' => 'application/pdf', 'doc' => 'application/msword', 'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'][$uz] ?? 'application/octet-stream'));
-    header('Content-Disposition: attachment; filename="'.$kisi.'.'.$uz.'"');
+    header('Content-Disposition: attachment; filename="'.b1t_belge_adi((string) get_post_field('post_title', $id), $ad).'"');
     header('Content-Length: '.filesize($yol));
     header('X-Content-Type-Options: nosniff');
     readfile($yol);

@@ -41,10 +41,28 @@ function b1t_sayfa_ilk(int $id): array
     return (array) (b1t_ilk(b1t_dil($id))[b1t_tur($id)] ?? []);
 }
 
+/** Önizlemede, kaydedilmemiş değişikliklerin durduğu kayıt */
+function b1t_onizleme(int $id): int
+{
+    static $b = [];
+    if (! $id || is_admin() || ! did_action('wp') || ! is_preview() || $id !== (int) get_queried_object_id()) {
+        return 0;
+    }
+    if (! isset($b[$id])) {
+        $o = isset($_GET['preview_nonce'], $_GET['preview_id']) && wp_verify_nonce(sanitize_text_field(wp_unslash($_GET['preview_nonce'])), 'post_preview_'.$id) ? wp_get_post_autosave($id, get_current_user_id()) : false;
+        $b[$id] = $o ? (int) $o->ID : 0;
+    }
+
+    return $b[$id];
+}
+
 /** Sayfa alanının değeri: panelden kaydedilmişse o, değilse temayla gelen. */
 function b1t_v(string $k, $id = null)
 {
     $id = (int) ($id ?: get_queried_object_id());
+    if (($o = b1t_onizleme($id)) && metadata_exists('post', $o, '_b1t_'.$k)) {
+        return get_post_meta($o, '_b1t_'.$k, true);
+    }
     if ($id && metadata_exists('post', $id, '_b1t_'.$k)) {
         return get_post_meta($id, '_b1t_'.$k, true);
     }

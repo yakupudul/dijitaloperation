@@ -2,8 +2,8 @@
 defined('ABSPATH') || exit;
 
 add_action('admin_menu', function () {
-    add_menu_page('Site düzenleme', 'Site düzenleme', B1T_YETKI, 'b1t', 'b1t_genel_ekran', 'dashicons-edit-page', 3);
-    add_submenu_page('b1t', 'Site düzenleme', 'Bütün sayfalar', B1T_YETKI, 'b1t', 'b1t_genel_ekran');
+    add_menu_page('Site düzenle', 'Site düzenle', B1T_YETKI, 'b1t', 'b1t_genel_ekran', 'dashicons-edit-page', 3);
+    add_submenu_page('b1t', 'Site düzenle', 'Bütün sayfalar', B1T_YETKI, 'b1t', 'b1t_genel_ekran');
 }, 8);
 
 /** Kaydın iki dildeki düzenleme ve görme bağlantıları */
@@ -83,7 +83,7 @@ function b1t_genel_ekran(): void
     $tablo = function (string $ad, string $ic, string $ek = '') {
         echo '<section class="b1t-kutu"><h2>'.esc_html($ad).'</h2><table class="b1t-genel"><thead><tr><td></td><th scope="col">İngilizce</th><th scope="col">Türkçe</th></tr></thead><tbody>'.$ic.'</tbody></table>'.$ek.'</section>';
     };
-    echo '<div class="wrap b1t-ayar"><h1>Site düzenleme</h1><p class="b1t-giris">Sitedeki her yazı, fotoğraf, tablo, düğme ve form buradan değişir. Değiştirmek istediğiniz sayfanın dilini seçin, alanı değiştirin ve kaydedin.</p><div class="b1t-iki">';
+    echo '<div class="wrap b1t-ayar"><h1>Site düzenle</h1><p class="b1t-giris">Sitedeki her yazı, fotoğraf, tablo, düğme ve form buradan değişir. Değiştirmek istediğiniz sayfanın dilini seçin, alanı değiştirin ve kaydedin.</p><div class="b1t-iki">';
     echo '<div>';
     $tablo('Sayfalar', $h);
     $tablo('Haberler', $haber, '<p><a class="button button-primary" href="'.esc_url(admin_url('post-new.php')).'">Yeni haber ekle</a> <a class="button" href="'.esc_url(admin_url('edit.php')).'">Bütün haberler</a></p>');
@@ -99,7 +99,7 @@ add_action('wp_dashboard_setup', function () {
     if (! current_user_can(B1T_YETKI)) {
         return;
     }
-    wp_add_dashboard_widget('b1t-kisayollar', 'Site düzenleme', function () {
+    wp_add_dashboard_widget('b1t-kisayollar', 'Site düzenle', function () {
         echo '<ul>';
         foreach ([[admin_url('admin.php?page=b1t'), 'Bütün sayfalar ve bölümler'], [b1t_ayar_adresi('firma'), 'Telefon, adres, e-posta ve kataloglar'], [admin_url('edit-tags.php?taxonomy=product_category&post_type=product'), 'Ürün kategorileri, tablolar ve fotoğraflar'], [admin_url('post-new.php'), 'Yeni haber ekle'], [admin_url('edit.php?post_type=b1t_kayit'), 'Form kayıtları']] as [$u, $t]) {
             echo '<li><a href="'.esc_url($u).'">'.esc_html($t).'</a></li>';
@@ -117,5 +117,5 @@ add_action('admin_bar_menu', function ($cubuk) {
     if ($u !== '') {
         $cubuk->add_node(['id' => 'edit', 'title' => 'Sayfayı düzenle', 'href' => $u]);
     }
-    $cubuk->add_node(['id' => 'b1t', 'title' => 'Site düzenleme', 'href' => admin_url('admin.php?page=b1t')]);
+    $cubuk->add_node(['id' => 'b1t', 'title' => 'Site düzenle', 'href' => admin_url('admin.php?page=b1t')]);
 }, 81);

@@ -294,6 +294,10 @@
         isaretle(alan, bak(alan));
       }
     });
+    f.addEventListener('input', function (e) {
+      var alan = e.target.closest('.alan');
+      if (alan && alan.classList.contains('hatali') && !bak(alan)) isaretle(alan, '');
+    });
     f.addEventListener('submit', function (e) {
       e.preventDefault();
       if (dugme.disabled) return;
@@ -308,7 +312,8 @@
       if (hata) { ilkHata(); return; }
       dugme.disabled = true;
       yazi.textContent = dugme.dataset.bekle || ilk;
-      fetch(f.getAttribute('action'), { method: 'POST', body: new FormData(f), headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+      new Promise(function (r) { setTimeout(r, Math.max(0, 3500 - performance.now())); })
+        .then(function () { return fetch(f.getAttribute('action'), { method: 'POST', body: new FormData(f), headers: { Accept: 'application/json' }, credentials: 'same-origin' }); })
         .then(function (c) { return c.json(); })
         .then(function (c) {
           var var_ = false;
