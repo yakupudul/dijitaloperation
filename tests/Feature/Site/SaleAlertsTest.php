@@ -82,21 +82,50 @@ final class SaleAlertsTest extends SiteTestCase
 
     public function test_a_page_claim_rings_and_puts_one_job_on_the_operators_list(): void
     {
-        $event = $this->event('listing.claim', 77, 'Dr. Engin Duruk Muayenehanesi · Dr. Engin Duruk');
+        $event = $this->event('listing.claim', 77, 'Çınaraltı Polikliniği · Dt. Deniz Örnek');
         $this->send([$event])->assertOk();
         $this->send([$event])->assertOk();
-        $this->send([$this->event('listing.claim', 77, 'Dr. Engin Duruk Muayenehanesi · Dr. Engin Duruk')])->assertOk(); // a second form send
+        $this->send([$this->event('listing.claim', 77, 'Çınaraltı Polikliniği · Dt. Deniz Örnek')])->assertOk(); // a second form send
 
         $push = DB::table('push_notifications')->where('channel', 'browser')->orderBy('id')->first();
         $this->assertSame('Yeni sayfa sahiplenme talebi', $push->title);
-        $this->assertSame('Dr. Engin Duruk Muayenehanesi · Dr. Engin Duruk · panorama.com.tr', $push->body);
+        $this->assertSame('Çınaraltı Polikliniği · Dt. Deniz Örnek · panorama.com.tr', $push->body);
         $this->assertSame('high', $push->severity);
 
         $jobs = DB::table('reminders')->where('user_id', $this->admin->id)->whereNull('done_at')->get();
         $this->assertCount(1, $jobs);
-        $this->assertSame('Sayfa talebini doğrula (panorama.com.tr): Dr. Engin Duruk Muayenehanesi · Dr. Engin Duruk', $jobs[0]->title);
+        $this->assertSame('Sayfa talebini doğrula (panorama.com.tr): Çınaraltı Polikliniği · Dt. Deniz Örnek', $jobs[0]->title);
         $this->assertSame('https://panorama.com.tr/wp-admin/post.php?post=77&action=edit', $jobs[0]->url);
         $this->assertNull(DB::table('website_connector_delivery')->value('next_reconcile_at'), 'a claim changes no page');
+    }
+
+    public function test_a_claim_that_comes_again_in_a_new_state_takes_the_place_of_its_older_job(): void
+    {
+        $claim = 'Çınaraltı Polikliniği · Dt. Deniz Örnek';
+        $this->send([$this->event('listing.claim', 77, $claim.' (kodunu bekle)')])->assertOk();
+        $this->send([$this->event('listing.claim', 81, 'Başka Klinik · Dt. Deniz Örnek (kodunu bekle)')])->assertOk();
+        $this->send([$this->event('listing.claim', 90, $claim.' (onaya hazır)')])->assertOk();
+        $this->send([$this->event('listing.claim', 90, $claim.' (onaya hazır)')])->assertOk(); // a second form send
+
+        $jobs = DB::table('reminders')->where('user_id', $this->admin->id)->orderBy('id')->get();
+        $this->assertSame([
+            'Sayfa talebini doğrula (panorama.com.tr): '.$claim.' (kodunu bekle)',
+            'Sayfa talebini doğrula (panorama.com.tr): Başka Klinik · Dt. Deniz Örnek (kodunu bekle)',
+            'Sayfa talebini doğrula (panorama.com.tr): '.$claim.' (onaya hazır)',
+        ], $jobs->pluck('title')->all());
+        $this->assertSame([false, true, true], $jobs->map(fn (object $job): bool => $job->done_at === null)->all(), 'only the older job of the same claim is closed');
+        $this->assertSame('Klinik başvuruları ekranını aç. Nasıl doğrulanacağı talebin yanında yazıyor; sonra onayla ya da reddet.', $jobs[2]->notes);
+        $this->assertStringContainsString('post=90', (string) $jobs[2]->url);
+    }
+
+    public function test_a_job_written_before_the_states_existed_is_closed_by_the_same_claim(): void
+    {
+        $claim = 'Çınaraltı Polikliniği · Dt. Deniz Örnek';
+        $this->send([$this->event('listing.claim', 77, $claim)])->assertOk();
+        $this->send([$this->event('listing.claim', 78, $claim.' (kendi e-postasını doğrulamadı)')])->assertOk();
+
+        $open = DB::table('reminders')->where('user_id', $this->admin->id)->whereNull('done_at')->pluck('title')->all();
+        $this->assertSame(['Sayfa talebini doğrula (panorama.com.tr): '.$claim.' (kendi e-postasını doğrulamadı)'], $open);
     }
 
     /** @return array<string, mixed> */

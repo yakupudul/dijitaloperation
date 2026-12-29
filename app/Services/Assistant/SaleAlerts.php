@@ -19,7 +19,9 @@ use Throwable;
  *
  * Sayfa talebi (yakup 2026-12-14, "page claim gelmiş ya neden söylemiyorsun bana?"): a directory site (hospika.com,
  * theme hospika) writes `listing.claim` when a clinic asks to manage its page. It rings like an application and puts
- * one job on Yapılacaklar (call the Ministry-list number, then approve or reject in wp-admin), because only he decides.
+ * one job on Yapılacaklar, because only he decides. How a claim is verified stands beside it on the site's own screen
+ * (Klinik başvuruları), never here: that rule is the site's and changes there. The site ends the title with how far the
+ * claim is (CLAIM_STATES) and writes a new event when that changes; the newer job then takes the older one's place.
  */
 final class SaleAlerts
 {
@@ -30,6 +32,9 @@ final class SaleAlerts
     public const string CLAIM = 'sale:claim:';
 
     public const array TYPES = ['commerce.order_paid', 'commerce.application', 'listing.claim'];
+
+    /** What the directory site puts behind a claim's title: ready to approve, code awaited, own e-mail not confirmed. */
+    private const array CLAIM_STATES = ['(onaya hazır)', '(kodunu bekle)', '(kendi e-postasını doğrulamadı)'];
 
     public function __construct(private readonly PushNotifier $push) {}
 
@@ -79,20 +84,28 @@ final class SaleAlerts
             'Deneme: Mevzuat denetimi · 3.000 ₺ · hesap.moximu.com', 'high', null);
     }
 
-    /** One open job per claim title on Yapılacaklar; the outbox may deliver the same event twice. */
+    /**
+     * One open job per claim on Yapılacaklar. The outbox may deliver the same event twice (nothing changes then), and a
+     * claim comes again when its state changes: the new job is opened and the older one of that claim is closed.
+     */
     private function claimJob(string $site, string $title, ?string $url): void
     {
         $user = Todos::operator();
         if ($user === null) {
             return;
         }
-        $head = 'Sayfa talebini doğrula ('.$site.'): '.($title !== '' ? str_replace(["\r", "\n"], ' ', $title) : 'yeni talep');
-        $open = Reminder::query()->where('user_id', $user->id)->where('kind', 'task')->whereNull('done_at')->where('title', QuickCapture::parse($head)['title'])->exists();
-        if ($open) {
+        $title = $title !== '' ? str_replace(["\r", "\n"], ' ', $title) : 'yeni talep';
+        $claim = trim(str_replace(self::CLAIM_STATES, '', $title));
+        $head = fn (string $title): string => 'Sayfa talebini doğrula ('.$site.'): '.$title;
+        $stored = fn (string $title): string => QuickCapture::parse($head($title))['title'];
+        $open = Reminder::query()->where('user_id', $user->id)->where('kind', 'task')->whereNull('done_at')
+            ->whereIn('title', array_map($stored, [$title, $claim, ...array_map(fn (string $state): string => $claim.' '.$state, self::CLAIM_STATES)]))->get();
+        if ($open->contains('title', $stored($title))) {
             return;
         }
         try {
-            app(QuickCapture::class)->capture($user, $head."\nBakanlık listesindeki numarayı ara, başvuranın tesisin sahibi ya da yetkilisi olduğunu teyit et; sonra sitenin yönetiminde Klinik başvuruları ekranından onayla ya da reddet.", $url);
+            app(QuickCapture::class)->capture($user, $head($title)."\nKlinik başvuruları ekranını aç. Nasıl doğrulanacağı talebin yanında yazıyor; sonra onayla ya da reddet.", $url);
+            $open->each(fn (Reminder $older) => app(ReminderService::class)->complete($older));
         } catch (Throwable $error) {
             report($error);
         }
