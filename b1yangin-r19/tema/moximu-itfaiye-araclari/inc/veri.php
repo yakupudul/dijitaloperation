@@ -115,7 +115,7 @@ function b1t_firma_ilk(): array
         'alan_en' => '12,000 m²', 'alan_tr' => '12.000 m²', 'katalog_en' => 699, 'katalog_tr' => 711,
         'linkedin' => 'https://www.linkedin.com/company/b1-fire-security-systems', 'instagram' => 'https://www.instagram.com/b1_yangin/',
         'youtube' => 'https://www.youtube.com/@b1yangin', 'x' => 'https://x.com/b1yangin',
-        'alici_iletisim' => 'info@b1fire.com', 'alici_kariyer' => 'info@b1fire.com', 'gonderen' => 'email@kralsoftware.com',
+        'alici_iletisim' => 'info@b1yangin.com', 'alici_kariyer' => 'info@b1yangin.com', 'gonderen' => 'email@kralsoftware.com',
         'paylas' => 761,
     ];
 }
