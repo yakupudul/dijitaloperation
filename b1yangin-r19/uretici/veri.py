@@ -93,6 +93,7 @@ for i,d in enumerate(('en','tr')):
       'y_ust':V['yok']['ust'],'y_baslik':V['yok']['baslik'],'y_metin':V['yok']['metin'],'y_gorsel':V['yok']['gorsel'],'y_d1':V['yok']['d1'],'y_d1l':V['yok']['d1l'],'y_d2':V['yok']['d2'],'y_d2l':V['yok']['d2l'],
       'ar_baslik':'Search results' if d=='en' else 'Arama sonuçları','ar_yok':'Nothing was found for this search.' if d=='en' else 'Bu aramaya uygun sonuç bulunamadı.','ar_ipucu':'Search on this site' if d=='en' else 'Sitede arayın','ar_dugme':'Search' if d=='en' else 'Ara',
       **FU[d]}
+    if d=='tr': o['ayar']['y_d1l']='/tr/ana-sayfa/'
     # tekrar eden listelerde katalog linki ayardan gelsin
     for x in o['ayar']['u_liste']:
         if '/wp-content/' in x['link']: x['link']='{katalog}'
