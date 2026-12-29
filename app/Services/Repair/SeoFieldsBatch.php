@@ -14,6 +14,7 @@ use App\Services\SeoTasks\SeoText;
 use App\Services\Site\DoorwayCheck;
 use App\Services\Site\SiteAi;
 use App\Services\Site\SiteEvidence;
+use App\Services\Site\SiteIdentity;
 use App\Services\Site\SiteScope;
 use App\Services\Website\Pages\MainContentExtractor;
 use App\Services\Website\PublicDiscovery\StoredHtmlReader;
@@ -98,11 +99,14 @@ final class SeoFieldsBatch
             return ['status' => 'ready', 'prepared' => 0, 'skipped' => 0];
         }
         $queries = $this->pageQueries($suggestions->map(fn (Suggestion $s): string => (string) $s->page->url)->all());
+        $forbidden = ForbiddenTerms::forBrand($brand, $site);
         $pack = $this->brandPack($brand, (string) $suggestions->first()->page->category);
+        $pack = ['name' => SiteIdentity::name($brand, $site), 'services' => $forbidden->allowed($pack['services']), 'areas' => $forbidden->allowed($pack['areas'])] + $pack
+            + array_filter(['house_rules' => SiteIdentity::for($site)->houseRules()]);
         $texts = $this->texts($site, $suggestions);
         $result = $this->ai->run(new SeoFieldsBatchAgent, [
             'brand' => $pack,
-            'forbidden' => ForbiddenTerms::forBrand($brand)->phrases(),
+            'forbidden' => $forbidden->phrases(),
             'pages' => $suggestions->map(fn (Suggestion $s): array => [
                 'id' => (int) $s->id, 'url' => (string) $s->page->url, 'language' => (string) ($s->page->language ?: 'tr'),
                 'category' => (string) ($s->page->category ?: 'diger'),
@@ -129,7 +133,6 @@ final class SeoFieldsBatch
             }
         }
         $compliance = BriefCompliance::forBrand($brand);
-        $forbidden = ForbiddenTerms::forBrand($brand);
         $answers = collect((array) ($result['data']['pages'] ?? []))->filter(fn ($p): bool => is_array($p) && is_int($p['id'] ?? null))->keyBy('id');
         $names = ['brand' => self::words($pack['name']), 'areas' => self::words(implode(' ', $pack['areas']))];
         $prepared = 0;

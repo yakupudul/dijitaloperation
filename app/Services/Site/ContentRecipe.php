@@ -42,7 +42,7 @@ final class ContentRecipe
         if ($result['status'] !== 'ready') {
             return ['status' => $result['status']];
         }
-        $recipe = $this->validated($result['data'], $pack, $subject->page(), ForbiddenTerms::forBrand($brand));
+        $recipe = $this->validated($result['data'], $pack, $subject->page(), ForbiddenTerms::forBrand($brand, $subject->site));
         if ($recipe === null) {
             return ['status' => 'invalid'];
         }
@@ -58,7 +58,7 @@ final class ContentRecipe
         $cluster = $subject->cluster;
         $page = $subject->page();
         $score = $subject->score();
-        $context = $this->memory->contextFor($brand, $page !== null ? [(int) $page->id] : [], [(int) $cluster->id]);
+        $context = $this->memory->contextFor($brand, $page !== null ? [(int) $page->id] : [], [(int) $cluster->id], $subject->site);
         $queries = DB::table('cluster_queries as cq')->join('queries as q', 'q.id', '=', 'cq.query_id')->where('cq.cluster_id', $cluster->id)
             ->where('q.hidden', false)->orderByDesc('q.impressions')->orderBy('q.id')->limit(25)->get(['q.id', 'q.text', 'q.impressions', 'q.is_suggested']);
         $idea = array_filter([
@@ -89,7 +89,7 @@ final class ContentRecipe
                 ->when($page !== null, fn ($q) => $q->whereKeyNot($page->id))->orderBy('path')->limit(80)->get(['url', 'title', 'category'])
                 ->map(fn (Page $p): array => ['url' => (string) $p->url, 'title' => (string) $p->title, 'category' => (string) $p->category])->all(),
             'sector_rules' => array_column(BriefCompliance::forBrand($brand)->forPrompt(), 'instruction'),
-            'forbidden' => ForbiddenTerms::forBrand($brand)->phrases(),
+            'forbidden' => ForbiddenTerms::forBrand($brand, $subject->site)->phrases(),
         ];
     }
 

@@ -18,6 +18,7 @@ use App\Services\Meta\MetaDesk;
 use App\Services\Queries\QueryNormalizer;
 use App\Services\Site\Analysis\SiteAnalysisReader;
 use App\Services\Site\ContentPlanner;
+use App\Services\Site\SiteIdentity;
 use App\Services\Site\SiteScope;
 use App\Support\SchemaState;
 use Carbon\CarbonImmutable;
@@ -139,11 +140,12 @@ final class BrandFacts
     }
 
     /**
-     * The card for an AI pack: each filled field's lines, the operator's text where locked.
+     * The card for an AI pack: each filled field's lines, the operator's text where locked. For a text of one website the
+     * lines that hold one of its never-words (SiteIdentity) stay out.
      *
      * @return array<string, list<string>>
      */
-    public function forPrompt(Brand $brand): array
+    public function forPrompt(Brand $brand, ?DigitalAsset $site = null): array
     {
         $out = [];
         foreach ($this->card($brand)['fields'] as $key => $field) {
@@ -153,7 +155,7 @@ final class BrandFacts
             }
         }
 
-        return $out;
+        return SiteIdentity::for($site)->never === [] ? $out : array_filter(array_map(ForbiddenTerms::forBrand($brand, $site)->allowed(...), $out));
     }
 
     /** The card as a markdown section of the brand file. */

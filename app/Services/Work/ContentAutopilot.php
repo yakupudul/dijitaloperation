@@ -26,6 +26,7 @@ use App\Services\Site\ContentMap;
 use App\Services\Site\ContentPlanner;
 use App\Services\Site\DailyBlog;
 use App\Services\Site\SiteAi;
+use App\Services\Site\SiteIdentity;
 use App\Services\Site\SiteOperations;
 use App\Services\Site\SiteScope;
 use App\Services\Site\SiteSuggestions;
@@ -761,6 +762,12 @@ final class ContentAutopilot
             return ['verdict' => 'wrong', 'reason' => mb_substr((string) $action['article_warnings'], 0, 200), 'at' => $at];
         }
         $article = (array) $action['article'];
+        // Site kimliği: a text written before the site got its never-words, or edited since, is read against them here.
+        $terms = ForbiddenTerms::forBrand($brand, $site);
+        $own = $terms->own(implode(' . ', array_map(fn (string $f): string => strip_tags(str_replace('<', ' <', (string) ($article[$f] ?? ''))), ['title', 'meta_title', 'meta_description', 'excerpt', 'html'])));
+        if ($own !== []) {
+            return ['verdict' => 'wrong', 'reason' => mb_substr('Bu sitede anılmayan söz geçiyor: «'.implode('», «', $own).'». O cümleleri bu sözler olmadan yeniden kur.', 0, 300), 'at' => $at];
+        }
         // Soru işareti (yakup 2026-11-18): an article written before the rule gets its question marks back here, by rule.
         $marked = QuestionMarks::article($article, isset($article['language']) ? (string) $article['language'] : ContentPlanner::articleLanguage($suggestion, $site));
         if ($marked !== $article) {
@@ -835,11 +842,12 @@ final class ContentAutopilot
                 return ['verdict' => 'wrong', 'reason' => ArticleCoverage::reason($coverage), 'at' => $at];
             }
         }
-        $facts = array_intersect_key(app(BrandFacts::class)->forPrompt($brand), array_flip(['experts', 'regions', 'questions', 'objections', 'praise']));
+        $facts = array_intersect_key(app(BrandFacts::class)->forPrompt($brand, $site), array_flip(['experts', 'regions', 'questions', 'objections', 'praise']));
         // Bilgi doğrulama (marka epikrizi): a phone, price, warranty, years or patient count the brand's record and the
         // article's own plan do not hold is invented; the article stays on the desk with the claim named.
         $claims = app(EpicrisisClaims::class)->unsupported($brand, implode(' ', [(string) ($article['title'] ?? ''), (string) ($article['meta_description'] ?? ''), (string) ($article['html'] ?? '')]),
-            [(string) $suggestion->title, (string) $suggestion->reason, (string) json_encode([$action['outline'] ?? [], $action['questions'] ?? [], $action['brief'] ?? [], $facts], JSON_UNESCAPED_UNICODE)]);
+            [(string) $suggestion->title, (string) $suggestion->reason, ...($siteRules = SiteIdentity::for($site)->houseRules()),
+                (string) json_encode([$action['outline'] ?? [], $action['questions'] ?? [], $action['brief'] ?? [], $facts], JSON_UNESCAPED_UNICODE)]);
         if ($claims !== []) {
             return ['verdict' => 'wrong', 'reason' => EpicrisisClaims::reason($claims), 'at' => $at];
         }
@@ -854,13 +862,14 @@ final class ContentAutopilot
         }
         $result = app(SiteAi::class)->run(new ContentReviewAgent, [
             'kind' => 'article',
-            'brand' => ['name' => $brand->name, 'sector' => $brand->sectorCategory?->name, 'services' => BrandPack::serviceNames($brand, 60), 'areas' => BrandPack::areaNames($brand, 30)],
-            'forbidden' => ForbiddenTerms::forBrand($brand)->phrases(),
+            'brand' => ['name' => SiteIdentity::name($brand, $site), 'sector' => $brand->sectorCategory?->name, 'services' => $terms->allowed(BrandPack::serviceNames($brand, 60)),
+                'areas' => $terms->allowed(BrandPack::areaNames($brand, 30))] + array_filter(['house_rules' => $siteRules]),
+            'forbidden' => $terms->phrases(),
             // What the system has already checked by rule, so the reader does not judge it again.
             'checked_by_system' => ['internal_links', 'length', 'forbidden_phrases', 'phones_prices_guarantees', 'language', 'question_marks'],
             'items' => $items,
             // The call is named by the text it reads: a corrected article never gets the verdict of its earlier text back.
-        ] + Epicrisis::input($brand, 'content'), 240, 'autopilot-review-'.$suggestion->id.'-'.substr(sha1((string) json_encode($items)), 0, 12).(isset($action['autopilot']['service_check']) ? '-s' : ''));
+        ] + Epicrisis::input($brand, 'content', $site), 240, 'autopilot-review-'.$suggestion->id.'-'.substr(sha1((string) json_encode($items)), 0, 12).(isset($action['autopilot']['service_check']) ? '-s' : ''));
         if ($result['status'] === 'queued') {
             return null;
         }

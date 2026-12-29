@@ -50,18 +50,20 @@ final class BrandMemoryService
 
     /**
      * Only what the AI needs for these pages / clusters: profile, the pages' summaries, related pages' summaries (same
-     * service or cluster target), last decisions on these targets, applicable standards.
+     * service or cluster target), last decisions on these targets, applicable standards. With a $site that speaks as a
+     * firm of its own (SiteIdentity) the brand is told the way that site may tell it, from its own pages only.
      *
      * @param  list<int>  $pageIds
      * @param  list<int>  $clusterIds
      * @return array{profile: array<string, mixed>, notes: array<string, mixed>, pages: list<array<string, mixed>>, related_pages: list<array<string, mixed>>, decisions: list<array<string, mixed>>, standards: list<array<string, mixed>>}
      */
-    public function contextFor(Brand $brand, array $pageIds, array $clusterIds): array
+    public function contextFor(Brand $brand, array $pageIds, array $clusterIds, ?DigitalAsset $site = null): array
     {
+        $identity = SiteIdentity::for($site);
         $profile = BrandMemory::query()->where('brand_id', $brand->id)->where('kind', 'profile')->where('ref_type', 'brand')->value('data');
         $profile = is_array($profile) ? $profile : $this->refreshProfile($brand);
         $notes = BrandMemory::query()->where('brand_id', $brand->id)->where('kind', 'profile')->where('ref_type', 'manual_notes')->value('data');
-        $siteIds = DigitalAsset::query()->where('brand_id', $brand->id)->where('type', 'website')->pluck('id');
+        $siteIds = $site === null || $identity->isEmpty() ? DigitalAsset::query()->where('brand_id', $brand->id)->where('type', 'website')->pluck('id') : collect([(int) $site->id]);
         $pageIds = Page::query()->whereIn('website_asset_id', $siteIds)->whereIn('id', $pageIds)->pluck('id')->map(fn ($id): int => (int) $id)->all();
 
         // Related: pages of the same services, and the target pages of the given clusters.
@@ -76,7 +78,7 @@ final class BrandMemoryService
             ->take(self::DECISION_LIMIT)->map(fn (BrandMemory $m): array => array_intersect_key((array) $m->data, array_flip(['type', 'title', 'decision', 'reason', 'page_id', 'cluster_id', 'at', 'applied_at', 'outcome'])))
             ->values()->all();
 
-        return [
+        $context = [
             'profile' => $profile,
             'notes' => is_array($notes) ? $notes : [],
             'pages' => $this->summaries($brand, $pageIds),
@@ -84,6 +86,8 @@ final class BrandMemoryService
             'decisions' => $decisions,
             'standards' => app(ScopedStandards::class)->forContext($brand, $pageIds),
         ];
+
+        return $site === null || $identity->isEmpty() ? $context : $identity->context($context, $brand, $site);
     }
 
     /**

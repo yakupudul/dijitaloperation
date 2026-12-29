@@ -147,6 +147,30 @@
             </div>
         </section>
 
+        {{-- Siteye özel anlatım: only for a brand with two or more websites --}}
+        @if ($sites->count() > 1)
+            <section data-section="site-identity">
+                <div class="section-head">
+                    <h2 class="section-title">Siteye özel anlatım</h2>
+                </div>
+                <p class="-mt-1 mb-3 text-[13px] text-gray-500">Bir site ayrı bir firma gibi konuşuyorsa doldur. Yazıcı ilk kutudaki satırlara uyar; ikinci kutudaki sözler o sitenin yazısına girmez, geçen metin siteye gönderilmez. Boş kalan site markanın adıyla ve bilgisiyle anlatılır.</p>
+                <div class="card divide-y divide-gray-200 dark:divide-gray-800">
+                    @foreach ($sites as $site)
+                        <div class="p-4" wire:key="site-identity-{{ $site->id }}">
+                            <h3 class="mb-2 text-sm font-medium text-gray-900 dark:text-white">{{ $site->domain ?: $site->name }}</h3>
+                            <div class="grid gap-3 md:grid-cols-2">
+                                <label class="block text-[13px] text-gray-500">Kendini nasıl anlatır (her satıra bir cümle)
+                                    <textarea wire:model="siteSay.{{ $site->id }}" rows="4" class="{{ $textarea }} mt-1 w-full"></textarea></label>
+                                <label class="block text-[13px] text-gray-500">Hiç geçmeyecek ad, yer ve sözler (her satıra bir tane)
+                                    <textarea wire:model="siteNever.{{ $site->id }}" rows="4" class="{{ $textarea }} mt-1 w-full"></textarea></label>
+                            </div>
+                            <button type="button" wire:click="saveSiteIdentity({{ $site->id }})" class="btn mt-2">Kaydet</button>
+                        </div>
+                    @endforeach
+                </div>
+            </section>
+        @endif
+
         {{-- Sorular ve yorumlar: Google reviews and the questions of assigned pages on the brand's WordPress sites --}}
         <section data-section="showcase">
             <div class="section-head">

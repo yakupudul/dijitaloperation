@@ -168,6 +168,8 @@ final class ContentMap
         $articles = Suggestion::query()->where('brand_id', $brand->id)->where('action_type', SiteSuggestionTypes::CONTENT)->where('cluster_id', $cluster->id)
             ->where('id', '!=', $suggestion->id)->whereIn('status', [Suggestion::APPROVED, Suggestion::APPLIED])->whereNotNull('action->article_write_id')
             ->orderBy('id')->get(['id', 'title', 'action'])
+            // The brand's other website is no internal link target.
+            ->filter(fn (Suggestion $s): bool => (int) data_get($s->action, 'site_id', $site->id) === (int) $site->id)
             ->map(fn (Suggestion $s): array => ['url' => (string) data_get($s->action, 'target_url', ''), 'title' => $s->title])
             ->filter(fn (array $a): bool => $a['url'] !== '');
 

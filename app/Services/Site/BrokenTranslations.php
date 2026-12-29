@@ -154,7 +154,7 @@ final class BrokenTranslations
             return ['status' => 'not_applicable', 'message' => 'Sayfanın ya da kaynağının metni WordPress\'ten okunamadı (Elementor sayfası olabilir).'];
         }
         $sitePages = Page::query()->where('website_asset_id', $site->id)->where('is_indexable', true)->where('language', $page->language)->orderBy('path')->limit(300)->get(['url', 'title']);
-        $terms = ForbiddenTerms::forBrand($brand);
+        $terms = ForbiddenTerms::forBrand($brand, $site);
         $result = $this->ai->run(new TranslationFixAgent, [
             'language' => (string) $page->language,
             'page' => ['url' => (string) $page->url, 'title' => $page->title, 'meta_description' => $page->meta_description, 'html' => mb_substr($current, 0, self::MAX_HTML)],

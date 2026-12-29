@@ -111,13 +111,13 @@ final class UrlAnalyzer
         $clusters = BrandClusterPage::query()->with('cluster.mainQuery')->where('brand_id', $brand->id)
             ->where(fn ($q) => $q->where('page_id', $page->id)->orWhereJsonContains('extra_page_ids', (int) $page->id))->orderBy('id')->get();
         $clusterIds = $clusters->pluck('cluster_id')->map(fn ($id): int => (int) $id)->all();
-        $context = $this->memory->contextFor($brand, [(int) $page->id], $clusterIds);
+        $context = $this->memory->contextFor($brand, [(int) $page->id], $clusterIds, $site);
         // Lazy summaries of the pages the pack refers to.
         $related = array_column($context['related_pages'], 'id');
         $summaries = 'ready';
         if (collect([...$context['pages'], ...$context['related_pages']])->contains(fn (array $p): bool => $p['summary'] === null)) {
             $summaries = $this->memory->summarize($brand, [(int) $page->id, ...$related])['status'];
-            $context = $this->memory->contextFor($brand, [(int) $page->id], $clusterIds);
+            $context = $this->memory->contextFor($brand, [(int) $page->id], $clusterIds, $site);
         }
         $gsc = $this->metrics->pageTotal($brand, $site, (string) $page->url);
         $queries = $gsc !== null ? $this->metrics->pageQueries($brand, (string) $page->url) : [];

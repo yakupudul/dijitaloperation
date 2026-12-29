@@ -312,7 +312,7 @@ final class ExternalWriteService
         if ($article === null && (blank($payload['html'] ?? null) || (int) ($payload['object_id'] ?? 0) < 1)) {
             throw ValidationException::withMessages(['write' => 'Bu öneride gönderilecek metin yok.']);
         }
-        $this->assertArticleCompliant($site->brand_id, $article ?? ArticleDraft::fromArray(['title' => (string) ($payload['title'] ?? 'Sayfa'), 'html' => (string) $payload['html'], 'reference' => (string) ($payload['reference'] ?? 'content')]));
+        $this->assertArticleCompliant($site, $article ?? ArticleDraft::fromArray(['title' => (string) ($payload['title'] ?? 'Sayfa'), 'html' => (string) $payload['html'], 'reference' => (string) ($payload['reference'] ?? 'content')]));
         $this->fixConnection($site);
 
         return $this->queue(ExternalWriteAction::query()->create([
@@ -338,7 +338,7 @@ final class ExternalWriteService
         $this->guard($user, ExternalWriteAction::CHANNEL_WORDPRESS);
         $this->guardBrandless($site);
         foreach ([$source, ...$translations] as $article) {
-            $this->assertArticleCompliant($site->brand_id, $article, $article->language !== null ? 'Metin ('.$article->language.')' : 'Metin');
+            $this->assertArticleCompliant($site, $article, $article->language !== null ? 'Metin ('.$article->language.')' : 'Metin');
         }
         try {
             $this->drafts->richConnection((int) $site->id);
@@ -406,10 +406,10 @@ final class ExternalWriteService
         ]));
     }
 
-    private function assertArticleCompliant(?int $brandId, ArticleDraft $article, string $what = 'Metin'): void
+    private function assertArticleCompliant(DigitalAsset $site, ArticleDraft $article, string $what = 'Metin'): void
     {
         try {
-            app(ContentComplianceGate::class)->assertCompliant($brandId !== null ? Brand::query()->find($brandId) : null, $article, $what);
+            app(ContentComplianceGate::class)->assertCompliant($site->brand_id !== null ? Brand::query()->find($site->brand_id) : null, $article, $what, $site);
         } catch (ValidationException $exception) {
             throw ValidationException::withMessages(['write' => (string) collect($exception->errors())->flatten()->first()]);
         }

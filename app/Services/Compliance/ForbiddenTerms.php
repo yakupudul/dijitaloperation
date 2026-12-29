@@ -4,8 +4,10 @@ namespace App\Services\Compliance;
 
 use App\Models\Brand;
 use App\Models\ComplianceRule;
+use App\Models\DigitalAsset;
 use App\Models\ServiceCategory;
 use App\Services\ExternalWrites\ContentComplianceGate;
+use App\Services\Site\SiteIdentity;
 use Illuminate\Support\Collection;
 
 /**
@@ -23,9 +25,10 @@ final class ForbiddenTerms
     /** @param  Collection<int, ComplianceRule>  $rules */
     private function __construct(private readonly Collection $rules) {}
 
-    public static function forBrand(?Brand $brand): self
+    /** With a site: the text is for that website, so its own never-words (SiteIdentity) block it too. */
+    public static function forBrand(?Brand $brand, ?DigitalAsset $site = null): self
     {
-        return new self($brand !== null ? self::forbiddenOnly(app(SectorPackRegistry::class)->rulesForBrand($brand)) : collect());
+        return new self($brand !== null ? self::forbiddenOnly(app(SectorPackRegistry::class)->rulesForBrand($brand, $site)) : collect());
     }
 
     public static function forSector(?int $sectorId): self
@@ -70,6 +73,27 @@ final class ForbiddenTerms
         return $text === '' || ! $capitalized ? $text : mb_strtoupper(mb_substr($text, 0, 1)).mb_substr($text, 1);
     }
 
+    /** @return list<string> the site's own never-words found in the text */
+    public function own(string $text): array
+    {
+        return self::found($text, $this->rules->filter(fn (ComplianceRule $r): bool => $r->origin === SiteIdentity::ORIGIN));
+    }
+
+    /**
+     * @param  list<string>  $lines
+     * @return list<string> the lines without one of the site's never-words
+     */
+    public function allowed(array $lines): array
+    {
+        return array_values(array_filter($lines, fn (string $line): bool => $this->own($line) === []));
+    }
+
+    /** A line the writer may copy: '' when it names what the site never says (a name cut out leaves half a sentence), else scrub(). */
+    public function line(string $text): string
+    {
+        return $this->own($text) !== [] ? '' : $this->scrub($text);
+    }
+
     /** @return list<string> phrases of "uyar" rules found in the text */
     public function warnings(string $text): array
     {
@@ -79,7 +103,15 @@ final class ForbiddenTerms
     /** @return list<string> */
     private function hits(string $text, bool $blocking): array
     {
-        $rules = $this->rules->filter(fn (ComplianceRule $r): bool => in_array($r->severity, ['high', 'medium'], true) === $blocking);
+        return self::found($text, $this->rules->filter(fn (ComplianceRule $r): bool => in_array($r->severity, ['high', 'medium'], true) === $blocking));
+    }
+
+    /**
+     * @param  Collection<int, ComplianceRule>  $rules
+     * @return list<string>
+     */
+    private static function found(string $text, Collection $rules): array
+    {
         if ($rules->isEmpty() || trim($text) === '') {
             return [];
         }

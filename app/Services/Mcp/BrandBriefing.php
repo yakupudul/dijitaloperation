@@ -10,6 +10,7 @@ use App\Models\BrandMemory;
 use App\Models\ClaudeNote;
 use App\Models\DigitalAsset;
 use App\Services\Brand\BrandDossier;
+use App\Services\Site\SiteIdentity;
 
 /**
  * What Claude reads about a brand over MCP, in two layers that never mix:
@@ -102,6 +103,8 @@ final class BrandBriefing
             'brand' => ['id' => $brand->id, 'name' => $brand->name],
             'facts' => ['source' => 'Marka dosyası: MoxDOP verisinden kurallarla derlenir, AI yorumu yok.', 'built_at' => $stored['built_at'] ?? null, 'sections' => $out],
             'epicrisis' => $epicrisis,
+            // Site kimliği: a website of the brand that speaks as a firm of its own; a text for it follows these lines.
+            'site_rules' => SiteIdentity::ofBrand($brand),
             'claude_notes' => ClaudeNote::query()->where('brand_id', $brand->id)->where('status', ClaudeNote::OPEN)->latest('id')->limit(self::NOTES)->get()
                 ->map(fn (ClaudeNote $note): array => $note->toTool())->all(),
         ];

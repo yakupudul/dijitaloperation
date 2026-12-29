@@ -76,7 +76,7 @@ final class ChangeApplier
         if ($main !== null && ! $sitePages->contains(fn (Page $p): bool => $p->url === $main->url)) {
             $sitePages->prepend($main);
         }
-        $context = $this->memory->contextFor($brand, [(int) $page->id], $suggestion->cluster_id !== null ? [(int) $suggestion->cluster_id] : []);
+        $context = $this->memory->contextFor($brand, [(int) $page->id], $suggestion->cluster_id !== null ? [(int) $suggestion->cluster_id] : [], $site);
         $result = $given !== null ? ['status' => 'ready', 'data' => $given, 'prompt_version_id' => null] : $this->ai->run(new ApplyChangeAgent, [
             'suggestion' => ['type' => $type, 'title' => $suggestion->title, 'reason' => $suggestion->reason, 'evidence' => $suggestion->evidence],
             'main_page' => $main !== null ? ['url' => $main->url, 'title' => $main->title, 'h1' => $main->h1, 'headings' => array_slice(array_values((array) $main->headings), 0, 30)] : null,
@@ -86,7 +86,7 @@ final class ChangeApplier
             'site_pages' => $sitePages->map(fn (Page $p): array => ['url' => (string) $p->url, 'title' => $p->title])->all(),
             'technical' => PageTechnical::of($page),
             'existing_schema' => self::existingSchema($page),
-            'forbidden' => ForbiddenTerms::forBrand($brand)->phrases(),
+            'forbidden' => ForbiddenTerms::forBrand($brand, $site)->phrases(),
             'brand' => $context['profile'], 'notes' => $context['notes'], 'standards' => $context['standards'], 'decisions' => $context['decisions'],
         ] + $this->clusterPack($suggestion, $brand), 300, 'apply-change-'.$suggestion->id);
         if ($result['status'] !== 'ready') {
@@ -102,7 +102,7 @@ final class ChangeApplier
         $violations = ContentComplianceGate::blocking($gate->violations($brand, ArticleDraft::fromArray([
             'title' => $proposal['new']['seo_title'] ?? ($page->title ?: 'Sayfa'), 'html' => $proposal['new']['html'] ?? '<p>'.e((string) ($proposal['new']['meta_description'] ?? $page->title ?? 'Sayfa')).'</p>',
             'reference' => 'suggestion-'.$suggestion->id, 'meta_title' => (string) ($proposal['new']['seo_title'] ?? ''), 'meta_description' => (string) ($proposal['new']['meta_description'] ?? ''),
-        ])));
+        ]), $site));
         $action = (array) $suggestion->action;
         if ($violations === [] && isset($proposal['new']['html']) && $suggestion->cluster_id !== null) {
             // Kopya kontrolü: only what the AI added is compared with other brands' pages of the cluster.

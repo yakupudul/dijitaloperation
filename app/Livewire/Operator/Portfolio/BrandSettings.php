@@ -33,6 +33,7 @@ use App\Services\Portfolio\BrandServiceExtractor;
 use App\Services\Portfolio\UnassignedWebsites;
 use App\Services\Site\Showcase\SiteQuestions;
 use App\Services\Site\Showcase\SiteShowcase;
+use App\Services\Site\SiteIdentity;
 use App\Support\Ai\AiRouteKeys;
 use App\Support\AssetIntent;
 use App\Support\Integrations\ProviderRegistry;
@@ -48,7 +49,8 @@ use Throwable;
 /**
  * Marka › Ayarlar › Marka bilgileri (`part` = info): sector (the brand's one sector; assets inherit it), service areas
  * (one list, "fiziksel şube"), services — the one place they are edited: ★ = ana (`priority = main`), add, remove, the
- * hub page each is mapped to, "Sayfalardan hizmet çıkar" and its proposals — the brand's forbidden phrases and
+ * hub page each is mapped to, "Sayfalardan hizmet çıkar" and its proposals — the brand's forbidden phrases, what holds
+ * for one of its websites only ("Siteye özel anlatım", with two or more sites) and
  * "Sitede yorum ve soru göster" (Sorular ve yorumlar: Google reviews and page questions on the brand's WordPress sites).
  * Dijital varlıklar (`part` = assets): the brand's assets with bind / unbind / move through the ownership guard and the
  * transfer service. Goals and constraints are edited once, in İş bağlamı (BrandShow).
@@ -83,6 +85,12 @@ final class BrandSettings extends Component
     /** Markaya özel yasaklı ifadeler, one per line (only this brand's content). */
     public string $forbidden = '';
 
+    /** @var array<int|string, string> website id => how this site presents itself, one line each (SiteIdentity) */
+    public array $siteSay = [];
+
+    /** @var array<int|string, string> website id => what its texts never hold, one per line */
+    public array $siteNever = [];
+
     /** @var array<int|string, string> proposal id => edited name */
     public array $proposalNames = [];
 
@@ -106,6 +114,10 @@ final class BrandSettings extends Component
         $this->part = $part === 'assets' ? 'assets' : 'info';
         $this->sectorId = $brand->sector_id !== null ? (string) $brand->sector_id : '';
         $this->forbidden = implode("\n", ForbiddenTermsLibrary::brandPhrases($brand));
+        foreach (SiteIdentity::ofBrand($brand) as $row) {
+            $this->siteSay[$row['site_id']] = implode("\n", $row['say']);
+            $this->siteNever[$row['site_id']] = implode("\n", $row['never']);
+        }
     }
 
     public function saveSector(): void
@@ -256,6 +268,18 @@ final class BrandSettings extends Component
         $this->message = 'Markaya özel yasaklı ifadeler kaydedildi.';
     }
 
+    /** Siteye özel anlatım: one website's own lines and never-words; both empty = the site speaks for the brand. */
+    public function saveSiteIdentity(int $siteId): void
+    {
+        $this->actor();
+        $site = $this->brand()->digitalAssets()->where('type', 'website')->findOrFail($siteId);
+        $this->validate(['siteSay.'.$siteId => ['nullable', 'string', 'max:10000'], 'siteNever.'.$siteId => ['nullable', 'string', 'max:10000']]);
+        $new = SiteIdentity::write($site, preg_split('/\R/u', $this->siteSay[$siteId] ?? '') ?: [], preg_split('/\R/u', $this->siteNever[$siteId] ?? '') ?: []);
+        $this->siteSay[$siteId] = implode("\n", $new->say);
+        $this->siteNever[$siteId] = implode("\n", $new->never);
+        $this->message = 'Siteye özel anlatım kaydedildi: '.($site->domain ?: $site->name).'.';
+    }
+
     /** Sorular ve yorumlar on / off: every paired site gets it (or loses it) on the next write. */
     public function toggleShowcase(SiteShowcase $showcase): void
     {
@@ -378,6 +402,7 @@ final class BrandSettings extends Component
             'offeringPages' => BrandWorkspaceReadService::offeringPages($offerings->map(fn (BrandOffering $o): int => (int) $o->id)->all()),
             'proposals' => $proposals,
             'assets' => $assets,
+            'sites' => $brand->digitalAssets()->where('type', 'website')->orderBy('id')->get(),
             'bindings' => $bindings,
             'bindOptions' => $isAdmin ? collect($candidates->forBrand($brand))->mapWithKeys(fn (array $c): array => ['r:'.$c['resource_id'] => $c['type_label'].' · '.$c['name']])
                 ->merge($websites->list()->mapWithKeys(fn (DigitalAsset $s): array => ['w:'.$s->id => 'Web sitesi · '.$s->domain]))->all() : [],

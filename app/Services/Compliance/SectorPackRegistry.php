@@ -4,8 +4,10 @@ namespace App\Services\Compliance;
 
 use App\Models\Brand;
 use App\Models\ComplianceRule;
+use App\Models\DigitalAsset;
 use App\Services\BrandSetup\BrandSetupMatcher;
 use App\Services\SeoTasks\SeoText;
+use App\Services\Site\SiteIdentity;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -91,11 +93,12 @@ final class SectorPackRegistry
     }
 
     /**
-     * Active rules for the brand: its enabled sector packs, its sectors' own rules and its brand-only rules.
+     * Active rules for the brand: its enabled sector packs, its sectors' own rules and its brand-only rules. For a text of
+     * one website also that site's never-words (SiteIdentity), first, so the AI's phrase list never cuts them off.
      *
      * @return Collection<int, ComplianceRule>
      */
-    public function rulesForBrand(Brand $brand): Collection
+    public function rulesForBrand(Brand $brand, ?DigitalAsset $site = null): Collection
     {
         $packIds = array_map(fn (SectorPack $pack): string => $pack->id(), $this->forBrand($brand));
         if ($packIds !== []) {
@@ -104,7 +107,7 @@ final class SectorPackRegistry
         $scopes = [...$packIds, ...array_map(fn (string $code): string => self::SECTOR_PREFIX.$code, $brand->sectorCodes()), self::BRAND_PREFIX.$brand->id];
         $marks = null;
 
-        return ComplianceRule::query()->whereIn('pack_id', $scopes)->where('active', true)->orderBy('id')->get()
+        $rules = ComplianceRule::query()->whereIn('pack_id', $scopes)->where('active', true)->orderBy('id')->get()
             ->each(function (ComplianceRule $rule) use ($brand, &$marks): void {
                 if (! self::hasBrandToken($rule)) {
                     return;
@@ -115,6 +118,9 @@ final class SectorPackRegistry
                         ? array_map(fn (string $mark): string => str_replace(self::BRAND_TOKEN, $mark, (string) $pattern), $marks)
                         : [(string) $pattern])->all()));
             });
+        $own = SiteIdentity::for($site)->rules();
+
+        return $own === [] ? $rules : collect($own)->concat($rules);
     }
 
     public static function hasBrandToken(ComplianceRule $rule): bool

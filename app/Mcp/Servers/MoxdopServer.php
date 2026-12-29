@@ -73,6 +73,8 @@ MoxDOP is Moximu's internal agency operations app: one operator runs search, map
 ## Where things are true
 - `get-brand` → `facts`: the brand file MoxDOP builds by rules from its own data (no AI). Treat it as the truth.
 - The operator's decisions and notes (inside the file) win over anything you think.
+- `get-brand` → `site_rules`: websites of the brand that speak as a firm of their own: how each presents itself (`say`) and
+  the words its texts never hold (`never`). They win over the brand's facts in every text for that site.
 - `get-brand` → `epicrisis`: the brand's epikriz, the record every AI step in MoxDOP reads (facts with source and
   confidence, the synthesis, lessons) and `open_questions` MoxDOP still has for the operator. When the operator tells
   you a fact about a brand (a phone, warranty, price, expert, what sets it apart) or answers one of those questions,

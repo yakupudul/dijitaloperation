@@ -4,6 +4,7 @@ namespace App\Services\Compliance;
 
 use App\Models\ComplianceRule;
 use App\Services\SeoTasks\SeoText;
+use App\Services\Site\SiteIdentity;
 use Illuminate\Support\Collection;
 
 /**
@@ -46,7 +47,9 @@ final class ComplianceChecker
                 }
                 $needle = SeoText::fold($pattern);
                 // Exact folded phrase, or the same phrase with Turkish suffixes (garantili, indirimli, liderimiz).
-                if ($needle !== '' && (str_contains($folded, ' '.$needle.' ') || SeoText::matchesPhrase($text, $pattern))) {
+                // A site's never-word is mostly a name: any word that starts with it counts ("mağazamızda", "ornekfirma.com").
+                if ($needle !== '' && (str_contains($folded, ' '.$needle.' ') || SeoText::matchesPhrase($text, $pattern)
+                    || ($rule->origin === SiteIdentity::ORIGIN && strlen($needle) >= 4 && str_contains($folded, ' '.$needle)))) {
                     $found = $pattern;
                     break;
                 }

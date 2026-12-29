@@ -5,8 +5,10 @@ namespace App\Services\Epicrisis;
 use App\Models\Brand;
 use App\Models\BrandEpicrisis;
 use App\Models\BrandEpicrisisItem;
+use App\Models\DigitalAsset;
 use App\Models\User;
 use App\Services\Compliance\ForbiddenTerms;
+use App\Services\Site\SiteIdentity;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -169,9 +171,10 @@ final class Epicrisis
      * The slice of the record one AI work reads. Null brand or an empty record → null (the AI input stays as it was).
      *
      * @param  ?string  $slice  content | ads | gbp | reply | meta; null = everything
+     * @param  ?DigitalAsset  $site  the website the text is for: lines with one of its never-words (SiteIdentity) stay out
      * @return array{brand: string, positioning: ?string, facts: list<string>, insights: list<string>, evidence: list<string>, lessons: list<string>, unknown: list<string>}|null
      */
-    public function forPrompt(?Brand $brand, ?string $slice = null, bool $track = true): ?array
+    public function forPrompt(?Brand $brand, ?string $slice = null, bool $track = true, ?DigitalAsset $site = null): ?array
     {
         if ($brand === null) {
             return null;
@@ -184,7 +187,8 @@ final class Epicrisis
         // The writers copy what they read: a line in the business's own words that holds a forbidden phrase of its sector
         // ("garanti" in health) cannot be written anyway, so it is left out rather than cut into another meaning
         // ("söyleme" lines and lessons name what not to say, so they keep theirs).
-        $terms = ForbiddenTerms::forBrand($brand);
+        $terms = ForbiddenTerms::forBrand($brand, $site);
+        $items = $items->filter(fn (BrandEpicrisisItem $i): bool => $terms->own($i->line().' '.data_get($i->detail, 'answer')) === []);
         $usable = fn (BrandEpicrisisItem $i): bool => $i->field === 'dont_say' || $terms->blocking($i->line().' '.data_get($i->detail, 'answer')) === [];
         $in = fn (string $group, string $key): bool => $slice === null || in_array($slice, (array) config('moxdop-epicrisis.'.$group.'.'.$key.'.slices', self::SLICES), true);
         $order = array_flip(array_keys((array) config('moxdop-epicrisis.fields')));
@@ -209,7 +213,7 @@ final class Epicrisis
         }
 
         return [
-            'brand' => (string) $brand->name,
+            'brand' => SiteIdentity::name($brand, $site),
             'positioning' => $positioning?->value,
             'facts' => $facts->map(fn (BrandEpicrisisItem $i): string => $i->line().' ('.mb_strtolower(BrandEpicrisisItem::CONFIDENCE_LABELS[$i->confidence] ?? $i->confidence).')')->all(),
             'insights' => $insights->map(fn (BrandEpicrisisItem $i): string => $i->line().(data_get($i->detail, 'answer') ? ' → Cevap: '.data_get($i->detail, 'answer') : ''))->all(),
@@ -220,9 +224,9 @@ final class Epicrisis
     }
 
     /** forPrompt() for an AI input: [] when the brand has no record, so `+` leaves the input as it was. @return array<string, mixed> */
-    public static function input(?Brand $brand, string $slice): array
+    public static function input(?Brand $brand, string $slice, ?DigitalAsset $site = null): array
     {
-        $pack = $brand !== null ? app(self::class)->forPrompt($brand, $slice) : null;
+        $pack = $brand !== null ? app(self::class)->forPrompt($brand, $slice, site: $site) : null;
 
         return $pack !== null ? ['brand_epicrisis' => $pack] : [];
     }

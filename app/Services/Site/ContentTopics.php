@@ -168,12 +168,13 @@ final class ContentTopics
         $pages = $this->pages($site, $main);
         $queries = $this->queries($rows->pluck('cluster_id')->map(fn ($id): int => (int) $id)->all());
         $abroad = self::servesAbroad($site);
-        $areas = SiteScope::areas($brand)->map(fn ($a): string => trim((string) ($a->district_name ?: $a->city_name ?: $a->name)))->filter()->unique()->take(12)->values()->all();
-        $facts = array_intersect_key(app(BrandFacts::class)->forPrompt($brand), array_flip(['questions', 'objections', 'praise', 'regions', 'seasonality']));
+        $terms = ForbiddenTerms::forBrand($brand, $site);
+        $areas = $terms->allowed(SiteScope::areas($brand)->map(fn ($a): string => trim((string) ($a->district_name ?: $a->city_name ?: $a->name)))->filter()->unique()->take(12)->values()->all());
+        $facts = array_intersect_key(app(BrandFacts::class)->forPrompt($brand, $site), array_flip(['questions', 'objections', 'praise', 'regions', 'seasonality']));
         $service = MetaDesk::serviceNames([$serviceId])[$serviceId] ?? '';
         $existing = ContentTopic::query()->where('website_asset_id', $site->id)->where('service_id', $serviceId)->get();
         $result = $this->ai->run(new TopicMapAgent, [
-            'brand' => $this->memory->contextFor($brand, [], [])['profile'],
+            'brand' => $this->memory->contextFor($brand, [], [], $site)['profile'],
             'service' => $service,
             'language' => $main,
             'month' => (int) now('Europe/Istanbul')->month,
@@ -187,8 +188,8 @@ final class ContentTopics
             ], fn (mixed $v): bool => $v !== null && $v !== []))->values()->all(),
             'site_pages' => $pages->map(fn (Page $p): array => ['url' => (string) $p->url, 'title' => (string) ($p->title ?: $p->h1)])->values()->all(),
             'kept_topics' => $existing->filter(fn (ContentTopic $t): bool => $t->status !== 'open')->map(fn (ContentTopic $t): array => ['type' => $t->type, 'question' => $t->question])->values()->all(),
-            'forbidden' => ForbiddenTerms::forBrand($brand)->phrases(),
-        ] + Epicrisis::input($brand, 'content'), 300, 'topic-map-'.$site->id.'-'.$serviceId.'-'.now()->format('Y').'q'.now()->quarter);
+            'forbidden' => $terms->phrases(),
+        ] + Epicrisis::input($brand, 'content', $site), 300, 'topic-map-'.$site->id.'-'.$serviceId.'-'.now()->format('Y').'q'.now()->quarter);
         if ($result['status'] !== 'ready') {
             return ['status' => $result['status']];
         }
@@ -218,7 +219,7 @@ final class ContentTopics
                 $demandOf[SeoText::fold($q['text'])] = ['demand' => $q['demand'], 'cluster_id' => (int) $clusterId];
             }
         }
-        $terms = ForbiddenTerms::forBrand($brand);
+        $terms = ForbiddenTerms::forBrand($brand, $site);
         $fresh = [];
         $pillars = 0;
         foreach ($items as $item) {
@@ -226,8 +227,8 @@ final class ContentTopics
                 continue;
             }
             $type = (string) ($item['type'] ?? '');
-            $question = trim($terms->scrub((string) ($item['question'] ?? '')));
-            $title = trim($terms->scrub((string) ($item['title'] ?? '')));
+            $question = trim($terms->line((string) ($item['question'] ?? '')));
+            $title = trim($terms->line((string) ($item['title'] ?? '')));
             if (! in_array($type, ContentTopic::TYPES, true) || mb_strlen($question) < 4 || mb_strlen($title) < 5 || ContentPlanner::styleProblem($title) !== null
                 || ($type === 'abroad' && ! $abroad) || ($type === 'local' && ! $local) || ($type === 'pillar' && $pillars >= 1)) {
                 continue;

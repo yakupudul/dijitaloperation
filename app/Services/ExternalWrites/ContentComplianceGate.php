@@ -4,6 +4,7 @@ namespace App\Services\ExternalWrites;
 
 use App\Models\Brand;
 use App\Models\ComplianceRule;
+use App\Models\DigitalAsset;
 use App\Services\Compliance\ComplianceAuditor;
 use App\Services\Compliance\ComplianceChecker;
 use App\Services\Compliance\ComplianceRuleKinds;
@@ -36,14 +37,15 @@ final class ContentComplianceGate
     ) {}
 
     /**
+     * @param  ?DigitalAsset  $site  the website the article is for: its own never-words (SiteIdentity) block it too
      * @return list<array{field: string, field_label: string, rule_key: string, label: string, matched: string, excerpt: string, message: string, severity: string, blocking: bool}>
      */
-    public function violations(?Brand $brand, ArticleDraft $article): array
+    public function violations(?Brand $brand, ArticleDraft $article, ?DigitalAsset $site = null): array
     {
         if ($brand === null) {
             return [];
         }
-        $rules = $this->packs->rulesForBrand($brand);
+        $rules = $this->packs->rulesForBrand($brand, $site);
         if ($rules->isEmpty()) {
             return [];
         }
@@ -107,9 +109,9 @@ final class ContentComplianceGate
     }
 
     /** Refuses delivery while blocking violations remain (message in Turkish, with the offending phrases). */
-    public function assertCompliant(?Brand $brand, ArticleDraft $article, string $what = 'Metin'): void
+    public function assertCompliant(?Brand $brand, ArticleDraft $article, string $what = 'Metin', ?DigitalAsset $site = null): void
     {
-        $blocking = self::blocking($this->violations($brand, $article));
+        $blocking = self::blocking($this->violations($brand, $article, $site));
         if ($blocking !== []) {
             throw ValidationException::withMessages(['compliance' => $what.' sektör uyum kurallarına takılıyor: '.self::summary($blocking).'. "Yeniden yaz (uyumlu)" ile yeniden yazdır ya da metni düzenle.']);
         }

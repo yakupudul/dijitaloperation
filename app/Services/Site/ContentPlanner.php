@@ -415,6 +415,9 @@ final class ContentPlanner
         } else {
             $candidates = $this->candidates($brand, $site, $only, $previous, $sitePages, $main);
         }
+        // A search for something this website never names (SiteIdentity: a place it does not serve) is no subject for it.
+        $terms = ForbiddenTerms::forBrand($brand, $site);
+        $candidates = array_values(array_filter($candidates, fn (array $c): bool => $terms->own((string) $c['query']) === []));
         // A page a candidate strengthens is a page of the site even past the first pages by path (an update must find it).
         $sitePages = $sitePages->merge(collect($candidates)->pluck('page')->filter())->unique('id')->values();
         if ($candidates === []) {
@@ -436,7 +439,7 @@ final class ContentPlanner
         $status = 'ready';
         $message = null;
         for ($round = 0; $round < 2 && $pending !== [] && $added < $capacity; $round++) {
-            $result = $this->ai->run(new WeeklyContentAgent, $this->pack($brand, $pending, $notes, $previous, $sitePages, $main), 240, $only === null ? 'weekly'.($round > 0 ? '-again' : '') : null);
+            $result = $this->ai->run(new WeeklyContentAgent, $this->pack($brand, $site, $pending, $notes, $previous, $sitePages, $main), 240, $only === null ? 'weekly'.($round > 0 ? '-again' : '') : null);
             if ($result['status'] !== 'ready') {
                 $status = $result['status'];
                 $message = $result['message'] ?? null;
@@ -939,15 +942,15 @@ final class ContentPlanner
      * @param  Collection<int, Page>  $sitePages
      * @return array<string, mixed>
      */
-    private function pack(Brand $brand, array $candidates, array $notes, Collection $previous, Collection $sitePages, string $main): array
+    private function pack(Brand $brand, DigitalAsset $site, array $candidates, array $notes, Collection $previous, Collection $sitePages, string $main): array
     {
         $clusterIds = collect($candidates)->map(fn (array $c): ?int => $c['row']?->cluster_id !== null ? (int) $c['row']->cluster_id : null)->filter()->unique()->values()->all();
 
         return [
-            'brand' => $this->memory->contextFor($brand, [], $clusterIds)['profile'],
+            'brand' => $this->memory->contextFor($brand, [], $clusterIds, $site)['profile'],
             'language' => $main,
             'month' => self::MONTHS[(int) now()->month].' '.now()->year,
-            'brand_facts' => array_intersect_key(app(BrandFacts::class)->forPrompt($brand), array_flip(['questions', 'objections', 'praise', 'experts', 'seasonality', 'voice'])),
+            'brand_facts' => array_intersect_key(app(BrandFacts::class)->forPrompt($brand, $site), array_flip(['questions', 'objections', 'praise', 'experts', 'seasonality', 'voice'])),
             'candidates' => array_map(function (array $c) use ($brand, $notes): array {
                 $row = $c['row'];
 
@@ -965,7 +968,7 @@ final class ContentPlanner
             'previous_titles' => $previous->take(150)->pluck('title')->values()->all(),
             'site_pages' => $sitePages->map(fn (Page $p): array => ['url' => (string) $p->url, 'title' => $p->title, 'category' => $p->category])->values()->all(),
         ] + array_filter(['house_rules' => DailyBlog::houseRules($brand), 'reader_questions' => DailyBlog::on($brand) ? DailyBlog::readerQuestions($brand) : []])
-            + Epicrisis::input($brand, 'content');
+            + Epicrisis::input($brand, 'content', $site);
     }
 
     /**
@@ -1183,7 +1186,7 @@ final class ContentPlanner
         $clusterNames = Cluster::query()->where('sector_id', $brand->sector_id)->whereIn('service_id', $services->keys())->orderBy('id')->limit(200)->pluck('name')->all();
         $sitePages = $this->sitePages($site);
         $result = $this->ai->run(new ContentDiscoveryAgent, [
-            'brand' => $this->memory->contextFor($brand, [], [])['profile'],
+            'brand' => $this->memory->contextFor($brand, [], [], $site)['profile'],
             'services' => $services->map(fn (string $name, int $id): array => ['id' => $id, 'name' => $name])->values()->all(),
             'existing_clusters' => $clusterNames,
             'queries' => $queries->map(fn (object $q): array => ['id' => (int) $q->id, 'text' => (string) $q->text, 'impressions_28d' => (int) $q->impressions_28d, 'clicks_28d' => (int) $q->clicks_28d])->all(),
@@ -1336,7 +1339,7 @@ final class ContentPlanner
             'action_type' => SiteSuggestionTypes::CONTENT, 'target_type' => 'site', 'target_id' => $site->id, 'page_id' => null, 'cluster_id' => $subject->cluster->id,
             'status' => Suggestion::OPEN, 'first_seen_at' => now(), 'last_seen_at' => now(),
             'action' => ['site_id' => (int) $site->id, 'kind' => 'new', 'page_type' => $pageType,
-                'target_url' => $pattern->targetUrl(SiteScope::origin($site), self::URL_TYPES[$pageType], SeoText::slugify(ForbiddenTerms::forBrand($brand)->scrub($title)), (string) ($subject->cluster->service?->primaryName?->raw_label ?? '')),
+                'target_url' => $pattern->targetUrl(SiteScope::origin($site), self::URL_TYPES[$pageType], SeoText::slugify(ForbiddenTerms::forBrand($brand, $site)->scrub($title)), (string) ($subject->cluster->service?->primaryName?->raw_label ?? '')),
                 'outline' => array_slice($outline, 0, 12), 'questions' => array_slice(ClusterAudit::aiQuestions($subject->cluster, $brand), 0, 10), 'out_of_cluster' => false, 'week' => now()->format('o-\WW')],
         ]);
         $suggestion->forceFill(['action' => array_merge((array) $suggestion->action, array_filter([
@@ -1368,17 +1371,21 @@ final class ContentPlanner
         }
         $sitePages = $this->sitePages($site);
         $cluster = $suggestion->cluster_id !== null ? Cluster::query()->with(['mainQuery', 'clusterQueries.searchQuery'])->find($suggestion->cluster_id) : null;
-        $context = $this->memory->contextFor($brand, $suggestion->page_id !== null ? [(int) $suggestion->page_id] : [], $cluster !== null ? [(int) $cluster->id] : []);
+        $context = $this->memory->contextFor($brand, $suggestion->page_id !== null ? [(int) $suggestion->page_id] : [], $cluster !== null ? [(int) $cluster->id] : [], $site);
         $sourceLanguage = self::articleLanguage($suggestion, $site);
         $language = $language !== null && in_array($language, self::siteLanguages($site), true) ? $language : $sourceLanguage;
         $translation = $language !== $sourceLanguage && is_array($action['article'] ?? null);
         if ($translation) {
             return $this->translate($suggestion, $site, $brand, $cluster, $sitePages, $language);
         }
-        $terms = ForbiddenTerms::forBrand($brand);
+        $terms = ForbiddenTerms::forBrand($brand, $site);
+        // Site kimliği: an idea about something this website never names (a place it does not serve) is not written for it.
+        if (($action['kind'] ?? null) !== 'update' && ($own = $terms->own($suggestion->title.' . '.($action['query'] ?? ''))) !== []) {
+            return $this->closeIdea($suggestion, 'Bu sitenin konusu değil: ', 'Bu sitede anılmayan söz geçiyor: «'.implode('», «', $own).'».');
+        }
         // Every input the writer copies loses its forbidden phrases first ("En iyi … seçerken" → "… seçerken"); repeated lines go once.
-        $scrub = fn (array $lines): array => array_values(array_unique(array_filter(array_map(fn ($line): string => $terms->scrub((string) $line), $lines), fn (string $l): bool => $l !== '')));
-        $text = fn (mixed $value): ?string => ($clean = $terms->scrub(trim((string) $value))) !== '' ? $clean : null;
+        $scrub = fn (array $lines): array => array_values(array_unique(array_filter(array_map(fn ($line): string => $terms->line((string) $line), $lines), fn (string $l): bool => $l !== '')));
+        $text = fn (mixed $value): ?string => ($clean = $terms->line(trim((string) $value))) !== '' ? $clean : null;
         // What only this business can say (experts, branches, what its patients ask, praise and complaints): the writer must use some of it.
         $scrubFacts = fn (array $facts): array => array_filter(array_map(fn (array $lines): array => array_slice($scrub($lines), 0, 12),
             array_intersect_key($facts, array_flip(['experts', 'regions', 'questions', 'objections', 'praise']))));
@@ -1407,19 +1414,19 @@ final class ContentPlanner
                 'queries' => $scrub($cluster->clusterQueries->filter(fn (ClusterQuery $q): bool => $q->searchQuery !== null && ! $q->searchQuery->hidden)
                     ->sortByDesc(fn (ClusterQuery $q): int => (int) $q->searchQuery->impressions)->map(fn (ClusterQuery $q): string => (string) $q->searchQuery->text)->take(30)->all()),
                 // Questions already in the plan are not sent twice.
-                'ai_questions' => array_values(array_diff($scrub(ClusterAudit::aiQuestions($cluster, $brand)), $questions)), 'service_areas' => ClusterAudit::serviceAreas($cluster, $brand) ?: null,
+                'ai_questions' => array_values(array_diff($scrub(ClusterAudit::aiQuestions($cluster, $brand)), $questions)), 'service_areas' => $terms->allowed(ClusterAudit::serviceAreas($cluster, $brand)) ?: null,
                 'benchmarks' => $benchmarks ?: null, 'map' => $map ?: null],
                 fn (mixed $v): bool => $v !== null && $v !== []) : null,
-            'brand' => $context['profile'], 'brand_facts' => $scrubFacts(app(BrandFacts::class)->forPrompt($brand)) ?: null,
+            'brand' => $context['profile'], 'brand_facts' => $scrubFacts(app(BrandFacts::class)->forPrompt($brand, $site)) ?: null,
             'notes' => $context['notes'], 'standards' => $context['standards'], 'related_pages' => [...$context['pages'], ...$context['related_pages']],
             'language' => $language,
             'site_pages' => $sitePages->map(fn (Page $p): array => ['url' => (string) $p->url, 'title' => $p->title])->values()->all(),
             'forbidden' => $terms->phrases(),
-        ] + array_filter(['house_rules' => DailyBlog::houseRules($brand), 'books' => WriterBooks::for($brand)]) + Epicrisis::input($brand, 'content');
+        ] + array_filter(['house_rules' => DailyBlog::houseRules($brand), 'books' => WriterBooks::for($brand)]) + Epicrisis::input($brand, 'content', $site);
         $evidence = new SiteEvidence($sitePages->pluck('url')->map(fn ($u): string => (string) $u)->all());
         // The numbers of the plan and the cluster (title, questions, queries: "20'lik diş") are the writer's own data, and
-        // so are the facts of the brand's epikriz ("10 yıl garanti").
-        $evidence->addNumbersFrom(['plan' => $input['plan'], 'cluster' => $input['cluster'] ?? [], 'epicrisis' => data_get($input, 'brand_epicrisis.facts', [])]);
+        // so are the facts of the brand's epikriz ("10 yıl garanti") and the site's own lines (SiteIdentity).
+        $evidence->addNumbersFrom(['plan' => $input['plan'], 'cluster' => $input['cluster'] ?? [], 'epicrisis' => data_get($input, 'brand_epicrisis.facts', []), 'site' => $context['profile']['house_rules'] ?? []]);
         foreach ($context['pages'] as $page) {
             $evidence->addNumbersFrom(['s' => $page['summary'], 'f' => $page['facts']]);
         }
@@ -1435,16 +1442,8 @@ final class ContentPlanner
             }
             if (is_array($brief) && isset($brief['not_offered'])) {
                 // The search asks for something the business does not do ("damat dolgusu" at a clinic that only does
-                // face filler, 2026-11-30): the idea closes, nothing is written and its topic is not planned again.
-                $rest = (array) $suggestion->action;
-                unset($rest['autopilot']);
-                $suggestion->forceFill(['status' => Suggestion::DISMISSED, 'resolved_at' => now(), 'operator_note' => mb_substr('Marka bu hizmeti vermiyor: '.$brief['not_offered'], 0, 240),
-                    'action' => $rest + ['not_offered' => ['reason' => $brief['not_offered'], 'at' => now()->toIso8601String()]]])->save();
-                if (($topicId = (int) data_get($rest, 'topic_id')) > 0) {
-                    ContentTopic::query()->whereKey($topicId)->update(['status' => 'dropped']);
-                }
-
-                return ['status' => 'not_offered', 'message' => $brief['not_offered']];
+                // face filler, 2026-11-30).
+                return $this->closeIdea($suggestion, 'Marka bu hizmeti vermiyor: ', (string) $brief['not_offered']);
             }
             if (is_array($brief)) {
                 $action['brief'] = $brief;
@@ -1460,7 +1459,7 @@ final class ContentPlanner
             $input['revise_from'] = array_intersect_key((array) $action['revise_from'], array_flip(['title', 'meta_title', 'meta_description', 'excerpt', 'html']));
             $evidence->addNumbersFrom(['revise' => strip_tags((string) ($action['revise_from']['html'] ?? '')).' '.($action['revise_from']['title'] ?? '')]);
             $rules = filled($action['revise_from']['title'] ?? null) && filled($action['revise_from']['html'] ?? null)
-                ? ContentComplianceGate::forPrompt(app(ContentComplianceGate::class)->violations($brand, ArticleDraft::fromArray(['reference' => 'revise-'.$suggestion->id] + (array) $action['revise_from'])))
+                ? ContentComplianceGate::forPrompt(app(ContentComplianceGate::class)->violations($brand, ArticleDraft::fromArray(['reference' => 'revise-'.$suggestion->id] + (array) $action['revise_from']), $site))
                 : [];
             if ($rules !== []) {
                 $input['fix'] = $rules;
@@ -1470,7 +1469,7 @@ final class ContentPlanner
         $checkRound = (int) ($action['check_rewrites'] ?? 0);
         $blockRound = (int) ($action['block_fixes'] ?? 0);
         $slot = 'article-'.$suggestion->id.($round > 0 ? '-r'.$round : '').($checkRound > 0 ? '-c'.$checkRound : '').($blockRound > 0 ? '-b'.$blockRound : '');
-        $outcome = $this->writeWithFix($input, $evidence, $action, $cluster, $brand, $language, 'suggestion-'.$suggestion->id, $slot);
+        $outcome = $this->writeWithFix($input, $evidence, $action, $cluster, $brand, $site, $language, 'suggestion-'.$suggestion->id, $slot);
         $firstWords = $outcome['status'] === 'ready' ? ContentFormat::words((string) $outcome['article']['html']) : 0;
         if ($outcome['status'] === 'ready' && $outcome['attempts'] === 1 && ! isset($outcome['scrubbed']) && ContentFormat::tooShort($firstWords, $format)) {
             // Too thin for its subject: written once more with the length it needs (one extra write at most); the first
@@ -1478,7 +1477,7 @@ final class ContentPlanner
             $input['fix'] = [['field' => 'html', 'phrase' => '', 'rule' => 'length', 'instruction' => 'The article has '.ContentFormat::words((string) $outcome['article']['html'])
                 .' words; this subject ('.$format['label'].') needs '.$format['words'][0].'–'.$format['words'][1].'. Write it again in full depth: answer plan.focus_query completely, '
                 .'cover what the first Google results and benchmarks cover, add the brand\'s own facts. No filler, no repetition.']];
-            $longer = $this->writeOnce($input, $evidence, $action, $cluster, $brand, $language, 'suggestion-'.$suggestion->id, $slot.'-long');
+            $longer = $this->writeOnce($input, $evidence, $action, $cluster, $brand, $site, $language, 'suggestion-'.$suggestion->id, $slot.'-long');
             if ($longer['status'] === 'queued') {
                 return ['status' => 'queued'];
             }
@@ -1523,6 +1522,24 @@ final class ContentPlanner
     }
 
     /**
+     * An idea that is not for this business or this website closes: nothing is written and its topic is not planned again.
+     *
+     * @return array{status: string, message: string}
+     */
+    private function closeIdea(Suggestion $suggestion, string $note, string $reason): array
+    {
+        $rest = (array) $suggestion->action;
+        unset($rest['autopilot']);
+        $suggestion->forceFill(['status' => Suggestion::DISMISSED, 'resolved_at' => now(), 'operator_note' => mb_substr($note.$reason, 0, 240),
+            'action' => $rest + ['not_offered' => ['reason' => $reason, 'at' => now()->toIso8601String()]]])->save();
+        if (($topicId = (int) data_get($rest, 'topic_id')) > 0) {
+            ContentTopic::query()->whereKey($topicId)->update(['status' => 'dropped']);
+        }
+
+        return ['status' => 'not_offered', 'message' => $reason];
+    }
+
+    /**
      * The other-language version of a written article: a faithful translation of it (same headings, facts and links),
      * never a new article. Stored under `action.translations.{lang}` (or `translations_blocked` when it breaks a sector
      * rule); only that key is written, under a row lock, so translations of several languages can finish together.
@@ -1533,7 +1550,7 @@ final class ContentPlanner
     private function translate(Suggestion $suggestion, DigitalAsset $site, Brand $brand, ?Cluster $cluster, Collection $sitePages, string $language): array
     {
         $source = (array) data_get($suggestion->action, 'article');
-        $terms = ForbiddenTerms::forBrand($brand);
+        $terms = ForbiddenTerms::forBrand($brand, $site);
         $input = [
             'translate_from' => array_intersect_key($source, array_flip(['title', 'meta_title', 'meta_description', 'excerpt', 'html'])) + ['language' => (string) ($source['language'] ?? self::articleLanguage($suggestion, $site))],
             'language' => $language,
@@ -1543,7 +1560,7 @@ final class ContentPlanner
         $evidence = new SiteEvidence($sitePages->pluck('url')->map(fn ($u): string => (string) $u)->all());
         $evidence->addNumbersFrom(['t' => (string) ($source['title'] ?? ''), 'h' => strip_tags((string) ($source['html'] ?? ''))]);
         $outcome = $this->writeWithFix($input, $evidence, ['kind' => data_get($suggestion->action, 'kind'), 'page_type' => data_get($suggestion->action, 'page_type')],
-            $cluster, $brand, $language, 'suggestion-'.$suggestion->id.'-'.$language,
+            $cluster, $brand, $site, $language, 'suggestion-'.$suggestion->id.'-'.$language,
             'translate-'.$suggestion->id.'-'.$language.(($round = (int) data_get($suggestion->action, 'rewrite', 0)) > 0 ? '-r'.$round : ''));
         if ($outcome['status'] === 'invalid' || $outcome['status'] !== 'ready' && ! isset($outcome['article'])) {
             return array_intersect_key($outcome, ['status' => 1, 'message' => 1]);
@@ -1573,10 +1590,10 @@ final class ContentPlanner
      * @param  array<string, mixed>  $action
      * @return array{status: string, message?: string, article?: array<string, mixed>, violations: list<array<string, mixed>>, attempts: int, scrubbed?: int}
      */
-    private function writeWithFix(array $input, SiteEvidence $evidence, array $action, ?Cluster $cluster, Brand $brand, string $language, string $reference, string $slot): array
+    private function writeWithFix(array $input, SiteEvidence $evidence, array $action, ?Cluster $cluster, Brand $brand, DigitalAsset $site, string $language, string $reference, string $slot): array
     {
         for ($attempt = 1; $attempt <= 2; $attempt++) {
-            $outcome = $this->writeOnce($input, $evidence, $action, $cluster, $brand, $language, $reference, $slot.'-'.$attempt);
+            $outcome = $this->writeOnce($input, $evidence, $action, $cluster, $brand, $site, $language, $reference, $slot.'-'.$attempt);
             if ($outcome['status'] !== 'blocked' || $attempt === 2) {
                 break;
             }
@@ -1590,7 +1607,7 @@ final class ContentPlanner
             }
         }
         if ($outcome['status'] === 'blocked' && $outcome['violations'] !== [] && is_array($outcome['article'] ?? null)) {
-            $outcome = $this->scrubbed($outcome, $brand, $cluster) ?? $outcome;
+            $outcome = $this->scrubbed($outcome, $brand, $site) ?? $outcome;
         }
 
         return $outcome + ['attempts' => $attempt];
@@ -1603,7 +1620,7 @@ final class ContentPlanner
      * @param  array{status: string, message?: string, article: array<string, mixed>, violations: list<array<string, mixed>>}  $outcome
      * @return array{status: string, article: array<string, mixed>, violations: list<array<string, mixed>>, scrubbed: int}|null
      */
-    private function scrubbed(array $outcome, Brand $brand, ?Cluster $cluster): ?array
+    private function scrubbed(array $outcome, Brand $brand, DigitalAsset $site): ?array
     {
         $article = $outcome['article'];
         $violations = $outcome['violations'];
@@ -1614,7 +1631,7 @@ final class ContentPlanner
             if (trim(strip_tags((string) ($article['html'] ?? ''))) === '' || trim((string) ($article['title'] ?? '')) === '') {
                 return null;
             }
-            $violations = ContentComplianceGate::blocking(app(ContentComplianceGate::class)->violations($brand, ArticleDraft::fromArray($article)));
+            $violations = ContentComplianceGate::blocking(app(ContentComplianceGate::class)->violations($brand, ArticleDraft::fromArray($article), $site));
         }
         if ($violations !== [] || mb_strlen(trim((string) ($article['title'] ?? ''))) < 5 || ContentFormat::words((string) ($article['html'] ?? '')) < 80) {
             return null;
@@ -1674,20 +1691,20 @@ final class ContentPlanner
         if ($result['status'] !== 'ready') {
             return null;
         }
-        $terms = ForbiddenTerms::forBrand($brand);
+        $terms = ForbiddenTerms::forBrand($brand, $site);
         $data = (array) $result['data'];
         if (($data['offered'] ?? true) === false) {
             return ['not_offered' => mb_substr(trim((string) ($data['offered_reason'] ?? '')) ?: 'Aranan işlem markanın hizmetleri arasında yok.', 0, 200)];
         }
-        $lines = fn (mixed $list, int $max): array => array_values(array_slice(array_filter(array_map(fn ($l): string => $terms->scrub(mb_substr(trim((string) $l), 0, 240)), (array) $list), fn (string $l): bool => $l !== ''), 0, $max));
+        $lines = fn (mixed $list, int $max): array => array_values(array_slice(array_filter(array_map(fn ($l): string => $terms->line(mb_substr(trim((string) $l), 0, 240)), (array) $list), fn (string $l): bool => $l !== ''), 0, $max));
         $brief = [
-            'searched' => (bool) ($data['searched'] ?? false), 'intent' => $terms->scrub(mb_substr(trim((string) ($data['intent'] ?? '')), 0, 300)),
+            'searched' => (bool) ($data['searched'] ?? false), 'intent' => $terms->line(mb_substr(trim((string) ($data['intent'] ?? '')), 0, 300)),
             'format' => mb_substr(trim((string) ($data['format'] ?? '')), 0, 200),
             'top_results' => array_values(array_slice(array_filter(array_map(fn ($r): ?array => is_array($r) && filled($r['url'] ?? null) && str_starts_with((string) $r['url'], 'http')
                 ? ['title' => mb_substr((string) ($r['title'] ?? ''), 0, 160), 'url' => mb_substr((string) $r['url'], 0, 400), 'covers' => $lines($r['covers'] ?? [], 8)] : null,
                 (array) ($data['top_results'] ?? []))), 0, 5)),
             'people_also_ask' => $lines($data['people_also_ask'] ?? [], 8), 'must_cover' => $lines($data['must_cover'] ?? [], 10), 'gaps' => $lines($data['gaps'] ?? [], 5),
-            'brand_element' => $terms->scrub(mb_substr(trim((string) ($data['brand_element'] ?? '')), 0, 300)), 'outline' => $lines($data['outline'] ?? [], 10),
+            'brand_element' => $terms->line(mb_substr(trim((string) ($data['brand_element'] ?? '')), 0, 300)), 'outline' => $lines($data['outline'] ?? [], 10),
             'at' => now()->toIso8601String(),
         ];
 
@@ -1747,7 +1764,7 @@ final class ContentPlanner
      * @param  array<string, mixed>  $action
      * @return array{status: string, message?: string, article?: array<string, mixed>, violations: list<array<string, mixed>>}
      */
-    private function writeOnce(array $input, SiteEvidence $evidence, array $action, ?Cluster $cluster, Brand $brand, string $language, string $reference, ?string $slot = null): array
+    private function writeOnce(array $input, SiteEvidence $evidence, array $action, ?Cluster $cluster, Brand $brand, DigitalAsset $site, string $language, string $reference, ?string $slot = null): array
     {
         $result = $this->ai->run(new WriteArticleAgent, $input, 600, $slot);
         if ($result['status'] !== 'ready') {
@@ -1775,7 +1792,7 @@ final class ContentPlanner
         ];
         // Soru işareti (yakup 2026-11-18): a question title or heading the writer left without "?" gets it back by rule.
         $article = QuestionMarks::article($article, $language);
-        $violations = ContentComplianceGate::blocking(app(ContentComplianceGate::class)->violations($brand, ArticleDraft::fromArray($article)));
+        $violations = ContentComplianceGate::blocking(app(ContentComplianceGate::class)->violations($brand, ArticleDraft::fromArray($article), $site));
         if ($violations !== []) {
             return ['status' => 'blocked', 'message' => ContentComplianceGate::summary($violations), 'article' => $article, 'violations' => $violations];
         }
@@ -2007,6 +2024,7 @@ final class ContentPlanner
     private function storeItem(Brand $brand, DigitalAsset $site, Collection $sitePages, array $item, array &$taken, array $extra, ?int $promptVersionId): ?string
     {
         $compliance = BriefCompliance::forBrand($brand);
+        $own = ForbiddenTerms::forBrand($brand, $site)->own((string) ($item['title'] ?? '').' . '.(is_string($extra['query'] ?? null) ? $extra['query'] : ''));
         preg_match_all('/\d+(?:[.,]\d+)?/u', (string) ($extra['number_text'] ?? ''), $dataNumbers);
         $evidence = new SiteEvidence($sitePages->pluck('url')->map(fn ($u): string => (string) $u)->all(), $dataNumbers[0]);
         $title = trim((string) ($item['title'] ?? ''));
@@ -2016,6 +2034,7 @@ final class ContentPlanner
             mb_strlen($title) < 5 => 'başlık boş',
             in_array($folded, $taken, true) => 'aynı başlık zaten var',
             ! $compliance->isCompliant($title) => 'sektörde yasaklı ifade',
+            $own !== [] => 'bu sitede anılmayan söz: «'.implode('», «', $own).'»',
             ! $evidence->grounded($title) => 'veride olmayan sayı ya da adres',
             // Dil (2026-11-28): an English site never gets a Turkish title (busranurozger.com got about fifty).
             ($ideaLanguage = (string) ($extra['language'] ?? self::mainLanguage($site))) !== 'tr' && TopicFit::turkish($title) => 'başlık sitenin dilinde ('.strtoupper($ideaLanguage).') değil',

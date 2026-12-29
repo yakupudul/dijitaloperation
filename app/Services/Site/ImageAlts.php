@@ -51,13 +51,13 @@ final class ImageAlts
             return ['status' => 'ready', 'images' => 0, 'proposed' => 0];
         }
         $services = SiteScope::offerings($brand)->map(fn ($o): string => $o->displayName())->values()->all();
-        $terms = ForbiddenTerms::forBrand($brand);
+        $terms = ForbiddenTerms::forBrand($brand, $site);
         $forbidden = $terms->phrases();
         $proposals = [];
         $waiting = false;
         foreach ($images->chunk(self::AI_BATCH) as $batch) {
             $result = $this->ai->run(new ImageAltsAgent, [
-                'brand' => (string) $brand->name, 'services' => $services, 'forbidden' => $forbidden,
+                'brand' => SiteIdentity::name($brand, $site), 'services' => $terms->allowed($services), 'forbidden' => $forbidden,
                 'images' => $batch->map(fn (array $i): array => ['image_id' => $i['object_id'], 'file' => $i['file'], 'title' => $i['title'],
                     'page' => ['title' => $i['page']->title, 'h1' => $i['page']->h1, 'url' => (string) $i['page']->url, 'language' => $i['page']->language]])->values()->all(),
             ]);

@@ -3,6 +3,7 @@
 namespace App\Services\ExternalWrites;
 
 use App\Models\Brand;
+use App\Models\DigitalAsset;
 use App\Models\ExternalWriteAction;
 use App\Services\Compliance\ForbiddenTerms;
 
@@ -32,7 +33,9 @@ final class RedLines
         if ($brand === null) {
             return null;
         }
-        $terms = ForbiddenTerms::forBrand($brand);
+        // A write to one website is also read against that site's own never-words (SiteIdentity).
+        $site = $action->digital_asset_id !== null ? DigitalAsset::query()->where('type', 'website')->find($action->digital_asset_id) : null;
+        $terms = ForbiddenTerms::forBrand($brand, $site);
         foreach ($texts as $where => $text) {
             $hits = $terms->blocking(strip_tags($text));
             if ($hits !== []) {
