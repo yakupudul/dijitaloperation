@@ -18,7 +18,7 @@ function b1t_acilis_kutusu(string $ek = ''): array
         b1t_alan('ust', 'Küçük üst yazı', 'metin', ['g' => 4]),
         b1t_alan('baslik', 'Büyük başlık', 'metin', ['g' => 8]),
         b1t_alan('metin', 'Başlığın altındaki cümle', 'uzun', ['r' => 2]),
-        b1t_alan('gorsel', 'Arka plan fotoğrafı', 'gorsel'),
+        b1t_alan('gorsel', 'Arka plan fotoğrafı', 'gorsel', ['enaz' => 1600]),
     ]];
 }
 
@@ -94,7 +94,7 @@ function b1t_kutular(string $tur): array
                     ], $sayi, [b1t_alan('dugme', 'Düğme', 'metin', ['g' => 6]), b1t_link_alani('link', 'Gideceği sayfa')])]),
                 ]],
                 'yapim' => ['b' => 'Geniş fotoğraf ve altındaki bölüm', 'a' => [
-                    b1t_alan('c_gorsel', 'Geniş fotoğraf', 'gorsel'),
+                    b1t_alan('c_gorsel', 'Geniş fotoğraf', 'gorsel', ['enaz' => 1600]),
                     b1t_alan('c_etiket', 'Küçük üst yazı', 'metin', ['g' => 4]), b1t_alan('c_baslik', 'Büyük başlık', 'metin', ['g' => 8]),
                     b1t_alan('c_metin', 'Metin', 'uzun', ['r' => 2]),
                     b1t_alan('c_d', 'Düğme', 'metin', ['g' => 6]), b1t_link_alani('c_dl', 'Gideceği sayfa'),
@@ -203,7 +203,7 @@ function b1t_kutular(string $tur): array
             return [
                 'acilis' => ['b' => 'Sayfa başı', 'y' => 'Küçük üst yazı ve sayfa düğmeleri bütün kategorilerde ortaktır; Site düzenleme, Ürünler sayfası ekranından değişir.', 'a' => [
                     b1t_alan('baslik', 'Büyük başlık (boşsa kategorinin adı)', 'metin', ['g' => 6]), b1t_alan('metin', 'Başlığın altındaki cümle', 'uzun', ['g' => 6, 'r' => 2]),
-                    b1t_alan('gorsel', 'Arka plan fotoğrafı', 'gorsel'),
+                    b1t_alan('gorsel', 'Arka plan fotoğrafı', 'gorsel', ['enaz' => 1600]),
                 ]],
                 'tablolar' => b1t_tablo_kutusu(),
                 'slayt' => ['b' => 'Fotoğraf şeridi', 'y' => 'Fotoğrafları sürükleyerek sıralayabilirsiniz.', 'a' => [b1t_alan('slayt', 'Fotoğraflar', 'gorseller')]],
@@ -267,7 +267,7 @@ function b1t_ayar_ekranlari(): array
             'acilis' => ['b' => 'Sayfa başı', 'a' => [
                 b1t_alan('pu_ust', 'Küçük üst yazı', 'metin', ['g' => 4]), b1t_alan('pu_baslik', 'Büyük başlık', 'metin', ['g' => 8]),
                 b1t_alan('pu_metin', 'Başlığın altındaki cümle', 'uzun', ['r' => 2]),
-                b1t_alan('pu_gorsel', 'Arka plan fotoğrafı', 'gorsel', ['g' => 6]), b1t_alan('pu_katalog', 'Katalog düğmesi', 'metin', ['g' => 6]),
+                b1t_alan('pu_gorsel', 'Arka plan fotoğrafı', 'gorsel', ['g' => 6, 'enaz' => 1600]), b1t_alan('pu_katalog', 'Katalog düğmesi', 'metin', ['g' => 6]),
             ]],
             'kartlar' => ['b' => 'Ürün kartları', 'a' => [b1t_alan('pu_kartlar', 'Kartlar', 'liste', ['ekle' => 'Kart ekle', 'baslik' => 'baslik', 'alt' => b1t_kart_alanlari()])]],
             'kategori' => ['b' => 'Kategori sayfalarının ortak düğmeleri', 'y' => 'Her kategorinin başlığı, fotoğrafı, tablosu ve fotoğraf şeridi Ürünler, Ürün kategorileri bölümünde kendi sayfasından düzenlenir.', 'a' => [
@@ -294,7 +294,7 @@ function b1t_ayar_ekranlari(): array
                 b1t_alan('y_ust', 'Küçük üst yazı', 'metin', ['g' => 4]), b1t_alan('y_baslik', 'Büyük başlık', 'metin', ['g' => 8]), b1t_alan('y_metin', 'Metin', 'uzun', ['r' => 2]),
                 b1t_alan('y_d1', 'Kırmızı düğme', 'metin', ['g' => 6]), b1t_link_alani('y_d1l', 'Gideceği sayfa'),
                 b1t_alan('y_d2', 'Çizgili düğme', 'metin', ['g' => 6]), b1t_link_alani('y_d2l', 'Gideceği sayfa'),
-                b1t_alan('y_gorsel', 'Arka plan fotoğrafı', 'gorsel'),
+                b1t_alan('y_gorsel', 'Arka plan fotoğrafı', 'gorsel', ['enaz' => 1600]),
             ]],
             'arama' => ['b' => 'Site içi arama ekranı', 'a' => [
                 b1t_alan('ar_baslik', 'Başlık', 'metin', ['g' => 6]), b1t_alan('ar_dugme', 'Düğme', 'metin', ['g' => 6]), b1t_alan('ar_ipucu', 'Kutunun içindeki soluk yazı', 'metin', ['g' => 6]), b1t_alan('ar_yok', 'Sonuç yoksa', 'metin', ['g' => 6]),

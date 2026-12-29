@@ -1,0 +1,3 @@
+Figtree: Copyright 2022 The Figtree Project Authors, SIL Open Font License 1.1, https://openfontlicense.org
+Lucide simgeleri: Copyright Lucide Contributors, ISC License, https://lucide.dev/license
+Bootstrap Icons (sosyal medya simgeleri): Copyright The Bootstrap Authors, MIT License, https://github.com/twbs/icons/blob/main/LICENSE
