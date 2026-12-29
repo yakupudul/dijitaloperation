@@ -154,7 +154,7 @@ add_action('wp_head', function () {
     if (is_front_page() && trim((string) get_option('moxdop_connector_site_schema', '')) === '') {
         $l[] = array_filter([
             '@type' => 'Organization', '@id' => $kok, 'name' => (string) b1t_f('marka'), 'url' => b1t_ana_sayfa(),
-            'logo' => (string) wp_get_attachment_image_url((int) b1t_f('logo'), 'full'), 'image' => (string) wp_get_attachment_image_url((int) b1t_f('paylas'), 'large'),
+            'logo' => (string) wp_get_attachment_image_url((int) b1t_f('logo_acik'), 'full'), 'image' => (string) wp_get_attachment_image_url((int) b1t_f('paylas'), 'large'),
             'description' => $a['metin'], 'foundingDate' => '2010', 'email' => (string) b1t_f('eposta'), 'telephone' => (string) b1t_f('telefon'),
             'address' => ['@type' => 'PostalAddress', 'streetAddress' => (string) b1t_f('adres1'), 'addressLocality' => 'Torbalı', 'addressRegion' => 'İzmir', 'addressCountry' => 'TR'],
             'sameAs' => array_values(array_map(function ($x) { return $x[1]; }, b1t_sosyal())),
@@ -188,7 +188,7 @@ add_action('wp_head', function () {
             $l[] = array_filter([
                 '@type' => 'NewsArticle', 'headline' => $a['ad'], 'description' => $a['metin'], 'inLanguage' => b1t_dil(), 'mainEntityOfPage' => $a['adres'],
                 'datePublished' => get_the_date('c'), 'dateModified' => get_the_modified_date('c'), 'image' => (string) wp_get_attachment_image_url($a['gorsel'], 'large'),
-                'author' => ['@type' => 'Organization', 'name' => (string) b1t_f('marka')], 'publisher' => ['@type' => 'Organization', '@id' => $kok, 'name' => (string) b1t_f('marka'), 'logo' => ['@type' => 'ImageObject', 'url' => (string) wp_get_attachment_image_url((int) b1t_f('logo'), 'full')]],
+                'author' => ['@type' => 'Organization', 'name' => (string) b1t_f('marka')], 'publisher' => ['@type' => 'Organization', '@id' => $kok, 'name' => (string) b1t_f('marka'), 'logo' => ['@type' => 'ImageObject', 'url' => (string) wp_get_attachment_image_url((int) b1t_f('logo_acik'), 'full')]],
             ]);
         }
     }

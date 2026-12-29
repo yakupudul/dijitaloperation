@@ -345,7 +345,7 @@ class B1T_Menu extends Walker_Nav_Menu
         $s = (array) $oge->classes;
         $alt = in_array('menu-item-has-children', $s, true) && $derinlik === 0;
         $u = b1t_link((string) $oge->url);
-        $bu = b1t_yol($u) === b1t_yol(home_url(add_query_arg([])));
+        $bu = b1t_yol($u) === b1t_yol(b1t_istek_adresi());
         $ust = ! $bu && array_intersect(['current-menu-ancestor', 'current-menu-parent'], $s);
         $cikti .= '<li class="'.($derinlik ? 'alt-oge' : 'menu-oge').($alt ? ' alt-var' : '').($bu || $ust ? ' burada' : '').'">';
         $cikti .= '<a href="'.esc_url($u).'"'.($bu ? ' aria-current="page"' : '').($oge->target === '_blank' ? ' target="_blank" rel="noopener"' : b1t_hedef($u)).'>'.esc_html(wp_strip_all_tags((string) $oge->title)).'</a>';

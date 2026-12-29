@@ -91,7 +91,7 @@ function b1t_ol(string $k, string $dil = ''): array
 function b1t_firma_ilk(): array
 {
     return [
-        'marka' => 'B1yangın', 'logo' => 96, 'telefon' => '+90 232 281 12 32',
+        'marka' => 'B1yangın', 'logo' => 293, 'logo_acik' => 96, 'telefon' => '+90 232 281 12 32',
         'adres1' => 'Yazıbaşı Mah. Gümaksan Sk. No:1', 'adres2' => 'Torbalı / İzmir / Türkiye', 'eposta' => 'info@b1yangin.com',
         'yol' => 'https://www.google.com/maps/place/B1+Yang%C4%B1n/@38.2300224,27.3020143,17z/data=!4m6!3m5!1s0x14b9601d5c455555:0xe3fd84e985ba9edc!8m2!3d38.2300224!4d27.3020143',
         'alan_en' => '12,000 m²', 'alan_tr' => '12.000 m²', 'katalog_en' => 699, 'katalog_tr' => 711,

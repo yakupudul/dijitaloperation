@@ -233,7 +233,7 @@ function b1t_ayar_ekranlari(): array
     return [
         'firma' => ['Firma bilgileri', false, [
             'iletisim' => ['b' => 'İletişim', 'y' => 'Bu bilgiler sitenin her yerinde kullanılır; burada değişince bütün sayfalarda değişir.', 'a' => [
-                b1t_alan('marka', 'Logonun yanındaki ad', 'metin', ['g' => 6]), b1t_alan('logo', 'Logo', 'gorsel', ['g' => 6]),
+                b1t_alan('marka', 'Logonun yanındaki ad', 'metin', ['g' => 12]), b1t_alan('logo', 'Üst bölümdeki logo (koyu zeminde durur)', 'gorsel', ['g' => 6]), b1t_alan('logo_acik', 'Açık zemin logosu (arama sonuçları için)', 'gorsel', ['g' => 6]),
                 b1t_alan('telefon', 'Telefon', 'metin', ['g' => 6]), b1t_alan('eposta', 'Sitede görünen e-posta', 'metin', ['g' => 6]),
                 b1t_alan('adres1', 'Adresin ilk satırı', 'metin', ['g' => 6]), b1t_alan('adres2', 'Adresin ikinci satırı', 'metin', ['g' => 6]),
                 b1t_alan('yol', 'Google Haritalar bağlantısı', 'adres'),

@@ -21,7 +21,8 @@ $b1t_adres = array_filter([(string) b1t_f('adres1'), (string) b1t_f('adres2')]);
 <?php } ?>
 <div class="alt-sutun"><h2><?php echo b1t_t(b1t_o('i_baslik')); ?></h2><ul>
 <?php if ($b1t_adres) { ?>
-<li><?php echo ($b1t_yol = (string) b1t_f('yol')) !== '' ? '<a href="'.esc_url($b1t_yol).'" target="_blank" rel="noopener">'.esc_html(implode(', ', $b1t_adres)).'</a>' : '<span>'.esc_html(implode(', ', $b1t_adres)).'</span>'; ?></li>
+<li><?php $b1t_adres = implode('<br>', array_map('esc_html', $b1t_adres));
+echo ($b1t_yol = (string) b1t_f('yol')) !== '' ? '<a href="'.esc_url($b1t_yol).'" target="_blank" rel="noopener">'.$b1t_adres.'</a>' : $b1t_adres; ?></li>
 <?php } if ((string) b1t_f('telefon') !== '') { ?>
 <li><a href="<?php echo esc_url(b1t_tel()); ?>"><?php echo esc_html((string) b1t_f('telefon')); ?></a></li>
 <?php } if ((string) b1t_f('eposta') !== '') { ?>

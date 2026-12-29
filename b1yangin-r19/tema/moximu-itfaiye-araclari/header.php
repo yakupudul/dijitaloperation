@@ -4,7 +4,7 @@
 <head>
 <meta charset="<?php bloginfo('charset'); ?>">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script>document.documentElement.className+=' js'</script>
+<script>document.documentElement.className+=' js';addEventListener('load',function(){window.b1hazir||document.documentElement.classList.remove('js')})</script>
 <?php wp_head(); ?>
 </head>
 <body <?php body_class(); ?>>

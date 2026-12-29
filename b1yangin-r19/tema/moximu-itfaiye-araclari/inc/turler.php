@@ -27,6 +27,14 @@ add_action('init', function () {
     ]);
 }, 4);
 
+/** Ürünler ve kategorileri iki dillidir. */
+add_filter('pll_get_post_types', function ($l) {
+    return $l + ['product' => 'product'];
+});
+add_filter('pll_get_taxonomies', function ($l) {
+    return $l + ['product_category' => 'product_category'];
+});
+
 /** Yazılar bu sitede haberlerdir. */
 add_filter('post_type_labels_post', function ($e) {
     foreach (['name' => 'Haberler', 'singular_name' => 'Haber', 'add_new' => 'Yeni ekle', 'add_new_item' => 'Yeni haber ekle', 'edit_item' => 'Haberi düzenle', 'new_item' => 'Yeni haber', 'view_item' => 'Haberi gör', 'view_items' => 'Haberleri gör', 'search_items' => 'Haber ara', 'not_found' => 'Haber bulunamadı.', 'not_found_in_trash' => 'Çöpte haber yok.', 'all_items' => 'Bütün haberler', 'menu_name' => 'Haberler', 'name_admin_bar' => 'Haber', 'featured_image' => 'Liste görseli (fotoğraf ya da fuar logosu)', 'set_featured_image' => 'Görsel seç', 'remove_featured_image' => 'Görseli kaldır'] as $k => $v) {

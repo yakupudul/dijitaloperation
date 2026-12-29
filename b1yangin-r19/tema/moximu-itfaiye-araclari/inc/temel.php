@@ -6,7 +6,6 @@ add_action('after_setup_theme', function () {
     add_theme_support('post-thumbnails');
     add_theme_support('html5', ['search-form', 'gallery', 'caption', 'style', 'script']);
     add_theme_support('responsive-embeds');
-    add_theme_support('custom-logo', ['height' => 120, 'width' => 120, 'flex-height' => true, 'flex-width' => true]);
     add_editor_style('varlik/css/duzenleyici.css');
     remove_theme_support('core-block-patterns');
     remove_theme_support('widgets-block-editor');

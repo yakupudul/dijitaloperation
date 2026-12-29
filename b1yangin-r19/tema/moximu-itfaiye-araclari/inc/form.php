@@ -36,6 +36,18 @@ function b1t_form_imza(int $zaman): string
     return substr(wp_hash('b1t-form-'.$zaman), 0, 16);
 }
 
+/** Tarayıcıda hemen gösterilen uyarı yazıları */
+function b1t_form_uyarilari(int $id): array
+{
+    $l = [];
+    foreach (['zorunlu', 'onay', 'eposta', 'telefon', 'tur', 'boyut'] as $k) {
+        $l[$k] = wp_strip_all_tags((string) b1t_o('fu_'.$k, b1t_dil($id)));
+    }
+    $l['hata'] = wp_strip_all_tags(b1t_t(b1t_v('f_hata', $id)));
+
+    return $l;
+}
+
 function b1t_form(string $tur, int $id): void
 {
     $alanlar = b1t_form_alanlari($id);
@@ -46,7 +58,7 @@ function b1t_form(string $tur, int $id): void
     $durum = isset($_GET['form']) ? sanitize_key(wp_unslash($_GET['form'])) : '';
     $zaman = time();
     $f = 'form-'.$tur;
-    echo '<form class="form '.esc_attr($f).'" id="'.esc_attr($f).'" method="post" action="'.esc_url(admin_url('admin-post.php')).'" enctype="multipart/form-data" data-form>';
+    echo '<form class="form '.esc_attr($f).'" id="'.esc_attr($f).'" method="post" action="'.esc_url(admin_url('admin-post.php')).'" enctype="multipart/form-data" data-form data-uyari="'.esc_attr((string) wp_json_encode(b1t_form_uyarilari($id), JSON_UNESCAPED_UNICODE)).'">';
     echo '<input type="hidden" name="action" value="b1t_form"><input type="hidden" name="tur" value="'.esc_attr($tur).'"><input type="hidden" name="sayfa" value="'.(int) $id.'"><input type="hidden" name="zaman" value="'.$zaman.'"><input type="hidden" name="imza" value="'.esc_attr(b1t_form_imza($zaman)).'">';
     echo '<div class="form-bal" aria-hidden="true"><label>Web<input type="text" name="web_adresi" value="" tabindex="-1" autocomplete="off"></label></div>';
     echo '<div class="form-alanlar">';

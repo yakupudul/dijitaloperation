@@ -62,9 +62,15 @@ function b1t_istek_yolu(): string
     return '/'.trim(rawurldecode($y), '/');
 }
 
+/** Açılan sayfanın tam adresi */
+function b1t_istek_adresi(): string
+{
+    return untrailingslashit((string) get_option('home')).b1t_istek_yolu();
+}
+
 function b1t_yonlendir(string $adres): void
 {
-    if ($adres !== '' && b1t_yol($adres) !== b1t_yol(home_url(b1t_istek_yolu()))) {
+    if ($adres !== '' && b1t_yol($adres) !== b1t_yol(b1t_istek_adresi())) {
         wp_safe_redirect($adres, 301);
         exit;
     }
