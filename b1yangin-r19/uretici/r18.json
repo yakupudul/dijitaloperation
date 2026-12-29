@@ -1,0 +1,1363 @@
+{
+    "veri": {
+        "riv": {
+            "en": [
+                {
+                    "title": "Light-Duty Rapid Intervention Vehicles",
+                    "rows": [
+                        [
+                            "Chassis Options",
+                            "Iveco Daily, Mercedes-Benz Sprinter or equivalent"
+                        ],
+                        [
+                            "Drive Configuration",
+                            "4x2 \/ 4x4"
+                        ],
+                        [
+                            "GVW",
+                            "3,500–7,200 kg"
+                        ],
+                        [
+                            "Payload",
+                            "Up to 3,000 kg"
+                        ],
+                        [
+                            "Engine Power",
+                            "150–205 HP"
+                        ],
+                        [
+                            "Cab Configuration",
+                            "Single or double cab"
+                        ],
+                        [
+                            "Superstructure",
+                            "Non-welded modular aluminium sigma profiles"
+                        ],
+                        [
+                            "Tank Materials",
+                            "Stainless Steel, GRP or PP"
+                        ],
+                        [
+                            "Water Tank",
+                            "Up to 1,000 L"
+                        ],
+                        [
+                            "Foam Tank",
+                            "Up to 100 L"
+                        ],
+                        [
+                            "Firefighting Pump",
+                            "High-pressure system, 42 L\/min at 100 bar"
+                        ],
+                        [
+                            "Foam Proportioning",
+                            "Adjustable, 0–6%"
+                        ],
+                        [
+                            "Hose Reel",
+                            "Manual, up to 50 m"
+                        ]
+                    ]
+                },
+                {
+                    "title": "Pickup-Based Rapid Intervention Vehicles",
+                    "rows": [
+                        [
+                            "Chassis Options",
+                            "Isuzu D-MAX, Toyota Hilux or equivalent"
+                        ],
+                        [
+                            "Drive Configuration",
+                            "4x2 \/ 4x4"
+                        ],
+                        [
+                            "GVW",
+                            "2,000–3,500 kg"
+                        ],
+                        [
+                            "Payload",
+                            "Up to 1,000 kg"
+                        ],
+                        [
+                            "Engine Power",
+                            "150–205 HP"
+                        ],
+                        [
+                            "Cab Configuration",
+                            "Single or double cab"
+                        ],
+                        [
+                            "Superstructure",
+                            "Modular aluminium profile construction"
+                        ],
+                        [
+                            "Tank Materials",
+                            "Stainless Steel"
+                        ],
+                        [
+                            "Water Tank",
+                            "Up to 300 L"
+                        ],
+                        [
+                            "Foam Tank",
+                            "Up to 40 L"
+                        ],
+                        [
+                            "Firefighting Pump",
+                            "High-pressure system, 42 L\/min at 100 bar"
+                        ],
+                        [
+                            "Foam Proportioning",
+                            "Adjustable, 0–6%"
+                        ],
+                        [
+                            "Hose Reel",
+                            "Manual, up to 50 m"
+                        ]
+                    ]
+                }
+            ],
+            "tr": [
+                {
+                    "title": "Hafif Hizmet Tipi Hızlı Müdahale Araçları",
+                    "rows": [
+                        [
+                            "Şasi Seçenekleri",
+                            "Iveco Daily, Mercedes-Benz Sprinter veya eşdeğeri"
+                        ],
+                        [
+                            "Sürüş Yapılandırması",
+                            "4x2 \/ 4x4"
+                        ],
+                        [
+                            "Azami Yüklü Ağırlık (GVW)",
+                            "3.500–7.200 kg"
+                        ],
+                        [
+                            "Yük Kapasitesi",
+                            "3.000 kg’a kadar"
+                        ],
+                        [
+                            "Motor Gücü",
+                            "150–205 HP"
+                        ],
+                        [
+                            "Kabin Yapılandırması",
+                            "Tek veya çift kabin"
+                        ],
+                        [
+                            "Üstyapı",
+                            "Kaynak gerektirmeyen modüler alüminyum sigma profiller"
+                        ],
+                        [
+                            "Tank Malzemeleri",
+                            "Paslanmaz çelik, CTP (GRP) veya polipropilen (PP)"
+                        ],
+                        [
+                            "Su Tankı",
+                            "1.000 litreye kadar"
+                        ],
+                        [
+                            "Köpük Tankı",
+                            "100 litreye kadar"
+                        ],
+                        [
+                            "Yangın Söndürme Pompası",
+                            "Yüksek basınçlı sistem, 100 bar basınçta 42 L\/dak"
+                        ],
+                        [
+                            "Köpük Karıştırma",
+                            "Ayarlanabilir, %0–6"
+                        ],
+                        [
+                            "Hortum Makarası",
+                            "Manuel, 50 metreye kadar"
+                        ]
+                    ]
+                },
+                {
+                    "title": "Pickup Tabanlı Hızlı Müdahale Araçları",
+                    "rows": [
+                        [
+                            "Şasi Seçenekleri",
+                            "Isuzu D-MAX, Toyota Hilux veya eşdeğeri"
+                        ],
+                        [
+                            "Sürüş Yapılandırması",
+                            "4x2 \/ 4x4"
+                        ],
+                        [
+                            "Azami Yüklü Ağırlık (GVW)",
+                            "2.000–3.500 kg"
+                        ],
+                        [
+                            "Yük Kapasitesi",
+                            "1.000 kg'a kadar"
+                        ],
+                        [
+                            "Motor Gücü",
+                            "150–205 HP"
+                        ],
+                        [
+                            "Kabin Yapılandırması",
+                            "Tek veya çift kabin"
+                        ],
+                        [
+                            "Üstyapı",
+                            "Modüler alüminyum profil yapı"
+                        ],
+                        [
+                            "Tank Malzemeleri",
+                            "Paslanmaz çelik"
+                        ],
+                        [
+                            "Su Tankı",
+                            "300 L'ye kadar"
+                        ],
+                        [
+                            "Köpük Tankı",
+                            "40 L'ye kadar"
+                        ],
+                        [
+                            "Yangın Söndürme Pompası",
+                            "Yüksek basınçlı sistem, 100 bar basınçta 42 L\/dak"
+                        ],
+                        [
+                            "Köpük Karıştırma",
+                            "Ayarlanabilir, %0–6"
+                        ],
+                        [
+                            "Hortum Makarası",
+                            "Manuel, 50 metreye kadar"
+                        ]
+                    ]
+                }
+            ]
+        },
+        "urban": {
+            "en": [
+                {
+                    "title": "Technical Specifications",
+                    "rows": [
+                        [
+                            "GVW",
+                            "18,000 kg, depending on configuration"
+                        ],
+                        [
+                            "Drive Configuration",
+                            "4x2"
+                        ],
+                        [
+                            "Engine Power",
+                            "250–360 HP"
+                        ],
+                        [
+                            "Cab Configuration",
+                            "Single, Double or Crew cab"
+                        ],
+                        [
+                            "Superstructure",
+                            "Aluminium sheet + bolted connection"
+                        ],
+                        [
+                            "Water & Foam Tank Materials",
+                            "Stainless steel, GRP or PP"
+                        ],
+                        [
+                            "Water Tank Capacity",
+                            "4,000–6,000 L (standard 5,500 L option)"
+                        ],
+                        [
+                            "Foam Tank Capacity",
+                            "Up to 500 L"
+                        ],
+                        [
+                            "Firefighting Pump",
+                            "3,000 L\/min at 10 bar and 250 L\/min at 40 bar"
+                        ],
+                        [
+                            "Foam Proportioning",
+                            "Manual around-the-pump system, 3–6%"
+                        ],
+                        [
+                            "Roof Monitor",
+                            "2,400 L\/min at 7 bar (Electric or Manual)"
+                        ],
+                        [
+                            "Hose Reel",
+                            "Electric or Manual, up to 60 m"
+                        ]
+                    ]
+                },
+                {
+                    "title": "Optional Equipment",
+                    "rows": [
+                        [
+                            "Drive Configuration",
+                            "4x4"
+                        ],
+                        [
+                            "Telescopic Lighting Mast",
+                            "Optional"
+                        ],
+                        [
+                            "Front-Mounted Winch",
+                            "Hydraulic or electric"
+                        ],
+                        [
+                            "CAFS",
+                            "Optional"
+                        ],
+                        [
+                            "Low-Pressure Firefighting Pump",
+                            "2,000 or 3,000 L\/min at 10 bar"
+                        ],
+                        [
+                            "High-Pressure Firefighting Pump",
+                            "400 L\/min at 40 bar"
+                        ],
+                        [
+                            "Roof Monitor",
+                            "Up to 3,500 L\/min at 7 bar, wired remote or joystick control"
+                        ],
+                        [
+                            "Firefighting and Rescue Equipment",
+                            "Configurable according to operational requirements"
+                        ]
+                    ]
+                }
+            ],
+            "tr": [
+                {
+                    "title": "Teknik Özellikler",
+                    "rows": [
+                        [
+                            "Brüt Araç Ağırlığı (GVW)",
+                            "Konfigürasyona bağlı olarak 18.000 kg"
+                        ],
+                        [
+                            "Tahrik Konfigürasyonu",
+                            "4x2"
+                        ],
+                        [
+                            "Motor Gücü",
+                            "250–360 HP"
+                        ],
+                        [
+                            "Kabin Konfigürasyonu",
+                            "Tek, Çift veya Mürettebat (Crew) kabin"
+                        ],
+                        [
+                            "Üst Yapı",
+                            "Alüminyum sac + cıvatalı bağlantı"
+                        ],
+                        [
+                            "Su ve Köpük Tankı Malzemeleri",
+                            "Paslanmaz çelik, CTP (GRP) veya PP"
+                        ],
+                        [
+                            "Su Tankı Kapasitesi",
+                            "4.000–6.000 L (standart 5.500 L seçeneği)"
+                        ],
+                        [
+                            "Köpük Tankı Kapasitesi",
+                            "500 L'ye kadar"
+                        ],
+                        [
+                            "Yangın Söndürme Pompası",
+                            "10 bar'da 3.000 L\/dak ve 40 bar'da 250 L\/dak"
+                        ],
+                        [
+                            "Köpük Oranlaması",
+                            "Pompa çevresi manuel sistem, %3–6"
+                        ],
+                        [
+                            "Çatı Monitörü",
+                            "7 bar'da 2.400 L\/dak (Elektrikli veya Manuel)"
+                        ],
+                        [
+                            "Hortum Makarası",
+                            "Elektrikli veya Manuel, 60 m'ye kadar"
+                        ]
+                    ]
+                },
+                {
+                    "title": "Opsiyonel Ekipmanlar",
+                    "rows": [
+                        [
+                            "Tahrik Konfigürasyonu",
+                            "4x4"
+                        ],
+                        [
+                            "Teleskopik Aydınlatma Direği",
+                            "İsteğe bağlı"
+                        ],
+                        [
+                            "Öne Monteli Vinç",
+                            "Hidrolik veya elektrikli"
+                        ],
+                        [
+                            "CAFS",
+                            "İsteğe bağlı"
+                        ],
+                        [
+                            "Düşük Basınçlı Pompa",
+                            "10 bar basınçta 2.000 veya 3.000 L\/dak"
+                        ],
+                        [
+                            "Yüksek Basınçlı Pompa",
+                            "40 bar basınçta 400 L\/dak"
+                        ],
+                        [
+                            "Çatı Monitörü",
+                            "7 bar basınçta 3.500 L\/dak'ya kadar; kablolu uzaktan kumanda veya joystick kontrolü"
+                        ],
+                        [
+                            "Yangın ve Kurtarma Ekipmanları",
+                            "Operasyonel gereksinimlere göre yapılandırılabilir"
+                        ]
+                    ]
+                }
+            ]
+        },
+        "aerial": {
+            "en": [
+                {
+                    "title": "Technical Specifications",
+                    "rows": [
+                        [
+                            "GVW",
+                            "18,000–33,000 kg, depending on configuration"
+                        ],
+                        [
+                            "Drive Configuration",
+                            "4x2 \/ 6x2 \/ 6x4"
+                        ],
+                        [
+                            "Engine Power",
+                            "280–400 HP"
+                        ],
+                        [
+                            "Cab Configuration",
+                            "Single cab"
+                        ],
+                        [
+                            "Rescue Height",
+                            "18–32 m"
+                        ],
+                        [
+                            "Cage Capacity",
+                            "400 kg"
+                        ],
+                        [
+                            "Outriggers",
+                            "H-type outriggers"
+                        ],
+                        [
+                            "Firefighting Pump",
+                            "3,000 L\/min at 10 bar"
+                        ],
+                        [
+                            "Platform Controls",
+                            "From cage and main control panel"
+                        ],
+                        [
+                            "Water & Foam Tank Materials",
+                            "Stainless steel"
+                        ],
+                        [
+                            "Pipeline",
+                            "Aluminium telescopic pipeline"
+                        ],
+                        [
+                            "Water Tank Capacity",
+                            "4×2 – Up to 1,000 L<br>6×2 \/ 6×4 – Up to 3,000 L<br>(Depending on chassis configuration and permissible GVW)"
+                        ],
+                        [
+                            "Foam Tank Capacity",
+                            "Depending on vehicle configuration"
+                        ],
+                        [
+                            "Cage Monitor",
+                            "Electric, up to 2,000 L\/min at 7 bar"
+                        ]
+                    ]
+                },
+                {
+                    "title": "Optional Equipment",
+                    "rows": [
+                        [
+                            "Water & Foam Tank Materials",
+                            "PP or GRP"
+                        ],
+                        [
+                            "Firefighting Pump",
+                            "4,000 L\/min at 10 bar"
+                        ],
+                        [
+                            "Cage Capacity",
+                            "Up to 500 kg"
+                        ],
+                        [
+                            "Cage Monitor",
+                            "Electric, up to 2,400 L\/min at 7 bar"
+                        ]
+                    ]
+                }
+            ],
+            "tr": [
+                {
+                    "title": "Teknik Özellikler",
+                    "rows": [
+                        [
+                            "Brüt Araç Ağırlığı (GVW)",
+                            "Konfigürasyona bağlı olarak 18.000–33.000 kg"
+                        ],
+                        [
+                            "Tahrik Konfigürasyonu",
+                            "4x2 \/ 6x2 \/ 6x4"
+                        ],
+                        [
+                            "Motor Gücü",
+                            "280–400 HP"
+                        ],
+                        [
+                            "Kabin Konfigürasyonu",
+                            "Tek kabin"
+                        ],
+                        [
+                            "Kurtarma Yüksekliği",
+                            "18–32 m"
+                        ],
+                        [
+                            "Sepet Kapasitesi",
+                            "400 kg"
+                        ],
+                        [
+                            "Destek Ayakları",
+                            "H tipi destek ayakları"
+                        ],
+                        [
+                            "Yangın Söndürme Pompası",
+                            "10 bar basınçta 3.000 L\/dak"
+                        ],
+                        [
+                            "Platform Kontrolleri",
+                            "Sepetten ve ana kontrol panelinden"
+                        ],
+                        [
+                            "Su ve Köpük Tankı Malzemeleri",
+                            "Paslanmaz çelik"
+                        ],
+                        [
+                            "Boru Hattı",
+                            "Alüminyum teleskopik boru hattı"
+                        ],
+                        [
+                            "Su Tankı Kapasitesi",
+                            "4×2 – 1.000 L’ye kadar<br>6×2 \/ 6×4 – 3.000 L’ye kadar<br>(Şasi konfigürasyonuna ve izin verilen azami ağırlığa bağlı olarak)"
+                        ],
+                        [
+                            "Köpük Tankı Kapasitesi",
+                            "Araç konfigürasyonuna bağlı olarak"
+                        ],
+                        [
+                            "Sepet Monitörü",
+                            "Elektrikli, 7 bar basınçta 2.000 L\/dak’ya kadar"
+                        ]
+                    ]
+                },
+                {
+                    "title": "Opsiyonel Ekipmanlar",
+                    "rows": [
+                        [
+                            "Su ve Köpük Tankı Malzemeleri",
+                            "PP (Polipropilen) veya CTP (GRP)"
+                        ],
+                        [
+                            "Yangın Söndürme Pompası",
+                            "10 bar basınçta 4.000 L\/dak"
+                        ],
+                        [
+                            "Sepet Kapasitesi",
+                            "500 kg'a kadar"
+                        ],
+                        [
+                            "Sepet Monitörü",
+                            "Elektrikli, 7 bar basınçta 2.400 L\/dak’ya kadar"
+                        ]
+                    ]
+                }
+            ]
+        },
+        "tankers": {
+            "en": [
+                {
+                    "title": "Technical Specifications",
+                    "rows": [
+                        [
+                            "GVW",
+                            "Up to 33,000+ kg, depending on configuration"
+                        ],
+                        [
+                            "Drive Configuration",
+                            "4x2 \/ 6x2 \/ 6x4 \/ 8x4"
+                        ],
+                        [
+                            "Engine Power",
+                            "Up to 540 HP"
+                        ],
+                        [
+                            "Water Tank Capacity",
+                            "Up to 20,000 L"
+                        ],
+                        [
+                            "Foam Tank Capacity",
+                            "Up to 2,000 L"
+                        ],
+                        [
+                            "Firefighting Pump",
+                            "3,000 or 4,000 L\/min at 10 bar"
+                        ],
+                        [
+                            "Foam Proportioning",
+                            "Adjustable, 3–6% (manual or automatic)"
+                        ],
+                        [
+                            "Roof Monitor",
+                            "Up to 3,500 L\/min at 7 bar (Manual or Electrical)"
+                        ],
+                        [
+                            "Tank Materials",
+                            "Stainless steel"
+                        ],
+                        [
+                            "Superstructure",
+                            "Modular aluminium construction with equipment compartments"
+                        ],
+                        [
+                            "Hose Reel",
+                            "Manual or electric, up to 60 m"
+                        ]
+                    ]
+                },
+                {
+                    "title": "Optional Equipment",
+                    "rows": [
+                        [
+                            "Roof Monitor",
+                            "Electric, manual or joystick control"
+                        ],
+                        [
+                            "Front-Mounted Winch",
+                            "Hydraulic or electric"
+                        ],
+                        [
+                            "Telescopic Lighting Mast",
+                            "Optional"
+                        ],
+                        [
+                            "CAFS",
+                            "Compressed air foam system (optional)"
+                        ],
+                        [
+                            "Pump Options",
+                            "1,500–6,000 L\/min (up to 10,000 L\/min) at 10 bar"
+                        ],
+                        [
+                            "Tank Materials",
+                            "Stainless steel or GRP"
+                        ],
+                        [
+                            "Equipment Storage",
+                            "Configurable compartment layout and additional firefighting equipment (e.g. hose reels, hoses, nozzles, branchpipes, tools)"
+                        ]
+                    ]
+                }
+            ],
+            "tr": [
+                {
+                    "title": "Teknik Özellikler",
+                    "rows": [
+                        [
+                            "Brüt Araç Ağırlığı (GVW)",
+                            "Konfigürasyona bağlı olarak 33.000+ kg'a kadar"
+                        ],
+                        [
+                            "Sürüş Yapılandırması",
+                            "4x2 \/ 6x2 \/ 6x4 \/ 8x4"
+                        ],
+                        [
+                            "Motor Gücü",
+                            "540 HP’ye kadar"
+                        ],
+                        [
+                            "Su Deposu Kapasitesi",
+                            "20.000 L'ye kadar"
+                        ],
+                        [
+                            "Köpük Tankı Kapasitesi",
+                            "2.000 L'ye kadar"
+                        ],
+                        [
+                            "Yangın Söndürme Pompası",
+                            "10 bar basınçta 3.000 veya 4.000 L\/dak"
+                        ],
+                        [
+                            "Köpük Oranlama",
+                            "Ayarlanabilir, %3–6 (manuel veya otomatik)"
+                        ],
+                        [
+                            "Çatı Monitörü",
+                            "7 bar basınçta 3.500 L\/dak'ya kadar (Manuel veya Elektrikli)"
+                        ],
+                        [
+                            "Tank Malzemeleri",
+                            "Paslanmaz çelik"
+                        ],
+                        [
+                            "Üstyapı",
+                            "Ekipman bölmelerine sahip modüler alüminyum yapı"
+                        ],
+                        [
+                            "Hortum Makarası",
+                            "Manuel veya elektrikli, 60 m'ye kadar"
+                        ]
+                    ]
+                },
+                {
+                    "title": "Opsiyonel Ekipmanlar",
+                    "rows": [
+                        [
+                            "Çatı Monitörü",
+                            "Elektrikli, manuel veya joystick kontrolü"
+                        ],
+                        [
+                            "Öne Monte Vinç",
+                            "Hidrolik veya elektrikli"
+                        ],
+                        [
+                            "Teleskopik Aydınlatma Direği",
+                            "İsteğe bağlı"
+                        ],
+                        [
+                            "CAFS (Basınçlı Hava Köpük Sistemi)",
+                            "Basınçlı hava köpük sistemi (isteğe bağlı)"
+                        ],
+                        [
+                            "Pompa Seçenekleri",
+                            "10 bar basınçta 1.500–6.000 L\/dak (10.000 L\/dak'ya kadar)"
+                        ],
+                        [
+                            "Tank Malzemeleri",
+                            "Paslanmaz çelik veya CTP (GRP)"
+                        ],
+                        [
+                            "Ekipman Depolama",
+                            "Yapılandırılabilir bölme düzeni ve ilave yangın söndürme ekipmanları (ör. hortum makaraları, hortumlar, lanslar, nozullar, aletler)"
+                        ]
+                    ]
+                }
+            ]
+        },
+        "industrial": {
+            "en": [
+                [
+                    "Industrial Vehicles – Overview",
+                    "Light Duty Industrial",
+                    "Medium Duty Industrial",
+                    "Heavy Duty Industrial",
+                    "Hazmat Vehicles"
+                ],
+                [
+                    "GVW",
+                    "Up to 15,000 kg",
+                    "15,000–26,000 kg",
+                    "26,000–33,000+ kg",
+                    "18,000–33,000+ kg"
+                ],
+                [
+                    "Drive Configuration",
+                    "4x2",
+                    "4x2 \/ 6x2",
+                    "6x2 \/ 6x4 \/ 8x4",
+                    "4x2 \/ 6x2 \/ 6x4 \/ 8x4"
+                ],
+                [
+                    "Cab Configuration",
+                    "Single, Double or Crew cab",
+                    "Single, Double or Crew cab",
+                    "Single, Double or Crew cab",
+                    "Single, Double or Crew cab"
+                ],
+                [
+                    "Tank Materials",
+                    "Stainless steel, GRP or PP",
+                    "Stainless steel, GRP or PP",
+                    "Stainless steel or GRP",
+                    "Stainless steel or GRP"
+                ],
+                [
+                    "Water Tank Capacity",
+                    "Up to 3,000 L",
+                    "3,000–8,000 L",
+                    "8,000–20,000+ L",
+                    "2,000–8,000 L (optional)"
+                ],
+                [
+                    "Foam Tank Capacity",
+                    "Up to 300 L",
+                    "300–1,000 L",
+                    "1,000–2,000 L",
+                    "300–1,000 L (optional)"
+                ],
+                [
+                    "Firefighting Pump",
+                    "Up to 2,000 L\/min at 10 bar",
+                    "2,000–8,000 L\/min at 10 bar",
+                    "3,000–10,000 L\/min at 10 bar",
+                    "2,000–4,000 L\/min at 10 bar"
+                ],
+                [
+                    "Hose Reel",
+                    "Up to 60 m",
+                    "Up to 60 m",
+                    "Up to 60 m",
+                    "Up to 60 m"
+                ],
+                [
+                    "Application",
+                    "Local industrial & utility sites",
+                    "Industrial plants & warehouses",
+                    "Large industrial & refinery sites",
+                    "Hazardous material response (CBRN \/ chemical \/ industrial)"
+                ]
+            ],
+            "tr": [
+                [
+                    "Endüstriyel Araçlar – Genel Bakış",
+                    "Hafif Hizmet Endüstriyel",
+                    "Orta Hizmet Endüstriyel",
+                    "Ağır Hizmet Endüstriyel",
+                    "Tehlikeli Madde (Hazmat)"
+                ],
+                [
+                    "Brüt Araç Ağırlığı (GVW)",
+                    "15.000 kg'a kadar",
+                    "15.000–26.000 kg",
+                    "26.000–33.000+ kg",
+                    "18.000–33.000+ kg"
+                ],
+                [
+                    "Tahrik Konfigürasyonu",
+                    "4x2",
+                    "4x2 \/ 6x2",
+                    "6x2 \/ 6x4 \/ 8x4",
+                    "4x2 \/ 6x2 \/ 6x4 \/ 8x4"
+                ],
+                [
+                    "Kabin Konfigürasyonu",
+                    "Tek, Çift veya Crew kabin",
+                    "Tek, Çift veya Crew kabin",
+                    "Tek, Çift veya Crew kabin",
+                    "Tek, Çift veya Crew kabin"
+                ],
+                [
+                    "Tank Malzemeleri",
+                    "Paslanmaz çelik, CTP (GRP) veya PP",
+                    "Paslanmaz çelik, CTP (GRP) veya PP",
+                    "Paslanmaz çelik veya CTP (GRP)",
+                    "Paslanmaz çelik veya CTP (GRP)"
+                ],
+                [
+                    "Su Tankı Kapasitesi",
+                    "3.000 L'ye kadar",
+                    "3.000–8.000 L",
+                    "8.000–20.000+ L",
+                    "2.000–8.000 L (isteğe bağlı)"
+                ],
+                [
+                    "Köpük Tankı Kapasitesi",
+                    "300 L'ye kadar",
+                    "300–1.000 L",
+                    "1.000–2.000 L",
+                    "300–1.000 L (isteğe bağlı)"
+                ],
+                [
+                    "Yangın Söndürme Pompası",
+                    "10 bar basınçta 2.000 L\/dak'ya kadar",
+                    "10 bar basınçta 2.000–8.000 L\/dak",
+                    "10 bar'da 3.000–10.000 L\/dak",
+                    "10 bar basınçta 2.000–4.000 L\/dak"
+                ],
+                [
+                    "Hortum Makarası",
+                    "60 m'ye kadar",
+                    "60 m'ye kadar",
+                    "60 m'ye kadar",
+                    "60 m'ye kadar"
+                ],
+                [
+                    "Uygulama",
+                    "Yerel endüstriyel ve hizmet sahaları",
+                    "Endüstriyel tesisler ve depolar",
+                    "Büyük sanayi ve rafineri tesisleri",
+                    "Tehlikeli madde müdahalesi (KBRN \/ kimyasal \/ endüstriyel)"
+                ]
+            ]
+        },
+        "components": {
+            "en": [
+                [
+                    "Specification",
+                    "Stratus",
+                    "Stratus PB",
+                    "Hose Reel Systems"
+                ],
+                [
+                    "Key Features",
+                    "Compact electrical monitor for various environments. Easy to use and highly versatile.",
+                    "Portable firefighting monitor with auto-scan, remote control and wide movement range.",
+                    "Compact, durable hose reel system for reliable and long service life."
+                ],
+                [
+                    "Drive",
+                    "Electric motor 12 V, 24 V (optional manual)",
+                    "Electric mains driven (24 V)",
+                    "Manual or electric drive systems (optional)"
+                ],
+                [
+                    "Max. Flow Rate",
+                    "Up to 3,000 L\/min at 10 bar",
+                    "Up to 3,000 L\/min at 10 bar",
+                    "Up to 400 L\/min (dependent on hose size)"
+                ],
+                [
+                    "Max. Pressure",
+                    "16 bar",
+                    "16 bar",
+                    "55 bar"
+                ],
+                [
+                    "Inlet",
+                    "2 ½\" NPT, 2 ½\" BSPT, DN 80 flange",
+                    "DN80 \/ 2 ½\" connections",
+                    "¾\", 1\", 1 ¼\" (NPT \/ BSP)"
+                ],
+                [
+                    "Outlet",
+                    "2 ½\" NPT, 2 ½\" BSPT",
+                    "-",
+                    "-"
+                ],
+                [
+                    "Vertical Range",
+                    "-15° to +75° (adjustable)",
+                    "5° – 60°",
+                    "-"
+                ],
+                [
+                    "Horizontal Range",
+                    "320° max.",
+                    "±135°",
+                    "-"
+                ],
+                [
+                    "Nozzle Type",
+                    "Linear actuator, straight jet\/stream and wide-angle fog",
+                    "Programmable auto-scan (teach & repeat)",
+                    "-"
+                ],
+                [
+                    "Water Discharge Time",
+                    "-",
+                    "Up to 5 hours",
+                    "-"
+                ],
+                [
+                    "Hose Diameter",
+                    "-",
+                    "-",
+                    "19–32 mm (¾\" – 1 ¼\")"
+                ],
+                [
+                    "Hose Length",
+                    "-",
+                    "-",
+                    "Up to 60 m"
+                ],
+                [
+                    "Material \/ Finish",
+                    "Aluminium \/ hard anodized",
+                    "Aluminium (hard anodized)",
+                    "Galvanized steel \/ epoxy coated"
+                ],
+                [
+                    "Options",
+                    "Camera, controller, position indicator; projector, foam barrel",
+                    "Remote control (up to 300 m), folding mounting legs, quick battery replacement",
+                    "Band brake system (spring loaded), horizontal \/ vertical installation, adjustable rewind, roller guide"
+                ]
+            ],
+            "tr": [
+                [
+                    "Teknik Özellik",
+                    "Stratus",
+                    "Stratus PB",
+                    "Hortum Makarası Sistemleri"
+                ],
+                [
+                    "Temel Özellikler",
+                    "Çeşitli ortamlar için kompakt elektrikli monitör. Kullanımı kolay ve son derece çok yönlüdür.",
+                    "Otomatik tarama özellikli, uzaktan kumandalı ve geniş hareket aralığına sahip taşınabilir yangın söndürme monitörü.",
+                    "Güvenilir ve uzun ömürlü kullanım sunan, kompakt ve dayanıklı hortum makarası sistemi."
+                ],
+                [
+                    "Tahrik",
+                    "Elektrik motoru: 12 V, 24 V (isteğe bağlı manuel kullanım)",
+                    "Elektrik şebekesiyle (24 V) çalışır",
+                    "Manuel veya elektrikli tahrik sistemleri (isteğe bağlı)"
+                ],
+                [
+                    "Maks. Akış Hızı",
+                    "10 bar basınçta 3.000 L\/dak'ya kadar",
+                    "10 bar basınçta 3.000 L\/dak'ya kadar",
+                    "400 L\/dak'ya kadar (hortum boyutuna bağlı)"
+                ],
+                [
+                    "Maks. Basınç",
+                    "16 bar",
+                    "16 bar",
+                    "55 bar"
+                ],
+                [
+                    "Giriş",
+                    "2 ½\" NPT, 2 ½\" BSPT, DN 80 flanş",
+                    "DN80 \/ 2 ½\" bağlantılar",
+                    "¾\", 1\", 1 ¼\" (NPT \/ BSP)"
+                ],
+                [
+                    "Çıkış",
+                    "2 ½\" NPT, 2 ½\" BSPT",
+                    "-",
+                    "-"
+                ],
+                [
+                    "Dikey Menzil",
+                    "-15° ile +75° arası (ayarlanabilir)",
+                    "5° – 60°",
+                    "-"
+                ],
+                [
+                    "Yatay Menzil",
+                    "Maks. 320°",
+                    "±135°",
+                    "-"
+                ],
+                [
+                    "Nozul Tipi",
+                    "Lineer aktüatör; düz su jeti ve geniş açılı sisleme",
+                    "Programlanabilir otomatik tarama (\"öğret ve tekrarla\")",
+                    "-"
+                ],
+                [
+                    "Su Boşaltma Süresi",
+                    "-",
+                    "5 saate kadar çalışma süresi",
+                    "-"
+                ],
+                [
+                    "Hortum Çapı",
+                    "-",
+                    "-",
+                    "19–32 mm (¾\" – 1 ¼\")"
+                ],
+                [
+                    "Hortum Uzunluğu",
+                    "-",
+                    "-",
+                    "60 metreye kadar"
+                ],
+                [
+                    "Malzeme \/ Yüzey İşlemi",
+                    "Alüminyum \/ sert eloksallı",
+                    "Alüminyum (sert eloksallı)",
+                    "Galvanizli çelik \/ epoksi kaplamalı"
+                ],
+                [
+                    "Seçenekler",
+                    "Kamera, kontrol ünitesi, konum göstergesi; projektör, köpük lansı",
+                    "Uzaktan kumanda (300 m'ye kadar), katlanabilir ayaklar, hızlı batarya değişimi",
+                    "Bantlı fren sistemi (yaylı), yatay\/dikey montaj imkanı, ayarlanabilir geri sarma, makaralı kılavuz"
+                ]
+            ]
+        }
+    },
+    "harita": {
+        "17": [
+            "riv"
+        ],
+        "56": [
+            "riv"
+        ],
+        "19": [
+            "urban"
+        ],
+        "37": [
+            "urban"
+        ],
+        "20": [
+            "aerial"
+        ],
+        "51": [
+            "aerial"
+        ],
+        "129": [
+            "tankers"
+        ],
+        "131": [
+            "tankers"
+        ],
+        "18": [
+            "industrial"
+        ],
+        "46": [
+            "industrial"
+        ],
+        "121": [
+            "industrial",
+            [
+                4
+            ]
+        ],
+        "123": [
+            "industrial",
+            [
+                4
+            ]
+        ],
+        "125": [
+            "industrial",
+            [
+                1,
+                2,
+                3
+            ]
+        ],
+        "127": [
+            "industrial",
+            [
+                1,
+                2,
+                3
+            ]
+        ],
+        "7": [
+            "components"
+        ],
+        "61": [
+            "components"
+        ]
+    },
+    "slayt": {
+        "17": [
+            769,
+            773,
+            771,
+            397,
+            395,
+            398,
+            655,
+            396
+        ],
+        "56": [
+            769,
+            773,
+            771,
+            397,
+            395,
+            398,
+            655,
+            396
+        ],
+        "19": [
+            767,
+            766,
+            765,
+            770,
+            383,
+            892,
+            893,
+            894,
+            895
+        ],
+        "37": [
+            767,
+            766,
+            765,
+            770,
+            383,
+            892,
+            893,
+            894,
+            895
+        ],
+        "20": [
+            763,
+            886,
+            792,
+            790,
+            791,
+            887,
+            888
+        ],
+        "51": [
+            763,
+            886,
+            792,
+            790,
+            791,
+            887,
+            888
+        ],
+        "18": [
+            768,
+            764,
+            387,
+            652,
+            897,
+            898,
+            899
+        ],
+        "46": [
+            768,
+            764,
+            387,
+            652,
+            897,
+            898,
+            899
+        ],
+        "121": null,
+        "123": null,
+        "125": null,
+        "127": null,
+        "129": [
+            779,
+            780,
+            889,
+            890
+        ],
+        "131": [
+            779,
+            780,
+            889,
+            890
+        ],
+        "7": [
+            793,
+            794,
+            795,
+            145,
+            142,
+            144,
+            143,
+            787,
+            789,
+            788
+        ],
+        "61": [
+            793,
+            794,
+            795,
+            145,
+            142,
+            144,
+            143,
+            787,
+            789,
+            788
+        ]
+    },
+    "foto": {
+        "17": [
+            "riv_light",
+            "rescue",
+            "pickup"
+        ],
+        "56": [
+            "riv_light",
+            "rescue",
+            "pickup"
+        ],
+        "19": [
+            "urban_lad",
+            "urban",
+            "x4",
+            "municipal"
+        ],
+        "37": [
+            "urban_lad",
+            "urban",
+            "x4",
+            "municipal"
+        ],
+        "20": [
+            "l32"
+        ],
+        "51": [
+            "l32"
+        ],
+        "18": [
+            "ind8",
+            "hazmat",
+            "x4"
+        ],
+        "46": [
+            "ind8",
+            "hazmat",
+            "x4"
+        ],
+        "121": [
+            "hazmat"
+        ],
+        "123": [
+            "hazmat"
+        ],
+        "125": [
+            "ind8",
+            "x4"
+        ],
+        "127": [
+            "ind8",
+            "x4"
+        ],
+        "129": [
+            "tanker_man",
+            "tanker_rear"
+        ],
+        "131": [
+            "tanker_man",
+            "tanker_rear"
+        ]
+    },
+    "medya": {
+        "filo": 761,
+        "su": 762,
+        "l32": 763,
+        "hazmat": 764,
+        "x4": 765,
+        "urban": 766,
+        "urban_lad": 767,
+        "ind8": 768,
+        "riv_light": 769,
+        "municipal": 770,
+        "pickup": 771,
+        "tanker": 772,
+        "rescue": 773,
+        "interschutz": 774,
+        "intersec": 775,
+        "tanker_man": 779,
+        "tanker_rear": 780
+    }
+}

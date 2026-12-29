@@ -1,0 +1,942 @@
+{
+ "en": {
+  "ana": {
+   "ust": "B1YANGIN · İZMİR",
+   "baslik": "We Design Hero's Vehicles",
+   "metin": "Fire trucks, hydraulic platforms and turntable ladders up to 45 metres and firefighting components, built to international standards.",
+   "d1": "Explore products",
+   "d1l": "/products/",
+   "d2": "Get in touch",
+   "d2l": "/contact-us/",
+   "video": 695,
+   "gorsel": 151,
+   "a_no": "01",
+   "a_etiket": "Product families",
+   "aileler": [
+    {
+     "ad": "Fire Trucks",
+     "link": "/products/",
+     "gorsel": 901,
+     "sayi": "20,000",
+     "birim": "L",
+     "not": "Water tank capacity, tanker type firefighting vehicle",
+     "metin": "Municipal, tanker, industrial and rapid intervention vehicles."
+    },
+    {
+     "ad": "Aerial Ladders",
+     "link": "/product-category/fire-trucks/aerial-ladders/",
+     "gorsel": 763,
+     "sayi": "32",
+     "birim": "m",
+     "not": "Rescue height of our aerial ladders",
+     "metin": "Aerial ladders with rescue heights from 18 to 32 metres."
+    },
+    {
+     "ad": "Components",
+     "link": "/product-category/components/",
+     "gorsel": 902,
+     "sayi": "3,000",
+     "birim": "L/min",
+     "not": "Max. flow rate of our Stratus fire monitors at 10 bar",
+     "metin": "Electrical and portable fire monitors and hose reel systems."
+    }
+   ],
+   "a_metin": "Fire trucks, hydraulic platforms and turntable ladders up to 45 metres and firefighting components, designed and manufactured in İzmir.",
+   "a_d": "All products",
+   "a_dl": "/products/",
+   "b_no": "02",
+   "b_etiket": "Flagship products",
+   "b_baslik": "Engineered to the numbers.",
+   "b_kaydir": "Scroll",
+   "one": [
+    {
+     "etiket": "Aerial Ladders",
+     "baslik": "Aerial ladders",
+     "gorsel": 763,
+     "s1": "32",
+     "b1": "m",
+     "n1": "Rescue height",
+     "s2": "300",
+     "b2": "kg",
+     "n2": "Cage capacity",
+     "s3": "3,500",
+     "b3": "lpm",
+     "n3": "Cage monitor",
+     "dugme": "View product",
+     "link": "/product-category/fire-trucks/aerial-ladders/"
+    },
+    {
+     "etiket": "Industrial Vehicles",
+     "baslik": "Hazmat response vehicle",
+     "gorsel": 764,
+     "s1": "10",
+     "b1": "m",
+     "n1": "Telescopic lighting mast",
+     "s2": "4",
+     "b2": "",
+     "n2": "LED floodlights, 100 W each",
+     "s3": "",
+     "b3": "",
+     "n3": "",
+     "dugme": "View product",
+     "link": "/product-category/fire-trucks/industrial-vehicles/"
+    },
+    {
+     "etiket": "Fire trucks",
+     "baslik": "Tanker type firefighting vehicle",
+     "gorsel": 903,
+     "s1": "20,000",
+     "b1": "L",
+     "n1": "Water tank",
+     "s2": "1,000",
+     "b2": "L",
+     "n2": "Foam tank",
+     "s3": "3,000",
+     "b3": "lpm",
+     "n3": "Fire pump",
+     "dugme": "View product",
+     "link": "/product-category/fire-trucks/industrial-vehicles/tankers/"
+    },
+    {
+     "etiket": "Components",
+     "baslik": "Stratus PB",
+     "gorsel": 141,
+     "s1": "3,000",
+     "b1": "L/min",
+     "n1": "Max. flow at 10 bar",
+     "s2": "±135",
+     "b2": "°",
+     "n2": "Horizontal rotation",
+     "s3": "5",
+     "b3": "h",
+     "n3": "Operating time",
+     "dugme": "View product",
+     "link": "/product-category/components/"
+    }
+   ],
+   "c_gorsel": 792,
+   "c_etiket": "Built in İzmir",
+   "c_baslik": "Built in İzmir.",
+   "c_metin": "When racing against time, there is no place for chance, only the trusted engineering of B1yangın.",
+   "c_d": "About B1yangın",
+   "c_dl": "/company/about-us/",
+   "d_no": "03",
+   "d_etiket": "Contact",
+   "d_baslik": "Tell us about your next vehicle.",
+   "d_metin": "Our engineers prepare the right solution for your fleet and your mission.",
+   "d_d": "Request a quote",
+   "d_dl": "/contact-us/",
+   "d_tel": "1"
+  },
+  "kurumsal": {
+   "ust": "COMPANY",
+   "baslik": "Engineering for those who protect us.",
+   "metin": "B1yangın designs and manufactures fire trucks and firefighting components in İzmir since 2010.",
+   "gorsel": 896,
+   "kartlar": [
+    {
+     "baslik": "About us",
+     "metin": "{tesis alanı} of modern production in Yazıbaşı, İzmir.",
+     "gorsel": 762,
+     "link": "/company/about-us/"
+    },
+    {
+     "baslik": "Mission & Vision",
+     "metin": "Innovation, quality and respect for the environment.",
+     "gorsel": 891,
+     "link": "/company/mission-vision/"
+    },
+    {
+     "baslik": "Careers",
+     "metin": "Join our engineering and production team in İzmir.",
+     "gorsel": 785,
+     "link": "/careers/"
+    },
+    {
+     "baslik": "News",
+     "metin": "Trade fairs, new vehicles and company news.",
+     "gorsel": 796,
+     "link": "/news/"
+    }
+   ]
+  },
+  "_kurulus": {
+   "ust": "ABOUT B1YANGIN",
+   "baslik": "Fire trucks and firefighting components, engineered in İzmir since 2010.",
+   "metin": "B1yangın was established in 2010 to manufacture urban and industrial fire trucks, hydraulic platforms and turntable ladders up to 45 meters, water and foam towers, rescue and RIV type firefighting vehicles and major firefighting components in compliance with international standards. Today it manufactures in a {tesis alanı} modern plant in Yazıbaşı, İzmir, with a large, experienced team of engineering and field specialists."
+  },
+  "_kurulus_kurumsal": {
+   "baslik": "Fire trucks and firefighting components, engineered in İzmir since 2010.",
+   "metin": "B1yangın was established in 2010 to manufacture urban and industrial fire trucks, hydraulic platforms and turntable ladders up to 45 meters, water and foam towers, rescue and RIV type firefighting vehicles and major firefighting components in compliance with international standards. Today it manufactures in a {tesis alanı} modern plant in Yazıbaşı, İzmir, with a large, experienced team of engineering and field specialists."
+  },
+  "hakkimizda": {
+   "ust": "COMPANY",
+   "baslik": "About Us",
+   "metin": "B1yangın designs and manufactures fire trucks and firefighting components in İzmir since 2010.",
+   "gorsel": 762,
+   "a_ust": "WHO WE ARE",
+   "a_baslik": "When racing against time, there is no place for chance, only the trusted engineering of B1yangın.",
+   "a_metin": "<p>Founded in 2010, <b>B1Yangın</b> was built on a passion for saving lives and ensuring safety in critical moments where every second counts. Since our inception, we have combined global sales expertise with advanced engineering capabilities to craft solutions ready for the toughest firefighting conditions.</p><p>Beyond commercial drives, our journey began with the sole responsibility of protecting lives in a 3,000 m² facility in Sarnıç, İzmir. Today, that journey expands into a<b> 12,000 m² modern manufacturing plant in Yazıbaşı, İzmir, powered by a large, experienced team of engineering and field specialists.</b> We do not merely assemble vehicles; we develop fully integrated safety technologies infused with high performance and reliability across every stage—from R&D and manufacturing to field commissioning.</p><p>In full compliance with International Standards, our expert engineering team develops:</p><ul><li style=\"font-weight: 400;\" aria-level=\"1\"><b>First Response & RIV Type Firefighting Vehicles</b></li><li style=\"font-weight: 400;\" aria-level=\"1\"><b>Urban & Industrial Firefighting Vehicles</b></li><li style=\"font-weight: 400;\" aria-level=\"1\"><b>Hydraulic Platform & Turntable Ladders (up to 45 meters)</b></li><li style=\"font-weight: 400;\" aria-level=\"1\"><b>Water & Foam Towers</b></li><li style=\"font-weight: 400;\" aria-level=\"1\"><b>Major Firefighting Components & Systems</b></li></ul><p>Through continuous R&D, advanced manufacturing technologies, premium material selection, and strong partnerships, we deliver smart, differentiated solutions to the global market under a competitive pricing policy—never compromising on quality or safety.</p><p><b>Respecting Nature and Future Generations is Our Core Priority.</b></p><p>Upholding complete transparency, business ethics, and professional integrity, we maintain an eco-friendly working atmosphere that values nature and contributes to a better tomorrow. Respecting local cultures and strict legal standards across all global operations, we continue to set new benchmarks in the fire security industry. </p>",
+   "r_ust": "REFERENCES",
+   "r_baslik": "Trade fairs and partners",
+   "logolar": [
+    {
+     "gorsel": 129,
+     "link": ""
+    },
+    {
+     "gorsel": 130,
+     "link": ""
+    },
+    {
+     "gorsel": 131,
+     "link": ""
+    }
+   ],
+   "c_ust": "ENVIRONMENT",
+   "c_baslik": "Being eco-friendly is our priority.",
+   "c_metin": "Respecting nature and future generations is our core priority. Upholding complete transparency, business ethics and professional integrity, we maintain an eco-friendly working atmosphere that values nature and contributes to a better tomorrow. Respecting local cultures and strict legal standards across all global operations, we continue to set new benchmarks in the fire security industry."
+  },
+  "misyon": {
+   "ust": "COMPANY",
+   "baslik": "Mission & Vision",
+   "metin": "Innovation, quality and respect for the environment.",
+   "gorsel": 891,
+   "a_ust": "OUR MISSION",
+   "a_baslik": "Product innovation is our most important mission.",
+   "b_gorsel": 782,
+   "b_ust": "OUR MISSION",
+   "b_baslik": "Innovation in every unit.",
+   "b_metin": "Product innovation is our most important mission. B1yangın's focus on innovation means building a diverse team of internal and external resources to leverage expertise and share knowledge and information. In all our units, we correctly sense the requirements of our internal and external customers and follow a proactive and innovative approach while meeting their expectations.",
+   "c_ust": "OUR VISION",
+   "c_baslik": "A preferred brand in the sector, with innovative, engineered firefighting products.",
+   "d_gorsel": 900,
+   "d_ust": "OUR VISION",
+   "d_baslik": "Quality and safety, at a competitive price.",
+   "d_metin": "Our vision is to gain a place in the market and become a preferred brand in the sector with our innovative, engineered firefighting products. Our products always follow a competitive price policy in the international market without compromising quality and safety.",
+   "k_baslik": "Explore B1yangın"
+  },
+  "kariyer": {
+   "ust": "CAREERS",
+   "baslik": "Build the Future With Us",
+   "metin": "Join the B1yangın team. Submit your application for our engineering, manufacturing and corporate functions using the form below.",
+   "gorsel": 785,
+   "a_ust": "A CAREER AT B1YANGIN",
+   "a_baslik": "Bring your expertise to the future of fire safety.",
+   "a_metin": "<p>Applications are reviewed by our Human Resources team. We will contact you when a suitable position becomes available.</p><p><strong>Location:</strong><br />Yazıbaşı Mah. Gümaksan Sk. No:1<br />Torbalı / İzmir / Türkiye</p><p><strong>Contact:</strong><br /><a href=\"mailto:{e-posta}\">{e-posta}</a></p><p><strong>Social media:</strong><br /><a href=\"https://x.com/b1yangin\" target=\"_blank\" rel=\"noopener\">X</a> · <a href=\"https://www.instagram.com/b1_yangin/\" target=\"_blank\" rel=\"noopener\">Instagram</a> · <a href=\"https://tr.linkedin.com/company/b1-fire-security-systems\" target=\"_blank\" rel=\"noopener\">LinkedIn</a> · <a href=\"https://www.youtube.com/@b1yangin\" target=\"_blank\" rel=\"noopener\">YouTube</a></p>",
+   "f_baslik": "Job Application Form",
+   "f_metin": "Complete the required fields and upload your résumé in PDF, DOC or DOCX format. Maximum file size is 5 MB."
+  },
+  "iletisim": {
+   "ust": "CONTACT",
+   "baslik": "Contact us",
+   "metin": "Tell us about your fleet, your mission and your requirements. Our engineers will get back to you.",
+   "gorsel": 778,
+   "a_ust": "B1YANGIN",
+   "a_baslik": "Visit, call or write.",
+   "a_adres": "ADDRESS",
+   "a_tel": "PHONE",
+   "a_posta": "E-MAIL",
+   "f_ust": "SEND A MESSAGE",
+   "f_baslik": "How can we help?",
+   "k_ust": "ABOUT B1YANGIN",
+   "k_baslik": "Fire trucks and firefighting components, engineered in İzmir since 2010.",
+   "k_metin": "Founded in 2010, B1yangın develops and manufactures firefighting vehicles, aerial ladders, water and foam towers, and major firefighting components in compliance with international standards. Today, our large, experienced team of engineering and field specialists operates from a {tesis alanı} modern manufacturing plant in Yazıbaşı, İzmir."
+  },
+  "kvkk": {
+   "ust": "LEGAL",
+   "baslik": "KVKK",
+   "metin": "Personal data protection notices and policies of B1yangın.",
+   "gorsel": 785,
+   "belgeler": [
+    {
+     "ad": "Ziyaretçi Aydınlatma Metni",
+     "dosya": 715
+    },
+    {
+     "ad": "Tedarikçi Çalışanı Aydınlatma Metni",
+     "dosya": 716
+    },
+    {
+     "ad": "Tedarikçi Aydınlatma Metni",
+     "dosya": 717
+    },
+    {
+     "ad": "Potansiyel Müşteri Aydınlatma Metni",
+     "dosya": 718
+    },
+    {
+     "ad": "Müşteri Çalışanı Aydınlatma Metni",
+     "dosya": 719
+    },
+    {
+     "ad": "Müşteri Aydınlatma Metni",
+     "dosya": 720
+    },
+    {
+     "ad": "Kişisel Verilerin Korunması Genel Politikası",
+     "dosya": 721
+    },
+    {
+     "ad": "İnternet Sitesi Kullanıcıları İçin Aydınlatma Metni",
+     "dosya": 722
+    },
+    {
+     "ad": "İlgili Kişi Başvuru Formu",
+     "dosya": 723
+    },
+    {
+     "ad": "Hizmet Sağlayıcı Çalışanı Aydınlatma Metni",
+     "dosya": 724
+    },
+    {
+     "ad": "Hizmet Sağlayıcı Aydınlatma Metni",
+     "dosya": 725
+    },
+    {
+     "ad": "Gizlilik Politikası",
+     "dosya": 726
+    },
+    {
+     "ad": "Çerez Politikası",
+     "dosya": 727
+    },
+    {
+     "ad": "Çalışan Aydınlatma Metni",
+     "dosya": 728
+    },
+    {
+     "ad": "Çalışan Adayı Aydınlatma Metni",
+     "dosya": 729
+    }
+   ]
+  },
+  "haberler": {
+   "ust": "COMPANY",
+   "baslik": "News",
+   "metin": "Updates, exhibitions and product news from B1yangın.",
+   "gorsel": 796
+  },
+  "urunler": {
+   "ust": "PRODUCTS",
+   "baslik": "Products",
+   "metin": "Fire trucks, aerial ladders and firefighting components, designed and manufactured in İzmir.",
+   "gorsel": 761,
+   "katalog": "Download catalogue",
+   "kartlar": [
+    {
+     "baslik": "Rapid Intervention Vehicles",
+     "metin": "Pickup based and light-duty vehicles for fast first response.",
+     "gorsel": 769,
+     "link": "/product-category/fire-trucks/rapid-intervention-vehicles/"
+    },
+    {
+     "baslik": "Urban Vehicles",
+     "metin": "Fire trucks built for city streets and municipal fleets.",
+     "gorsel": 767,
+     "link": "/product-category/fire-trucks/urban-vehicles/"
+    },
+    {
+     "baslik": "Aerial Ladders",
+     "metin": "Aerial ladders with rescue heights from 18 to 32 metres.",
+     "gorsel": 763,
+     "link": "/product-category/fire-trucks/aerial-ladders/"
+    },
+    {
+     "baslik": "Industrial Vehicles",
+     "metin": "Fire trucks for industrial sites and hazmat response.",
+     "gorsel": 768,
+     "link": "/product-category/fire-trucks/industrial-vehicles/"
+    },
+    {
+     "baslik": "Tankers",
+     "metin": "High-capacity water tankers for large-scale firefighting.",
+     "gorsel": 779,
+     "link": "/product-category/fire-trucks/industrial-vehicles/tankers/"
+    },
+    {
+     "baslik": "Components",
+     "metin": "Electrical and portable fire monitors and hose reel systems.",
+     "gorsel": 784,
+     "link": "/product-category/components/"
+    }
+   ]
+  },
+  "kategori": {
+   "ust": "PRODUCTS",
+   "metin": "Fire trucks, aerial ladders and firefighting components, designed and manufactured in İzmir."
+  },
+  "haber": {
+   "hepsi": "All news",
+   "son": "Latest news"
+  },
+  "haberkart": {
+   "etiket": "News",
+   "devam": "Read more"
+  },
+  "yok": {
+   "ust": "ERROR 404",
+   "baslik": "This page is out of reach.",
+   "metin": "The page you are looking for may have been moved or no longer exists.",
+   "gorsel": 153,
+   "d1": "Back to home",
+   "d1l": "/",
+   "d2": "View products",
+   "d2l": "/products/"
+  },
+  "alt": {
+   "soz": "Designed and built for those who protect us.",
+   "u_baslik": "Products",
+   "u_liste": [
+    {
+     "yazi": "Rapid Intervention Vehicles",
+     "link": "/product-category/fire-trucks/rapid-intervention-vehicles/"
+    },
+    {
+     "yazi": "Urban Vehicles",
+     "link": "/product-category/fire-trucks/urban-vehicles/"
+    },
+    {
+     "yazi": "Aerial Ladders",
+     "link": "/product-category/fire-trucks/aerial-ladders/"
+    },
+    {
+     "yazi": "Industrial Vehicles",
+     "link": "/product-category/fire-trucks/industrial-vehicles/"
+    },
+    {
+     "yazi": "Tankers",
+     "link": "/product-category/fire-trucks/industrial-vehicles/tankers/"
+    },
+    {
+     "yazi": "Components",
+     "link": "/product-category/components/"
+    },
+    {
+     "yazi": "All products",
+     "link": "/products/"
+    },
+    {
+     "yazi": "Download catalogue",
+     "link": "/wp-content/uploads/2026/11/B1-Fire-Catalog.pdf"
+    }
+   ],
+   "k_baslik": "Company",
+   "k_liste": [
+    {
+     "yazi": "About us",
+     "link": "/company/about-us/"
+    },
+    {
+     "yazi": "Mission & Vision",
+     "link": "/company/mission-vision/"
+    },
+    {
+     "yazi": "Careers",
+     "link": "/careers/"
+    },
+    {
+     "yazi": "News",
+     "link": "/news/"
+    },
+    {
+     "yazi": "Contact us",
+     "link": "/contact-us/"
+    }
+   ],
+   "i_baslik": "Contact",
+   "i_liste": [
+    {
+     "yazi": "Yazıbaşı Mah. Gümaksan Sk. No:1, Torbalı / İzmir / Türkiye",
+     "link": "https://www.google.com/maps/place/B1+Yang%C4%B1n/@38.2300224,27.3020143,17z/data=!4m6!3m5!1s0x14b9601d5c455555:0xe3fd84e985ba9edc!8m2!3d38.2300224!4d27.3020143"
+    },
+    {
+     "yazi": "+90 232 281 12 32",
+     "link": "tel:+902322811232"
+    },
+    {
+     "yazi": "[b1_eposta]",
+     "link": "mailto:[b1_eposta]"
+    }
+   ],
+   "dev": "B1yangın",
+   "hak": "© B1yangın. All rights reserved. Made by <a href=\"https://directo.com.tr\" >Directo</a>",
+   "kvkk": "KVKK",
+   "kvkkl": "/kvkk/"
+  },
+  "ust": {
+   "dugme": "Get in touch",
+   "dugmel": "/contact-us/"
+  }
+ },
+ "tr": {
+  "ana": {
+   "ust": "B1YANGIN · İZMİR",
+   "baslik": "Kahramanların Araçlarını Tasarlıyoruz",
+   "metin": "Uluslararası standartlarda üretilen itfaiye araçları, 45 metreye kadar hidrolik platform ve döner merdivenler ile yangınla mücadele ekipmanları.",
+   "d1": "Ürünleri inceleyin",
+   "d1l": "/tr/products/",
+   "d2": "İletişime geçin",
+   "d2l": "/tr/iletisim/",
+   "video": 695,
+   "gorsel": 151,
+   "a_no": "01",
+   "a_etiket": "Ürün grupları",
+   "aileler": [
+    {
+     "ad": "İtfaiye araçları",
+     "link": "/tr/products/",
+     "gorsel": 901,
+     "sayi": "20.000",
+     "birim": "L",
+     "not": "Su tankeri tipi itfaiye aracında su tankı kapasitesi",
+     "metin": "Belediye, tanker, endüstriyel ve hızlı müdahale araçları."
+    },
+    {
+     "ad": "Hidrolik merdivenler",
+     "link": "/tr/product-category/itfaiye-araclari-tr/merdivenli-itfaiye-araclari-tr/",
+     "gorsel": 763,
+     "sayi": "32",
+     "birim": "m",
+     "not": "Hidrolik merdivenlerimizin kurtarma yüksekliği",
+     "metin": "18 ile 32 metre arası kurtarma yüksekliğine sahip hidrolik merdivenler."
+    },
+    {
+     "ad": "Yangınla mücadele ekipmanları",
+     "link": "/tr/product-category/yanginla-mucadele-ekipmanlari-tr/",
+     "gorsel": 902,
+     "sayi": "3.000",
+     "birim": "L/dk",
+     "not": "Stratus yangın monitörlerinin 10 bar'da maks. debisi",
+     "metin": "Elektrikli ve taşınabilir yangın monitörleri ile çıkrık sistemleri."
+    }
+   ],
+   "a_metin": "İzmir'de tasarlanan ve üretilen itfaiye araçları, 45 metreye kadar hidrolik platform ve döner merdivenler ile yangınla mücadele ekipmanları.",
+   "a_d": "Tüm ürünler",
+   "a_dl": "/tr/products/",
+   "b_no": "02",
+   "b_etiket": "Öne çıkan ürünler",
+   "b_baslik": "Mühendislik, rakamlarla doğrulanır.",
+   "b_kaydir": "Kaydırın",
+   "one": [
+    {
+     "etiket": "Hidrolik merdivenler",
+     "baslik": "Hidrolik merdivenli itfaiye araçları",
+     "gorsel": 763,
+     "s1": "32",
+     "b1": "m",
+     "n1": "Kurtarma yüksekliği",
+     "s2": "300",
+     "b2": "kg",
+     "n2": "Sepet kapasitesi",
+     "s3": "3.500",
+     "b3": "L/dk",
+     "n3": "Sepet monitörü",
+     "dugme": "Ürünü inceleyin",
+     "link": "/tr/product-category/itfaiye-araclari-tr/merdivenli-itfaiye-araclari-tr/"
+    },
+    {
+     "etiket": "Endüstriyel araçlar",
+     "baslik": "Tehlikeli madde müdahale aracı (HAZMAT)",
+     "gorsel": 764,
+     "s1": "10",
+     "b1": "m",
+     "n1": "Teleskopik aydınlatma direği",
+     "s2": "4",
+     "b2": "",
+     "n2": "LED projektör, her biri 100 W",
+     "s3": "",
+     "b3": "",
+     "n3": "",
+     "dugme": "Ürünü inceleyin",
+     "link": "/tr/product-category/itfaiye-araclari-tr/endustriyel-itfaiye-araclari-tr/"
+    },
+    {
+     "etiket": "İtfaiye araçları",
+     "baslik": "Su tankeri tipi itfaiye aracı",
+     "gorsel": 903,
+     "s1": "20.000",
+     "b1": "L",
+     "n1": "Su tankı",
+     "s2": "1.000",
+     "b2": "L",
+     "n2": "Köpük tankı",
+     "s3": "3.000",
+     "b3": "L/dk",
+     "n3": "Yangın pompası",
+     "dugme": "Ürünü inceleyin",
+     "link": "/tr/product-category/itfaiye-araclari-tr/endustriyel-itfaiye-araclari-tr/tanker-tipi-itfaiye-araclari/"
+    },
+    {
+     "etiket": "Yangınla mücadele ekipmanları",
+     "baslik": "Stratus PB",
+     "gorsel": 141,
+     "s1": "3.000",
+     "b1": "L/dk",
+     "n1": "10 bar'da maks. debi",
+     "s2": "±135",
+     "b2": "°",
+     "n2": "Yatay dönüş",
+     "s3": "5",
+     "b3": "saat",
+     "n3": "Çalışma süresi",
+     "dugme": "Ürünü inceleyin",
+     "link": "/tr/product-category/yanginla-mucadele-ekipmanlari-tr/"
+    }
+   ],
+   "c_gorsel": 792,
+   "c_etiket": "İzmir'de üretiliyor",
+   "c_baslik": "İzmir'de üretiliyor.",
+   "c_metin": "Zamanla yarışırken şansa yer yoktur; B1Yangın’ın güvenilir mühendisliği vardır.",
+   "c_d": "B1yangın hakkında",
+   "c_dl": "/tr/hakkimizda/",
+   "d_no": "03",
+   "d_etiket": "İletişim",
+   "d_baslik": "Bir sonraki aracınız için bize ulaşın.",
+   "d_metin": "Mühendislerimiz filonuz ve göreviniz için doğru çözümü hazırlar.",
+   "d_d": "Teklif isteyin",
+   "d_dl": "/tr/iletisim/",
+   "d_tel": "1"
+  },
+  "kurumsal": {
+   "ust": "KURUMSAL",
+   "baslik": "Bizi koruyanlar için mühendislik.",
+   "metin": "B1yangın, 2010 yılından bu yana İzmir'de itfaiye araçları ve yangınla mücadele ekipmanları tasarlayıp üretmektedir.",
+   "gorsel": 896,
+   "kartlar": [
+    {
+     "baslik": "Hakkımızda",
+     "metin": "İzmir Yazıbaşı'nda {tesis alanı} modern üretim alanı.",
+     "gorsel": 762,
+     "link": "/tr/hakkimizda/"
+    },
+    {
+     "baslik": "Misyon ve Vizyon",
+     "metin": "Yenilik, kalite ve çevreye saygı.",
+     "gorsel": 891,
+     "link": "/tr/misyon-ve-vizyon/"
+    },
+    {
+     "baslik": "Kariyer",
+     "metin": "İzmir'deki mühendislik ve üretim ekibimize katılın.",
+     "gorsel": 785,
+     "link": "/tr/kariyer/"
+    },
+    {
+     "baslik": "Haberler",
+     "metin": "Fuarlar, yeni araçlar ve şirket haberleri.",
+     "gorsel": 796,
+     "link": "/tr/haberler/"
+    }
+   ]
+  },
+  "_kurulus": {
+   "ust": "B1YANGIN HAKKINDA",
+   "baslik": "2010'dan bu yana İzmir'de geliştirilen itfaiye araçları ve yangınla mücadele ekipmanları.",
+   "metin": "B1yangın, şehir içi ve endüstriyel itfaiye araçları, 45 metreye kadar hidrolik platform ve döner merdivenler, su ve köpük kuleleri, kurtarma ve hızlı müdahale araçları ile temel yangınla mücadele ekipmanlarını uluslararası standartlarda üretmek üzere 2010 yılında kurulmuştur. Bugün üretimini Yazıbaşı, İzmir'deki {tesis alanı} modern tesisinde, alanında deneyimli mühendislik ve saha uzmanlarından oluşan geniş kadrosuyla sürdürmektedir."
+  },
+  "_kurulus_kurumsal": {
+   "baslik": "2010'dan bu yana İzmir'de mühendisliği yapılan itfaiye araçları ve yangınla mücadele ekipmanları.",
+   "metin": "B1yangın, uluslararası standartlara uygun şehir içi ve endüstriyel itfaiye araçları, 45 metreye kadar hidrolik platform ve döner merdivenler, su ve köpük kuleleri, kurtarma ve RIV tipi hızlı müdahale araçları ile temel yangınla mücadele ekipmanları üretmek amacıyla 2010 yılında kurulmuştur. Bugün İzmir Yazıbaşı'ndaki {tesis alanı} modern üretim tesisinde, alanında deneyimli mühendislik ve saha uzmanlarından oluşan geniş kadrosuyla üretim yapmaktadır."
+  },
+  "hakkimizda": {
+   "ust": "KURUMSAL",
+   "baslik": "Hakkımızda",
+   "metin": "2010 yılında temelleri atılan <b>B1Yangın</b>, her saniyenin hayati önem taşıdığı kritik anlarda hayat kurtarma ve güvenliği sağlama tutkusuyla yola çıktı.",
+   "gorsel": 762,
+   "a_ust": "BİZ KİMİZ",
+   "a_baslik": "Zamanla yarışırken şansa yer yoktur; B1Yangın’ın güvenilir mühendisliği vardır.",
+   "a_metin": "<p>2010 yılında temelleri atılan <b>B1Yangın</b>, her saniyenin hayati önem taşıdığı kritik anlarda hayat kurtarma ve güvenliği sağlama tutkusuyla yola çıktı. Kuruluşumuzdan bu yana küresel satış uzmanlığımızı ileri mühendislik kabiliyetlerimizle birleştirerek, yangınla mücadelenin en zorlu şartlarına hazır çözümler üretiyoruz.</p><p>Maddi kaygıların ötesinde, hayat kurtarmanın ve insan hayatını korumanın sorumluluğuyla İzmir Sarnıç’taki 3.000 m²’lik alandan başlayan yolculuğumuz; bugün <b>İzmir’deki 12.000 m²’lik Yazıbaşındaki üretim tesisimizde</b>, <b>alanında deneyimli mühendislik ve saha uzmanlarından oluşan geniş kadromuzla</b> devam ediyor. Sadece araç monte etmiyor; tasarımından imalatına, kalıp ve karkas kurulumundan sahadaki teslimatına kadar her aşamasında yüksek performans, güvenilirlik ve tutku barındıran entegre güvenlik teknolojileri geliştiriyoruz.</p><p>Uzman mühendislik ekibimiz; Uluslararası Standartlara tam uyumlu olarak:</p><ul><li style=\"font-weight: 400;\" aria-level=\"1\"><b>İlk Müdahale ve RIV Tipi Araçlar</b></li><li style=\"font-weight: 400;\" aria-level=\"1\"><b>Şehir İçi ve Endüstriyel Yangın Söndürme Araçları</b></li><li style=\"font-weight: 400;\" aria-level=\"1\"><b>45 Metreye Kadar Hidrolik Platform ve Döner Merdivenli Araçlar</b></li><li style=\"font-weight: 400;\" aria-level=\"1\"><b>Su ve Köpük Kuleleri</b></li><li style=\"font-weight: 400;\" aria-level=\"1\"><b>Temel Yangın Söndürme Ekipman ve Bileşenleri</b></li></ul><p>üretmektedir. Üstün Ar-Ge gücümüz, gelişmiş üretim teknolojilerimiz, yüksek kaliteli malzeme seçimimiz ve doğru çözüm ortaklıklarımızla; uluslararası pazarda kaliteden ve güvenlikten asla ödün vermeyen rekabetçi ve akılcı çözümler sunuyoruz.</p><p><b>Doğaya Saygı ve Geleceğe Sorumluluk En Büyük İlkemizdir.</b></p><p>Şeffaflık, iş etiği ve profesyonel dürüstlük ilkelerimizden sapmadan, içinde yaşadığımız çevreye ve doğaya değer veren sürdürülebilir bir üretim atmosferi sağlıyoruz. Faaliyet gösterdiğimiz her coğrafyada toplumsal ve hukuki değerlere saygı duyarak yangınla mücadele sektöründe yeni standartlar belirliyoruz. </p>",
+   "r_ust": "REFERANSLAR",
+   "r_baslik": "Fuarlar ve iş ortakları",
+   "logolar": [
+    {
+     "gorsel": 129,
+     "link": ""
+    },
+    {
+     "gorsel": 130,
+     "link": ""
+    },
+    {
+     "gorsel": 131,
+     "link": ""
+    }
+   ],
+   "c_ust": "ÇEVRE",
+   "c_baslik": "Çevreye duyarlılık önceliğimizdir.",
+   "c_metin": "Doğaya saygı ve geleceğe sorumluluk en büyük ilkemizdir. Şeffaflık, iş etiği ve profesyonel dürüstlük ilkelerimizden sapmadan, içinde yaşadığımız çevreye ve doğaya değer veren sürdürülebilir bir üretim ortamı sağlıyoruz. Faaliyet gösterdiğimiz her coğrafyada toplumsal ve hukuki değerlere saygı duyarak yangınla mücadele sektöründe yeni standartlar belirliyoruz."
+  },
+  "misyon": {
+   "ust": "KURUMSAL",
+   "baslik": "Misyon ve Vizyon",
+   "metin": "Yenilik, kalite ve çevreye saygı.",
+   "gorsel": 891,
+   "a_ust": "MİSYONUMUZ",
+   "a_baslik": "Ürün inovasyonu en önemli misyonumuzdur.",
+   "b_gorsel": 782,
+   "b_ust": "MİSYONUMUZ",
+   "b_baslik": "Her birimde inovasyon.",
+   "b_metin": "Ürün inovasyonu en önemli misyonumuzdur. B1yangın'da inovasyon odağı; uzmanlıktan yararlanmak, bilgi ve deneyimi paylaşmak için iç ve dış kaynaklardan oluşan çeşitli bir ekip kurmak anlamına gelir. Tüm birimlerimizde iç ve dış müşterilerimizin gereksinimlerini doğru algılar, beklentilerini karşılarken proaktif ve yenilikçi bir yaklaşım izleriz.",
+   "c_ust": "VİZYONUMUZ",
+   "c_baslik": "Yenilikçi ve mühendislik ürünü yangınla mücadele çözümleriyle sektörün tercih edilen markası olmak.",
+   "d_gorsel": 900,
+   "d_ust": "VİZYONUMUZ",
+   "d_baslik": "Rekabetçi fiyatla kalite ve güvenlik.",
+   "d_metin": "Vizyonumuz; yenilikçi ve mühendislik ürünü yangınla mücadele çözümlerimizle pazarda güçlü bir konum edinmek ve sektörün tercih edilen markası olmaktır. Uluslararası pazarda kalite ve güvenlikten ödün vermeden rekabetçi fiyat politikası izleriz.",
+   "k_baslik": "B1yangın'ı keşfedin"
+  },
+  "kariyer": {
+   "ust": "KARİYER",
+   "baslik": "Geleceği Birlikte İnşa Edelim",
+   "metin": "B1yangın ekibine katılın. Mühendislik, üretim ve kurumsal fonksiyonlarımız için başvurunuzu aşağıdaki form üzerinden iletebilirsiniz.",
+   "gorsel": 785,
+   "a_ust": "B1YANGIN’DA KARİYER",
+   "a_baslik": "Uzmanlığınızı yangın güvenliğinin geleceğine taşıyın.",
+   "a_metin": "<p>Başvurular İnsan Kaynakları ekibimiz tarafından değerlendirilir. Uygun pozisyon oluşması hâlinde sizinle iletişime geçilir.</p><p><strong>Çalışma yeri:</strong><br>Yazıbaşı Mah. Gümaksan Sk. No:1<br>Torbalı / İzmir / Türkiye</p><p><strong>İletişim:</strong><br><a href=\"mailto:{e-posta}\">{e-posta}</a></p><p><strong>Sosyal medya:</strong><br><a href=\"https://x.com/b1yangin\" target=\"_blank\" rel=\"noopener\">X</a> · <a href=\"https://www.instagram.com/b1_yangin/\" target=\"_blank\" rel=\"noopener\">Instagram</a> · <a href=\"https://tr.linkedin.com/company/b1-fire-security-systems\" target=\"_blank\" rel=\"noopener\">LinkedIn</a> · <a href=\"https://www.youtube.com/@b1yangin\" target=\"_blank\" rel=\"noopener\">YouTube</a></p>",
+   "f_baslik": "İş Başvuru Formu",
+   "f_metin": "Zorunlu alanları doldurun ve özgeçmişinizi PDF, DOC veya DOCX biçiminde yükleyin. En fazla dosya boyutu 5 MB’dır."
+  },
+  "iletisim": {
+   "ust": "İLETİŞİM",
+   "baslik": "İletişim",
+   "metin": "Filonuzu, görevinizi ve ihtiyaçlarınızı bize anlatın. Mühendislerimiz sizinle iletişime geçsin.",
+   "gorsel": 778,
+   "a_ust": "B1YANGIN",
+   "a_baslik": "Bizi ziyaret edin, arayın veya yazın.",
+   "a_adres": "ADRES",
+   "a_tel": "TELEFON",
+   "a_posta": "E-POSTA",
+   "f_ust": "MESAJ GÖNDERİN",
+   "f_baslik": "Size nasıl yardımcı olabiliriz?",
+   "k_ust": "B1YANGIN HAKKINDA",
+   "k_baslik": "2010 yılında temelleri atılan B1Yangın, her saniyenin hayati önem taşıdığı kritik anlarda hayat kurtarma ve güvenliği sağlama tutkusuyla yola çıktı.",
+   "k_metin": "2010 yılında kurulan B1yangın; uluslararası standartlara uygun itfaiye araçları, hidrolik merdivenler, su ve köpük kuleleri ile temel yangınla mücadele ekipmanları geliştirip üretmektedir. Alanında deneyimli mühendislik ve saha uzmanlarından oluşan geniş kadromuz, İzmir Yazıbaşı'ndaki {tesis alanı} modern üretim tesisimizde çalışmaktadır."
+  },
+  "kvkk": {
+   "ust": "YASAL",
+   "baslik": "KVKK",
+   "metin": "B1yangın kişisel verilerin korunmasına ilişkin aydınlatma metinleri, politikaları ve başvuru formları.",
+   "gorsel": 785,
+   "belgeler": [
+    {
+     "ad": "Ziyaretçi Aydınlatma Metni",
+     "dosya": 715
+    },
+    {
+     "ad": "Tedarikçi Çalışanı Aydınlatma Metni",
+     "dosya": 716
+    },
+    {
+     "ad": "Tedarikçi Aydınlatma Metni",
+     "dosya": 717
+    },
+    {
+     "ad": "Potansiyel Müşteri Aydınlatma Metni",
+     "dosya": 718
+    },
+    {
+     "ad": "Müşteri Çalışanı Aydınlatma Metni",
+     "dosya": 719
+    },
+    {
+     "ad": "Müşteri Aydınlatma Metni",
+     "dosya": 720
+    },
+    {
+     "ad": "Kişisel Verilerin Korunması Genel Politikası",
+     "dosya": 721
+    },
+    {
+     "ad": "İnternet Sitesi Kullanıcıları İçin Aydınlatma Metni",
+     "dosya": 722
+    },
+    {
+     "ad": "İlgili Kişi Başvuru Formu",
+     "dosya": 723
+    },
+    {
+     "ad": "Hizmet Sağlayıcı Çalışanı Aydınlatma Metni",
+     "dosya": 724
+    },
+    {
+     "ad": "Hizmet Sağlayıcı Aydınlatma Metni",
+     "dosya": 725
+    },
+    {
+     "ad": "Gizlilik Politikası",
+     "dosya": 726
+    },
+    {
+     "ad": "Çerez Politikası",
+     "dosya": 727
+    },
+    {
+     "ad": "Çalışan Aydınlatma Metni",
+     "dosya": 728
+    },
+    {
+     "ad": "Çalışan Adayı Aydınlatma Metni",
+     "dosya": 729
+    }
+   ]
+  },
+  "haberler": {
+   "ust": "KURUMSAL",
+   "baslik": "Haberler",
+   "metin": "B1yangın'dan güncel gelişmeler, fuarlar ve ürün haberleri.",
+   "gorsel": 796
+  },
+  "urunler": {
+   "ust": "ÜRÜNLER",
+   "baslik": "Ürünler",
+   "metin": "İzmir'de tasarlanan ve üretilen itfaiye araçları, hidrolik merdivenler ve yangınla mücadele ekipmanları.",
+   "gorsel": 761,
+   "katalog": "Türkçe kataloğu indir",
+   "kartlar": [
+    {
+     "baslik": "Hızlı Müdahale Araçları",
+     "metin": "İlk müdahale için pickup tabanlı ve hafif sınıf araçlar.",
+     "gorsel": 769,
+     "link": "/tr/product-category/itfaiye-araclari-tr/hizli-mudahale-araclari-tr/"
+    },
+    {
+     "baslik": "Şehir İçi İtfaiye Araçları",
+     "metin": "Şehir içi kullanım ve belediye filoları için itfaiye araçları.",
+     "gorsel": 767,
+     "link": "/tr/product-category/itfaiye-araclari-tr/sehir-ici-itfaiye-araclari-tr/"
+    },
+    {
+     "baslik": "Merdivenli İtfaiye Araçları",
+     "metin": "18 ile 32 metre arası kurtarma yüksekliğine sahip hidrolik merdivenler.",
+     "gorsel": 763,
+     "link": "/tr/product-category/itfaiye-araclari-tr/merdivenli-itfaiye-araclari-tr/"
+    },
+    {
+     "baslik": "Endüstriyel İtfaiye Araçları",
+     "metin": "Endüstriyel tesisler için itfaiye araçları ve tehlikeli madde müdahale aracı.",
+     "gorsel": 768,
+     "link": "/tr/product-category/itfaiye-araclari-tr/endustriyel-itfaiye-araclari-tr/"
+    },
+    {
+     "baslik": "İtfaiye Tankerleri",
+     "metin": "Büyük ölçekli yangın müdahalesi için yüksek kapasiteli su tankerleri.",
+     "gorsel": 779,
+     "link": "/tr/product-category/itfaiye-araclari-tr/endustriyel-itfaiye-araclari-tr/tanker-tipi-itfaiye-araclari/"
+    },
+    {
+     "baslik": "Yangınla Mücadele Ekipmanları",
+     "metin": "Elektrikli ve taşınabilir yangın monitörleri ile çıkrık sistemleri.",
+     "gorsel": 784,
+     "link": "/tr/product-category/yanginla-mucadele-ekipmanlari-tr/"
+    }
+   ]
+  },
+  "kategori": {
+   "ust": "ÜRÜNLER",
+   "metin": "İzmir'de tasarlanan ve üretilen itfaiye araçları, hidrolik merdivenler ve yangınla mücadele ekipmanları."
+  },
+  "haber": {
+   "hepsi": "Tüm haberler",
+   "son": "Son haberler"
+  },
+  "haberkart": {
+   "etiket": "Haberler",
+   "devam": "Devamını oku"
+  },
+  "yok": {
+   "ust": "HATA 404",
+   "baslik": "Bu sayfaya ulaşılamıyor.",
+   "metin": "Aradığınız sayfa taşınmış veya artık mevcut olmayabilir.",
+   "gorsel": 153,
+   "d1": "Ana sayfaya dön",
+   "d1l": "/tr/",
+   "d2": "Ürünleri inceleyin",
+   "d2l": "/tr/products/"
+  },
+  "alt": {
+   "soz": "Bizi koruyanlar için tasarlandı ve üretildi.",
+   "u_baslik": "Ürünler",
+   "u_liste": [
+    {
+     "yazi": "Hızlı Müdahale Araçları",
+     "link": "/tr/product-category/itfaiye-araclari-tr/hizli-mudahale-araclari-tr/"
+    },
+    {
+     "yazi": "Şehir İçi İtfaiye Araçları",
+     "link": "/tr/product-category/itfaiye-araclari-tr/sehir-ici-itfaiye-araclari-tr/"
+    },
+    {
+     "yazi": "Merdivenli İtfaiye Araçları",
+     "link": "/tr/product-category/itfaiye-araclari-tr/merdivenli-itfaiye-araclari-tr/"
+    },
+    {
+     "yazi": "Endüstriyel İtfaiye Araçları",
+     "link": "/tr/product-category/itfaiye-araclari-tr/endustriyel-itfaiye-araclari-tr/"
+    },
+    {
+     "yazi": "İtfaiye Tankerleri",
+     "link": "/tr/product-category/itfaiye-araclari-tr/endustriyel-itfaiye-araclari-tr/tanker-tipi-itfaiye-araclari/"
+    },
+    {
+     "yazi": "Yangınla Mücadele Ekipmanları",
+     "link": "/tr/product-category/yanginla-mucadele-ekipmanlari-tr/"
+    },
+    {
+     "yazi": "Tüm ürünler",
+     "link": "/tr/products/"
+    },
+    {
+     "yazi": "Kataloğu indir",
+     "link": "/wp-content/uploads/2026/11/B1_Fire_KatalogK_TR.pdf"
+    }
+   ],
+   "k_baslik": "Kurumsal",
+   "k_liste": [
+    {
+     "yazi": "Hakkımızda",
+     "link": "/tr/hakkimizda/"
+    },
+    {
+     "yazi": "Misyon ve Vizyon",
+     "link": "/tr/misyon-ve-vizyon/"
+    },
+    {
+     "yazi": "Kariyer",
+     "link": "/tr/kariyer/"
+    },
+    {
+     "yazi": "Haberler",
+     "link": "/tr/haberler/"
+    },
+    {
+     "yazi": "İletişim",
+     "link": "/tr/iletisim/"
+    }
+   ],
+   "i_baslik": "İletişim",
+   "i_liste": [
+    {
+     "yazi": "Yazıbaşı Mah. Gümaksan Sk. No:1, Torbalı / İzmir / Türkiye",
+     "link": "https://www.google.com/maps/place/B1+Yang%C4%B1n/@38.2300224,27.3020143,17z/data=!4m6!3m5!1s0x14b9601d5c455555:0xe3fd84e985ba9edc!8m2!3d38.2300224!4d27.3020143"
+    },
+    {
+     "yazi": "+90 232 281 12 32",
+     "link": "tel:+902322811232"
+    },
+    {
+     "yazi": "[b1_eposta]",
+     "link": "mailto:[b1_eposta]"
+    }
+   ],
+   "dev": "B1yangın",
+   "hak": "© B1yangın. Tüm hakları saklıdır. Hazırlayan: <a href=\"https://directo.com.tr\" >Directo</a>",
+   "kvkk": "KVKK",
+   "kvkkl": "/tr/kvkk-tr/"
+  },
+  "ust": {
+   "dugme": "İletişime geçin",
+   "dugmel": "/tr/iletisim/"
+  }
+ }
+}
