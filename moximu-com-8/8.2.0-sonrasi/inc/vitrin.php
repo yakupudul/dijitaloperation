@@ -53,14 +53,15 @@ function mx_vitrin(): array
             $row('saglik_turizmi', 'Sağlık turizmi paketi', 'Yurt dışından hasta için çok dilli sayfalar, arama ve reklam.', null, '', '/fiyatlar/saglik-turizmi-paketi/'),
             $row('yerel', 'SEO, harita ve reklam paketi', 'Dört kanal birlikte: arama, harita, Google ve Instagram reklamı.', $p['yerel'], 'ay', '/fiyatlar/yerel-klinik-paketi/', $p['yerel_sonra']),
             $row('seo', 'Klinik SEO', 'Google aramalarında tedavi ve ilçe sayfalarıyla görünürlük.', $p['seo'], 'ay', '/hizmetlerimiz/klinik-seo/', $p['seo_sonra']),
-            $row('harita', 'Google İşletme Profili', 'Haritada çıkan kartınızın düzenli bakımı, şube başına.', $p['harita'], 'ay', '/hizmetlerimiz/google-isletme-profili/'),
+            $row('harita', 'Google İşletme Profili', 'Haritadaki işletme kaydınızın düzenli bakımı, şube başına.', $p['harita'], 'ay', '/hizmetlerimiz/google-isletme-profili/'),
             $row('ads', 'Google Ads yönetimi', 'Reklam bütçesi ayrıdır.', $p['ads'], 'ay', '/hizmetlerimiz/google-ads/'),
             $row('meta', 'Instagram ve Facebook reklamı', 'Reklam bütçesi ayrıdır.', $p['meta'], 'ay', '/hizmetlerimiz/instagram-facebook-reklamlari/'),
             $row('web', 'Klinik web sitesi', 'Hekim ve tedavi sayfaları, randevu formu, WhatsApp ve ölçüm kurulumu dahil.', $p['web'], 'tek sefer', '/hizmetlerimiz/klinik-web-sitesi/'),
         ],
+        'fiyatlar' => array_map('intval', array_intersect_key($p, array_flip(['paket', 'seo', 'seo_dil', 'harita', 'ads', 'ads_paket', 'meta', 'meta_paket', 'web', 'web_dil']))),
         'analiz' => [
             'baslik' => 'Ücretsiz klinik analizi',
-            'metin' => 'Sitenizi ve Google kartınızı inceleyip ilk bulguları WhatsApp’tan iletiyoruz.',
+            'metin' => 'Sitenizi ve Google İşletme Profilinizi inceleyip bulguları WhatsApp’tan iletiyoruz.',
             'url' => home_url('/ucretsiz-klinik-analizi/'),
         ],
         'iletisim' => [

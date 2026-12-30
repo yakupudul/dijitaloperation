@@ -54,7 +54,7 @@ function mx_ayar_zaman(string $ad): int
 }
 
 /**
- * Yayındaki kampanya; kapalıysa ya da süresi dolduysa null. Kampanya bitince 6 aylık plandaki site hediyesi kendi
+ * Yayındaki kampanya; kapalıysa ya da süresi dolduysa null. Kampanya bitince 6 aylık paketteki site hediyesi kendi
  * son gününe kadar sürer: o dönemde dizide 'yil' de bulunur ve sayfada bitiş günü yazılmaz.
  */
 function mx_kampanya(): ?array
@@ -76,8 +76,8 @@ function mx_kampanya(): ?array
     $ts = mx_ayar_zaman('hediye_bitis');
     if ($ts > time()) {
         $yil = (string) wp_date('Y', $ts);
-        $k = ['ts' => $ts, 'yil' => $yil, 'etiket' => $yil, 'baslik' => '6 aylık planda klinik web siteniz hediye',
-            'metin' => $yil.' boyunca başlayan kliniklere; web sitesinin değeri {fiyat:web}.', 'buton' => 'Planları inceleyin', 'baglanti' => '/fiyatlar/'];
+        $k = ['ts' => $ts, 'yil' => $yil, 'etiket' => $yil, 'baslik' => '6 aylık pakete klinik web sitesi hediye',
+            'metin' => $yil.' boyunca SEO ve harita kaydı paketiyle başlayan kliniklere; web sitesinin değeri {fiyat:web}.', 'buton' => 'Planları inceleyin', 'baglanti' => '/fiyatlar/'];
     }
 
     return $k;
@@ -97,7 +97,7 @@ function mx_kampanya_tarih(bool $ek = false): string
     return $gun->format('j').' '.($ek ? mx_ek($ay, 'e') : $ay);
 }
 
-/** Üst şeritteki cümle: "31 Aralık’a kadar 6 aylık planda web sitesi hediye"; kampanya bittikten sonra "2027 boyunca …". */
+/** Üst şeritteki cümle: "31 Aralık’a kadar 6 aylık pakete web sitesi hediye"; kampanya bittikten sonra "2027 boyunca …". */
 function mx_kampanya_cumle(): string
 {
     $k = mx_kampanya();
@@ -105,7 +105,7 @@ function mx_kampanya_cumle(): string
         return '';
     }
 
-    return (isset($k['yil']) ? $k['yil'].' boyunca' : mx_kampanya_tarih(true).' kadar').' 6 aylık planda web sitesi hediye';
+    return (isset($k['yil']) ? $k['yil'].' boyunca' : mx_kampanya_tarih(true).' kadar').' 6 aylık pakete web sitesi hediye';
 }
 
 /** Metindeki {fiyat:…} ve {kampanya:…} yazımlarını güncel değerle değiştirir. */
@@ -124,7 +124,7 @@ function mx_fiyat_tokens(string $metin): string
         if ($m[1] === 'kampanya') {
             return match ($m[2]) {
                 'tarih' => mx_kampanya_tarih(),
-                'hediye' => mx_kampanya() ? 'Altı aylık planla birlikte alınırsa '.(isset(mx_kampanya()['yil']) ? '' : mx_kampanya_tarih(true).' kadar ').'hediye edilir.' : '',
+                'hediye' => mx_kampanya() ? 'SEO ve harita kaydı paketi 6 aylık planla alınırsa '.(isset(mx_kampanya()['yil']) ? '' : mx_kampanya_tarih(true).' kadar ').'hediye edilir.' : '',
                 default => $m[0],
             };
         }
