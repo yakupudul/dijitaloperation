@@ -1,0 +1,1557 @@
+From c1fac6dcf30b44b9fbc8d90e4d00cf8532dd9ca8 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 09:51:11 +0000
+Subject: [PATCH] =?UTF-8?q?Site=20kimli=C4=9Fi:=20ayr=C4=B1=20firma=20gibi?=
+ =?UTF-8?q?=20konu=C5=9Fan=20ikinci=20site=20kendi=20ad=C4=B1yla=20ve=20ke?=
+ =?UTF-8?q?ndi=20kurallar=C4=B1yla=20yaz=C4=B1l=C4=B1r?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Birden çok sitesi olan markada yazıcı, konu listesi, son kontrol ve gönderim kapısı yalnız markayı tanıyordu;
+ikinci sitenin yazıları bu yüzden markanın adını, mağazasını ve sözlerini taşıyordu.
+
+- SiteIdentity: site başına iki liste (brand_memory satırı, taşıma yok): kendini nasıl anlatır, hiç geçmeyecek sözler.
+- Hiç geçmeyecek sözler o sitenin engelleyen kuralıdır: yazıcıya giden bilgiden düşer, o konudaki fikir yazılmadan
+  kapanır, yazıya girerse düzelttirilir, son kontrolde tutulur, siteye gönderilmez.
+- Yazıcı markanın öteki sitesinin sayfalarını ve yazılarını artık görmez, onlara bağlantı vermez.
+- Giriş: Marka > Ayarlar > "Siteye özel anlatım" ya da save-brand-fact (site_id); get-brand bunu site_rules olarak gösterir.
+- Kaydı olmayan site eskisi gibi çalışır.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Me1PhNH5n3PD5Zs9Wg6CKG
+---
+ PRODUCT_CAPABILITY_LEDGER.md                  |   1 +
+ .../Operator/Portfolio/BrandSettings.php      |  27 ++-
+ app/Mcp/Servers/MoxdopServer.php              |   2 +
+ app/Mcp/Tools/SaveBrandFact.php               |  26 ++-
+ app/Services/Brand/BrandFacts.php             |   8 +-
+ app/Services/Compliance/ComplianceChecker.php |   5 +-
+ app/Services/Compliance/ForbiddenTerms.php    |  38 ++++-
+ .../Compliance/SectorPackRegistry.php         |  12 +-
+ app/Services/Epicrisis/Epicrisis.php          |  14 +-
+ .../ExternalWrites/ContentComplianceGate.php  |  10 +-
+ .../ExternalWrites/ExternalWriteService.php   |   8 +-
+ app/Services/ExternalWrites/RedLines.php      |   5 +-
+ app/Services/Mcp/BrandBriefing.php            |   3 +
+ app/Services/Repair/SeoFieldsBatch.php        |   7 +-
+ app/Services/Site/BrandMemoryService.php      |  12 +-
+ app/Services/Site/BrokenTranslations.php      |   2 +-
+ app/Services/Site/ChangeApplier.php           |   6 +-
+ app/Services/Site/ContentMap.php              |   2 +
+ app/Services/Site/ContentPlanner.php          | 103 +++++++-----
+ app/Services/Site/ContentRecipe.php           |   6 +-
+ app/Services/Site/ContentTopics.php           |  17 +-
+ app/Services/Site/ImageAlts.php               |   4 +-
+ app/Services/Site/SiteIdentity.php            | 140 +++++++++++++++
+ app/Services/Site/UrlAnalyzer.php             |   4 +-
+ app/Services/Work/ContentAutopilot.php        |  19 ++-
+ .../portfolio/brand-settings.blade.php        |  24 +++
+ tests/Feature/Site/SiteIdentityTest.php       | 159 ++++++++++++++++++
+ 27 files changed, 566 insertions(+), 98 deletions(-)
+ create mode 100644 app/Services/Site/SiteIdentity.php
+ create mode 100644 tests/Feature/Site/SiteIdentityTest.php
+
+diff --git a/PRODUCT_CAPABILITY_LEDGER.md b/PRODUCT_CAPABILITY_LEDGER.md
+index 61f4946f..dfba728e 100644
+--- a/PRODUCT_CAPABILITY_LEDGER.md
++++ b/PRODUCT_CAPABILITY_LEDGER.md
+@@ -4884,3 +4884,4 @@ ## Müşteri paneli, Sürüm 1 Çekirdek (2026-11-20, yakup: "doğruysa beklemed
+ - **Müşteri durumu (2026-12-01).** `ClientStanding`: Portföy'de her ödeyen markanın satırında aylık ücret, kaçıncı ay, geciken para ve 0–100 durum sayısı (ödeme, talep amacı, bu ayın teslimi); "Ayrılma riski önce" sıralaması. 60'ın altındaki marka Bugün'e ilk yapılacak adımla düşer. Yalnız yönetici görür, müşteri panelinde yoktur.
+ - **Kendiliğinden olanlar (2026-12-01).** `/kendiliginden` (Sistem › Kurallar): sistemin sorulmadan yaptığı her şey tek listede, açık mı kapalı mı, nereden kapatılır; altında hiçbir zaman kendiliğinden olmayanlar (yorum yanıtı, silme, müşteriye mesaj, reklam bütçesi, noindex). `AutomaticRules`.
+ - **Reklam ile organik çakışması (2026-12-01).** Google Ads › Arama terimleri: sitenin organikte zaten ilk üçte olduğu terimlere son 28 günde ödenen tutar ve terimler (`PaidOrganicOverlap`). Yalnız okur, hesaba yazmaz.
++- **Site kimliği (2026-12-29).** `SiteIdentity`: a brand with several websites can have one that speaks as a firm of its own. Per website (one `brand_memory` row, kind `site`; Marka › Ayarlar › "Siteye özel anlatım", or `save-brand-fact` with `site_id`): how the site presents itself (the writer's `house_rules`) and words its texts never hold. The never-words are blocking rules of that site only: every AI step that writes for it gets the brand without them (name, areas, facts, epikriz, notes, pages of its own site only), an idea about such a word closes unwritten, a text with one is corrected, held at the last check and refused by the send gate and the red lines. `get-brand` shows them as `site_rules`. A website without the row is told by the brand as before.
+diff --git a/app/Livewire/Operator/Portfolio/BrandSettings.php b/app/Livewire/Operator/Portfolio/BrandSettings.php
+index d5ddb92e..227cbbc3 100644
+--- a/app/Livewire/Operator/Portfolio/BrandSettings.php
++++ b/app/Livewire/Operator/Portfolio/BrandSettings.php
+@@ -33,6 +33,7 @@
+ use App\Services\Portfolio\UnassignedWebsites;
+ use App\Services\Site\Showcase\SiteQuestions;
+ use App\Services\Site\Showcase\SiteShowcase;
++use App\Services\Site\SiteIdentity;
+ use App\Support\Ai\AiRouteKeys;
+ use App\Support\AssetIntent;
+ use App\Support\Integrations\ProviderRegistry;
+@@ -48,7 +49,8 @@
+ /**
+  * Marka › Ayarlar › Marka bilgileri (`part` = info): sector (the brand's one sector; assets inherit it), service areas
+  * (one list, "fiziksel şube"), services — the one place they are edited: ★ = ana (`priority = main`), add, remove, the
+- * hub page each is mapped to, "Sayfalardan hizmet çıkar" and its proposals — the brand's forbidden phrases and
++ * hub page each is mapped to, "Sayfalardan hizmet çıkar" and its proposals — the brand's forbidden phrases, what holds
++ * for one of its websites only ("Siteye özel anlatım", with two or more sites) and
+  * "Sitede yorum ve soru göster" (Sorular ve yorumlar: Google reviews and page questions on the brand's WordPress sites).
+  * Dijital varlıklar (`part` = assets): the brand's assets with bind / unbind / move through the ownership guard and the
+  * transfer service. Goals and constraints are edited once, in İş bağlamı (BrandShow).
+@@ -83,6 +85,12 @@ final class BrandSettings extends Component
+     /** Markaya özel yasaklı ifadeler, one per line (only this brand's content). */
+     public string $forbidden = '';
+ 
++    /** @var array<int|string, string> website id => how this site presents itself, one line each (SiteIdentity) */
++    public array $siteSay = [];
++
++    /** @var array<int|string, string> website id => what its texts never hold, one per line */
++    public array $siteNever = [];
++
+     /** @var array<int|string, string> proposal id => edited name */
+     public array $proposalNames = [];
+ 
+@@ -106,6 +114,10 @@ public function mount(int|string $brandId, string $part = 'info'): void
+         $this->part = $part === 'assets' ? 'assets' : 'info';
+         $this->sectorId = $brand->sector_id !== null ? (string) $brand->sector_id : '';
+         $this->forbidden = implode("\n", ForbiddenTermsLibrary::brandPhrases($brand));
++        foreach (SiteIdentity::ofBrand($brand) as $row) {
++            $this->siteSay[$row['site_id']] = implode("\n", $row['say']);
++            $this->siteNever[$row['site_id']] = implode("\n", $row['never']);
++        }
+     }
+ 
+     public function saveSector(): void
+@@ -256,6 +268,18 @@ public function saveForbidden(ForbiddenTermsLibrary $library): void
+         $this->message = 'Markaya özel yasaklı ifadeler kaydedildi.';
+     }
+ 
++    /** Siteye özel anlatım: one website's own lines and never-words; both empty = the site speaks for the brand. */
++    public function saveSiteIdentity(int $siteId): void
++    {
++        $this->actor();
++        $site = $this->brand()->digitalAssets()->where('type', 'website')->findOrFail($siteId);
++        $this->validate(['siteSay.'.$siteId => ['nullable', 'string', 'max:10000'], 'siteNever.'.$siteId => ['nullable', 'string', 'max:10000']]);
++        $new = SiteIdentity::write($site, preg_split('/\R/u', $this->siteSay[$siteId] ?? '') ?: [], preg_split('/\R/u', $this->siteNever[$siteId] ?? '') ?: []);
++        $this->siteSay[$siteId] = implode("\n", $new->say);
++        $this->siteNever[$siteId] = implode("\n", $new->never);
++        $this->message = 'Siteye özel anlatım kaydedildi: '.($site->domain ?: $site->name).'.';
++    }
++
+     /** Sorular ve yorumlar on / off: every paired site gets it (or loses it) on the next write. */
+     public function toggleShowcase(SiteShowcase $showcase): void
+     {
+@@ -378,6 +402,7 @@ public function render(BrandAccountCandidates $candidates, UnassignedWebsites $w
+             'offeringPages' => BrandWorkspaceReadService::offeringPages($offerings->map(fn (BrandOffering $o): int => (int) $o->id)->all()),
+             'proposals' => $proposals,
+             'assets' => $assets,
++            'sites' => $brand->digitalAssets()->where('type', 'website')->orderBy('id')->get(),
+             'bindings' => $bindings,
+             'bindOptions' => $isAdmin ? collect($candidates->forBrand($brand))->mapWithKeys(fn (array $c): array => ['r:'.$c['resource_id'] => $c['type_label'].' · '.$c['name']])
+                 ->merge($websites->list()->mapWithKeys(fn (DigitalAsset $s): array => ['w:'.$s->id => 'Web sitesi · '.$s->domain]))->all() : [],
+diff --git a/app/Mcp/Servers/MoxdopServer.php b/app/Mcp/Servers/MoxdopServer.php
+index fda1a5bb..fca444fc 100644
+--- a/app/Mcp/Servers/MoxdopServer.php
++++ b/app/Mcp/Servers/MoxdopServer.php
+@@ -73,6 +73,8 @@
+ ## Where things are true
+ - `get-brand` → `facts`: the brand file MoxDOP builds by rules from its own data (no AI). Treat it as the truth.
+ - The operator's decisions and notes (inside the file) win over anything you think.
++- `get-brand` → `site_rules`: websites of the brand that speak as a firm of their own: how each presents itself (`say`) and
++  the words its texts never hold (`never`). They win over the brand's facts in every text for that site.
+ - `get-brand` → `epicrisis`: the brand's epikriz, the record every AI step in MoxDOP reads (facts with source and
+   confidence, the synthesis, lessons) and `open_questions` MoxDOP still has for the operator. When the operator tells
+   you a fact about a brand (a phone, warranty, price, expert, what sets it apart) or answers one of those questions,
+diff --git a/app/Mcp/Tools/SaveBrandFact.php b/app/Mcp/Tools/SaveBrandFact.php
+index d23cab45..8148974c 100644
+--- a/app/Mcp/Tools/SaveBrandFact.php
++++ b/app/Mcp/Tools/SaveBrandFact.php
+@@ -4,7 +4,9 @@
+ 
+ use App\Models\Brand;
+ use App\Models\BrandEpicrisisItem;
++use App\Models\DigitalAsset;
+ use App\Services\Epicrisis\Epicrisis;
++use App\Services\Site\SiteIdentity;
+ use Illuminate\Contracts\JsonSchema\JsonSchema;
+ use Illuminate\Validation\Rule;
+ use InvalidArgumentException;
+@@ -13,7 +15,7 @@
+ use Laravel\Mcp\Server\Attributes\Description;
+ use Laravel\Mcp\Server\Tool;
+ 
+-#[Description('Writes a fact the OPERATOR told you in chat into the brand\'s epikriz (the record every AI step reads): verified and locked, it wins over every other source of its field. Only what the operator himself said, never your own guess or something read from data. field: a fact field (phone, warranty, material, license, price, expert, process, differentiator…) or a synthesis kind (positioning, voice, say, dont_say…). scope: the service or branch it is about. question_id: when it answers one of get-brand\'s epicrisis.open_questions. replaces_id: the epikriz line it corrects. Write the value in Turkish, plain.')]
++#[Description('Writes a fact the OPERATOR told you in chat into the brand\'s epikriz (the record every AI step reads): verified and locked, it wins over every other source of its field. Only what the operator himself said, never your own guess or something read from data. field: a fact field (phone, warranty, material, license, price, expert, process, differentiator…) or a synthesis kind (positioning, voice, say, dont_say…). scope: the service or branch it is about. question_id: when it answers one of get-brand\'s epicrisis.open_questions. replaces_id: the epikriz line it corrects. site_id: only for what holds for ONE website of the brand (a site that speaks as a firm of its own; get-brand shows it as site_rules), with field say (lines that site\'s writer follows) or dont_say (names, places, promises its texts never hold: such a text is not sent), one per line. Write the value in Turkish, plain.')]
+ class SaveBrandFact extends Tool
+ {
+     public function handle(Request $request): Response
+@@ -26,11 +28,15 @@ public function handle(Request $request): Response
+             'scope' => ['nullable', 'string', 'max:160'],
+             'question_id' => ['nullable', 'integer'],
+             'replaces_id' => ['nullable', 'integer'],
++            'site_id' => ['nullable', 'integer'],
+         ]);
+         $brand = Brand::query()->find($validated['brand_id']);
+         if ($brand === null) {
+             return Response::error('Marka bulunamadı.');
+         }
++        if (($validated['site_id'] ?? null) !== null) {
++            return $this->forSite($brand, (int) $validated['site_id'], (string) ($validated['field'] ?? ''), $validated['value']);
++        }
+         $epicrisis = app(Epicrisis::class);
+         if (($validated['question_id'] ?? null) !== null) {
+             $question = BrandEpicrisisItem::query()->where('brand_id', $brand->id)->where('layer', BrandEpicrisisItem::QUESTION)->where('status', BrandEpicrisisItem::OPEN)->find($validated['question_id']);
+@@ -57,6 +63,23 @@ public function handle(Request $request): Response
+         return Response::text('Epikrize yazıldı: #'.$item->id.' '.$item->line().' (doğrulandı, kilitli).');
+     }
+ 
++    /** Adds lines to one website's own rules (SiteIdentity); they are taken out in Marka › Ayarlar. */
++    private function forSite(Brand $brand, int $siteId, string $field, string $value): Response
++    {
++        $site = DigitalAsset::query()->where('brand_id', $brand->id)->where('type', 'website')->find($siteId);
++        if ($site === null) {
++            return Response::error('Site #'.$siteId.' bu markanın web sitesi değil.');
++        }
++        if (! in_array($field, ['say', 'dont_say'], true)) {
++            return Response::error('site_id yalnız say ve dont_say ile yazılır.');
++        }
++        $now = SiteIdentity::for($site);
++        $lines = preg_split('/\R/u', $value) ?: [];
++        $new = $field === 'say' ? SiteIdentity::write($site, [...$now->say, ...$lines], $now->never) : SiteIdentity::write($site, $now->say, [...$now->never, ...$lines]);
++
++        return Response::text('Siteye yazıldı ('.($site->domain ?: $site->name).'). Nasıl anlatılır: '.(implode(' | ', $new->say) ?: 'boş').'. Hiç geçmez: '.(implode(', ', $new->never) ?: 'boş').'.');
++    }
++
+     /** @return array<string, mixed> */
+     public function schema(JsonSchema $schema): array
+     {
+@@ -69,6 +92,7 @@ public function schema(JsonSchema $schema): array
+             'scope' => $schema->string()->description('The service or branch it is about (optional).'),
+             'question_id' => $schema->integer()->description('The open question this answers (get-brand epicrisis.open_questions).'),
+             'replaces_id' => $schema->integer()->description('The epikriz line this corrects.'),
++            'site_id' => $schema->integer()->description('Only with field say or dont_say: the one website of the brand it holds for.'),
+         ];
+     }
+ }
+diff --git a/app/Services/Brand/BrandFacts.php b/app/Services/Brand/BrandFacts.php
+index 117fb1bc..816cc29a 100644
+--- a/app/Services/Brand/BrandFacts.php
++++ b/app/Services/Brand/BrandFacts.php
+@@ -18,6 +18,7 @@
+ use App\Services\Queries\QueryNormalizer;
+ use App\Services\Site\Analysis\SiteAnalysisReader;
+ use App\Services\Site\ContentPlanner;
++use App\Services\Site\SiteIdentity;
+ use App\Services\Site\SiteScope;
+ use App\Support\SchemaState;
+ use Carbon\CarbonImmutable;
+@@ -139,11 +140,12 @@ public static function write(Brand $brand, string $key, string $text, ?int $user
+     }
+ 
+     /**
+-     * The card for an AI pack: each filled field's lines, the operator's text where locked.
++     * The card for an AI pack: each filled field's lines, the operator's text where locked. For a text of one website the
++     * lines that hold one of its never-words (SiteIdentity) stay out.
+      *
+      * @return array<string, list<string>>
+      */
+-    public function forPrompt(Brand $brand): array
++    public function forPrompt(Brand $brand, ?DigitalAsset $site = null): array
+     {
+         $out = [];
+         foreach ($this->card($brand)['fields'] as $key => $field) {
+@@ -153,7 +155,7 @@ public function forPrompt(Brand $brand): array
+             }
+         }
+ 
+-        return $out;
++        return SiteIdentity::for($site)->never === [] ? $out : array_filter(array_map(ForbiddenTerms::forBrand($brand, $site)->allowed(...), $out));
+     }
+ 
+     /** The card as a markdown section of the brand file. */
+diff --git a/app/Services/Compliance/ComplianceChecker.php b/app/Services/Compliance/ComplianceChecker.php
+index 4879b369..19295528 100644
+--- a/app/Services/Compliance/ComplianceChecker.php
++++ b/app/Services/Compliance/ComplianceChecker.php
+@@ -4,6 +4,7 @@
+ 
+ use App\Models\ComplianceRule;
+ use App\Services\SeoTasks\SeoText;
++use App\Services\Site\SiteIdentity;
+ use Illuminate\Support\Collection;
+ 
+ /**
+@@ -46,7 +47,9 @@ public function checkText(string $text, Collection $rules, string $source): arra
+                 }
+                 $needle = SeoText::fold($pattern);
+                 // Exact folded phrase, or the same phrase with Turkish suffixes (garantili, indirimli, liderimiz).
+-                if ($needle !== '' && (str_contains($folded, ' '.$needle.' ') || SeoText::matchesPhrase($text, $pattern))) {
++                // A site's never-word is mostly a name: any word that starts with it counts ("mağazamızda", "ornekfirma.com").
++                if ($needle !== '' && (str_contains($folded, ' '.$needle.' ') || SeoText::matchesPhrase($text, $pattern)
++                    || ($rule->origin === SiteIdentity::ORIGIN && strlen($needle) >= 4 && str_contains($folded, ' '.$needle)))) {
+                     $found = $pattern;
+                     break;
+                 }
+diff --git a/app/Services/Compliance/ForbiddenTerms.php b/app/Services/Compliance/ForbiddenTerms.php
+index 44326c71..f557ea17 100644
+--- a/app/Services/Compliance/ForbiddenTerms.php
++++ b/app/Services/Compliance/ForbiddenTerms.php
+@@ -4,8 +4,10 @@
+ 
+ use App\Models\Brand;
+ use App\Models\ComplianceRule;
++use App\Models\DigitalAsset;
+ use App\Models\ServiceCategory;
+ use App\Services\ExternalWrites\ContentComplianceGate;
++use App\Services\Site\SiteIdentity;
+ use Illuminate\Support\Collection;
+ 
+ /**
+@@ -23,9 +25,10 @@ final class ForbiddenTerms
+     /** @param  Collection<int, ComplianceRule>  $rules */
+     private function __construct(private readonly Collection $rules) {}
+ 
+-    public static function forBrand(?Brand $brand): self
++    /** With a site: the text is for that website, so its own never-words (SiteIdentity) block it too. */
++    public static function forBrand(?Brand $brand, ?DigitalAsset $site = null): self
+     {
+-        return new self($brand !== null ? self::forbiddenOnly(app(SectorPackRegistry::class)->rulesForBrand($brand)) : collect());
++        return new self($brand !== null ? self::forbiddenOnly(app(SectorPackRegistry::class)->rulesForBrand($brand, $site)) : collect());
+     }
+ 
+     public static function forSector(?int $sectorId): self
+@@ -70,6 +73,27 @@ public function scrub(string $text): string
+         return $text === '' || ! $capitalized ? $text : mb_strtoupper(mb_substr($text, 0, 1)).mb_substr($text, 1);
+     }
+ 
++    /** @return list<string> the site's own never-words found in the text */
++    public function own(string $text): array
++    {
++        return self::found($text, $this->rules->filter(fn (ComplianceRule $r): bool => $r->origin === SiteIdentity::ORIGIN));
++    }
++
++    /**
++     * @param  list<string>  $lines
++     * @return list<string> the lines without one of the site's never-words
++     */
++    public function allowed(array $lines): array
++    {
++        return array_values(array_filter($lines, fn (string $line): bool => $this->own($line) === []));
++    }
++
++    /** A line the writer may copy: '' when it names what the site never says (a name cut out leaves half a sentence), else scrub(). */
++    public function line(string $text): string
++    {
++        return $this->own($text) !== [] ? '' : $this->scrub($text);
++    }
++
+     /** @return list<string> phrases of "uyar" rules found in the text */
+     public function warnings(string $text): array
+     {
+@@ -79,7 +103,15 @@ public function warnings(string $text): array
+     /** @return list<string> */
+     private function hits(string $text, bool $blocking): array
+     {
+-        $rules = $this->rules->filter(fn (ComplianceRule $r): bool => in_array($r->severity, ['high', 'medium'], true) === $blocking);
++        return self::found($text, $this->rules->filter(fn (ComplianceRule $r): bool => in_array($r->severity, ['high', 'medium'], true) === $blocking));
++    }
++
++    /**
++     * @param  Collection<int, ComplianceRule>  $rules
++     * @return list<string>
++     */
++    private static function found(string $text, Collection $rules): array
++    {
+         if ($rules->isEmpty() || trim($text) === '') {
+             return [];
+         }
+diff --git a/app/Services/Compliance/SectorPackRegistry.php b/app/Services/Compliance/SectorPackRegistry.php
+index f00bb124..658b9c9b 100644
+--- a/app/Services/Compliance/SectorPackRegistry.php
++++ b/app/Services/Compliance/SectorPackRegistry.php
+@@ -4,8 +4,10 @@
+ 
+ use App\Models\Brand;
+ use App\Models\ComplianceRule;
++use App\Models\DigitalAsset;
+ use App\Services\BrandSetup\BrandSetupMatcher;
+ use App\Services\SeoTasks\SeoText;
++use App\Services\Site\SiteIdentity;
+ use Illuminate\Support\Collection;
+ use Illuminate\Support\Facades\DB;
+ use InvalidArgumentException;
+@@ -91,11 +93,12 @@ public function syncDefaults(): int
+     }
+ 
+     /**
+-     * Active rules for the brand: its enabled sector packs, its sectors' own rules and its brand-only rules.
++     * Active rules for the brand: its enabled sector packs, its sectors' own rules and its brand-only rules. For a text of
++     * one website also that site's never-words (SiteIdentity), first, so the AI's phrase list never cuts them off.
+      *
+      * @return Collection<int, ComplianceRule>
+      */
+-    public function rulesForBrand(Brand $brand): Collection
++    public function rulesForBrand(Brand $brand, ?DigitalAsset $site = null): Collection
+     {
+         $packIds = array_map(fn (SectorPack $pack): string => $pack->id(), $this->forBrand($brand));
+         if ($packIds !== []) {
+@@ -104,7 +107,7 @@ public function rulesForBrand(Brand $brand): Collection
+         $scopes = [...$packIds, ...array_map(fn (string $code): string => self::SECTOR_PREFIX.$code, $brand->sectorCodes()), self::BRAND_PREFIX.$brand->id];
+         $marks = null;
+ 
+-        return ComplianceRule::query()->whereIn('pack_id', $scopes)->where('active', true)->orderBy('id')->get()
++        $rules = ComplianceRule::query()->whereIn('pack_id', $scopes)->where('active', true)->orderBy('id')->get()
+             ->each(function (ComplianceRule $rule) use ($brand, &$marks): void {
+                 if (! self::hasBrandToken($rule)) {
+                     return;
+@@ -115,6 +118,9 @@ public function rulesForBrand(Brand $brand): Collection
+                         ? array_map(fn (string $mark): string => str_replace(self::BRAND_TOKEN, $mark, (string) $pattern), $marks)
+                         : [(string) $pattern])->all()));
+             });
++        $own = SiteIdentity::for($site)->rules();
++
++        return $own === [] ? $rules : collect($own)->concat($rules);
+     }
+ 
+     public static function hasBrandToken(ComplianceRule $rule): bool
+diff --git a/app/Services/Epicrisis/Epicrisis.php b/app/Services/Epicrisis/Epicrisis.php
+index 2bc77431..621cf19d 100644
+--- a/app/Services/Epicrisis/Epicrisis.php
++++ b/app/Services/Epicrisis/Epicrisis.php
+@@ -5,8 +5,10 @@
+ use App\Models\Brand;
+ use App\Models\BrandEpicrisis;
+ use App\Models\BrandEpicrisisItem;
++use App\Models\DigitalAsset;
+ use App\Models\User;
+ use App\Services\Compliance\ForbiddenTerms;
++use App\Services\Site\SiteIdentity;
+ use Illuminate\Support\Collection;
+ use Illuminate\Support\Facades\DB;
+ use InvalidArgumentException;
+@@ -169,9 +171,10 @@ public function markdown(Brand $brand): string
+      * The slice of the record one AI work reads. Null brand or an empty record → null (the AI input stays as it was).
+      *
+      * @param  ?string  $slice  content | ads | gbp | reply | meta; null = everything
++     * @param  ?DigitalAsset  $site  the website the text is for: lines with one of its never-words (SiteIdentity) stay out
+      * @return array{brand: string, positioning: ?string, facts: list<string>, insights: list<string>, evidence: list<string>, lessons: list<string>, unknown: list<string>}|null
+      */
+-    public function forPrompt(?Brand $brand, ?string $slice = null, bool $track = true): ?array
++    public function forPrompt(?Brand $brand, ?string $slice = null, bool $track = true, ?DigitalAsset $site = null): ?array
+     {
+         if ($brand === null) {
+             return null;
+@@ -184,7 +187,8 @@ public function forPrompt(?Brand $brand, ?string $slice = null, bool $track = tr
+         // The writers copy what they read: a line in the business's own words that holds a forbidden phrase of its sector
+         // ("garanti" in health) cannot be written anyway, so it is left out rather than cut into another meaning
+         // ("söyleme" lines and lessons name what not to say, so they keep theirs).
+-        $terms = ForbiddenTerms::forBrand($brand);
++        $terms = ForbiddenTerms::forBrand($brand, $site);
++        $items = $items->filter(fn (BrandEpicrisisItem $i): bool => $terms->own($i->line().' '.data_get($i->detail, 'answer')) === []);
+         $usable = fn (BrandEpicrisisItem $i): bool => $i->field === 'dont_say' || $terms->blocking($i->line().' '.data_get($i->detail, 'answer')) === [];
+         $in = fn (string $group, string $key): bool => $slice === null || in_array($slice, (array) config('moxdop-epicrisis.'.$group.'.'.$key.'.slices', self::SLICES), true);
+         $order = array_flip(array_keys((array) config('moxdop-epicrisis.fields')));
+@@ -209,7 +213,7 @@ public function forPrompt(?Brand $brand, ?string $slice = null, bool $track = tr
+         }
+ 
+         return [
+-            'brand' => (string) $brand->name,
++            'brand' => SiteIdentity::name($brand, $site),
+             'positioning' => $positioning?->value,
+             'facts' => $facts->map(fn (BrandEpicrisisItem $i): string => $i->line().' ('.mb_strtolower(BrandEpicrisisItem::CONFIDENCE_LABELS[$i->confidence] ?? $i->confidence).')')->all(),
+             'insights' => $insights->map(fn (BrandEpicrisisItem $i): string => $i->line().(data_get($i->detail, 'answer') ? ' → Cevap: '.data_get($i->detail, 'answer') : ''))->all(),
+@@ -220,9 +224,9 @@ public function forPrompt(?Brand $brand, ?string $slice = null, bool $track = tr
+     }
+ 
+     /** forPrompt() for an AI input: [] when the brand has no record, so `+` leaves the input as it was. @return array<string, mixed> */
+-    public static function input(?Brand $brand, string $slice): array
++    public static function input(?Brand $brand, string $slice, ?DigitalAsset $site = null): array
+     {
+-        $pack = $brand !== null ? app(self::class)->forPrompt($brand, $slice) : null;
++        $pack = $brand !== null ? app(self::class)->forPrompt($brand, $slice, site: $site) : null;
+ 
+         return $pack !== null ? ['brand_epicrisis' => $pack] : [];
+     }
+diff --git a/app/Services/ExternalWrites/ContentComplianceGate.php b/app/Services/ExternalWrites/ContentComplianceGate.php
+index a6bc320b..2db31f74 100644
+--- a/app/Services/ExternalWrites/ContentComplianceGate.php
++++ b/app/Services/ExternalWrites/ContentComplianceGate.php
+@@ -4,6 +4,7 @@
+ 
+ use App\Models\Brand;
+ use App\Models\ComplianceRule;
++use App\Models\DigitalAsset;
+ use App\Services\Compliance\ComplianceAuditor;
+ use App\Services\Compliance\ComplianceChecker;
+ use App\Services\Compliance\ComplianceRuleKinds;
+@@ -36,14 +37,15 @@ public function __construct(
+     ) {}
+ 
+     /**
++     * @param  ?DigitalAsset  $site  the website the article is for: its own never-words (SiteIdentity) block it too
+      * @return list<array{field: string, field_label: string, rule_key: string, label: string, matched: string, excerpt: string, message: string, severity: string, blocking: bool}>
+      */
+-    public function violations(?Brand $brand, ArticleDraft $article): array
++    public function violations(?Brand $brand, ArticleDraft $article, ?DigitalAsset $site = null): array
+     {
+         if ($brand === null) {
+             return [];
+         }
+-        $rules = $this->packs->rulesForBrand($brand);
++        $rules = $this->packs->rulesForBrand($brand, $site);
+         if ($rules->isEmpty()) {
+             return [];
+         }
+@@ -107,9 +109,9 @@ public static function blocking(array $violations): array
+     }
+ 
+     /** Refuses delivery while blocking violations remain (message in Turkish, with the offending phrases). */
+-    public function assertCompliant(?Brand $brand, ArticleDraft $article, string $what = 'Metin'): void
++    public function assertCompliant(?Brand $brand, ArticleDraft $article, string $what = 'Metin', ?DigitalAsset $site = null): void
+     {
+-        $blocking = self::blocking($this->violations($brand, $article));
++        $blocking = self::blocking($this->violations($brand, $article, $site));
+         if ($blocking !== []) {
+             throw ValidationException::withMessages(['compliance' => $what.' sektör uyum kurallarına takılıyor: '.self::summary($blocking).'. "Yeniden yaz (uyumlu)" ile yeniden yazdır ya da metni düzenle.']);
+         }
+diff --git a/app/Services/ExternalWrites/ExternalWriteService.php b/app/Services/ExternalWrites/ExternalWriteService.php
+index 09471d07..df7b507f 100644
+--- a/app/Services/ExternalWrites/ExternalWriteService.php
++++ b/app/Services/ExternalWrites/ExternalWriteService.php
+@@ -312,7 +312,7 @@ public function requestContentDraft(User $user, DigitalAsset $site, array $paylo
+         if ($article === null && (blank($payload['html'] ?? null) || (int) ($payload['object_id'] ?? 0) < 1)) {
+             throw ValidationException::withMessages(['write' => 'Bu öneride gönderilecek metin yok.']);
+         }
+-        $this->assertArticleCompliant($site->brand_id, $article ?? ArticleDraft::fromArray(['title' => (string) ($payload['title'] ?? 'Sayfa'), 'html' => (string) $payload['html'], 'reference' => (string) ($payload['reference'] ?? 'content')]));
++        $this->assertArticleCompliant($site, $article ?? ArticleDraft::fromArray(['title' => (string) ($payload['title'] ?? 'Sayfa'), 'html' => (string) $payload['html'], 'reference' => (string) ($payload['reference'] ?? 'content')]));
+         $this->fixConnection($site);
+ 
+         return $this->queue(ExternalWriteAction::query()->create([
+@@ -338,7 +338,7 @@ public function requestArticleDrafts(User $user, DigitalAsset $site, ArticleDraf
+         $this->guard($user, ExternalWriteAction::CHANNEL_WORDPRESS);
+         $this->guardBrandless($site);
+         foreach ([$source, ...$translations] as $article) {
+-            $this->assertArticleCompliant($site->brand_id, $article, $article->language !== null ? 'Metin ('.$article->language.')' : 'Metin');
++            $this->assertArticleCompliant($site, $article, $article->language !== null ? 'Metin ('.$article->language.')' : 'Metin');
+         }
+         try {
+             $this->drafts->richConnection((int) $site->id);
+@@ -406,10 +406,10 @@ public function requestPostDate(User $user, DigitalAsset $site, Suggestion $sugg
+         ]));
+     }
+ 
+-    private function assertArticleCompliant(?int $brandId, ArticleDraft $article, string $what = 'Metin'): void
++    private function assertArticleCompliant(DigitalAsset $site, ArticleDraft $article, string $what = 'Metin'): void
+     {
+         try {
+-            app(ContentComplianceGate::class)->assertCompliant($brandId !== null ? Brand::query()->find($brandId) : null, $article, $what);
++            app(ContentComplianceGate::class)->assertCompliant($site->brand_id !== null ? Brand::query()->find($site->brand_id) : null, $article, $what, $site);
+         } catch (ValidationException $exception) {
+             throw ValidationException::withMessages(['write' => (string) collect($exception->errors())->flatten()->first()]);
+         }
+diff --git a/app/Services/ExternalWrites/RedLines.php b/app/Services/ExternalWrites/RedLines.php
+index 39f0dd42..8affadc0 100644
+--- a/app/Services/ExternalWrites/RedLines.php
++++ b/app/Services/ExternalWrites/RedLines.php
+@@ -3,6 +3,7 @@
+ namespace App\Services\ExternalWrites;
+ 
+ use App\Models\Brand;
++use App\Models\DigitalAsset;
+ use App\Models\ExternalWriteAction;
+ use App\Services\Compliance\ForbiddenTerms;
+ 
+@@ -32,7 +33,9 @@ public static function crossed(ExternalWriteAction $action): ?string
+         if ($brand === null) {
+             return null;
+         }
+-        $terms = ForbiddenTerms::forBrand($brand);
++        // A write to one website is also read against that site's own never-words (SiteIdentity).
++        $site = $action->digital_asset_id !== null ? DigitalAsset::query()->where('type', 'website')->find($action->digital_asset_id) : null;
++        $terms = ForbiddenTerms::forBrand($brand, $site);
+         foreach ($texts as $where => $text) {
+             $hits = $terms->blocking(strip_tags($text));
+             if ($hits !== []) {
+diff --git a/app/Services/Mcp/BrandBriefing.php b/app/Services/Mcp/BrandBriefing.php
+index b977e672..adf12929 100644
+--- a/app/Services/Mcp/BrandBriefing.php
++++ b/app/Services/Mcp/BrandBriefing.php
+@@ -10,6 +10,7 @@
+ use App\Models\ClaudeNote;
+ use App\Models\DigitalAsset;
+ use App\Services\Brand\BrandDossier;
++use App\Services\Site\SiteIdentity;
+ 
+ /**
+  * What Claude reads about a brand over MCP, in two layers that never mix:
+@@ -102,6 +103,8 @@ public function brand(Brand $brand, array $sections = [], bool $onlyChanged = fa
+             'brand' => ['id' => $brand->id, 'name' => $brand->name],
+             'facts' => ['source' => 'Marka dosyası: MoxDOP verisinden kurallarla derlenir, AI yorumu yok.', 'built_at' => $stored['built_at'] ?? null, 'sections' => $out],
+             'epicrisis' => $epicrisis,
++            // Site kimliği: a website of the brand that speaks as a firm of its own; a text for it follows these lines.
++            'site_rules' => SiteIdentity::ofBrand($brand),
+             'claude_notes' => ClaudeNote::query()->where('brand_id', $brand->id)->where('status', ClaudeNote::OPEN)->latest('id')->limit(self::NOTES)->get()
+                 ->map(fn (ClaudeNote $note): array => $note->toTool())->all(),
+         ];
+diff --git a/app/Services/Repair/SeoFieldsBatch.php b/app/Services/Repair/SeoFieldsBatch.php
+index 3555e011..eeca9193 100644
+--- a/app/Services/Repair/SeoFieldsBatch.php
++++ b/app/Services/Repair/SeoFieldsBatch.php
+@@ -14,6 +14,7 @@
+ use App\Services\Site\DoorwayCheck;
+ use App\Services\Site\SiteAi;
+ use App\Services\Site\SiteEvidence;
++use App\Services\Site\SiteIdentity;
+ use App\Services\Site\SiteScope;
+ use App\Services\Website\Pages\MainContentExtractor;
+ use App\Services\Website\PublicDiscovery\StoredHtmlReader;
+@@ -98,11 +99,14 @@ public function prepare(DigitalAsset $site, array $suggestionIds): array
+             return ['status' => 'ready', 'prepared' => 0, 'skipped' => 0];
+         }
+         $queries = $this->pageQueries($suggestions->map(fn (Suggestion $s): string => (string) $s->page->url)->all());
++        $forbidden = ForbiddenTerms::forBrand($brand, $site);
+         $pack = $this->brandPack($brand, (string) $suggestions->first()->page->category);
++        $pack = ['name' => SiteIdentity::name($brand, $site), 'services' => $forbidden->allowed($pack['services']), 'areas' => $forbidden->allowed($pack['areas'])] + $pack
++            + array_filter(['house_rules' => SiteIdentity::for($site)->houseRules()]);
+         $texts = $this->texts($site, $suggestions);
+         $result = $this->ai->run(new SeoFieldsBatchAgent, [
+             'brand' => $pack,
+-            'forbidden' => ForbiddenTerms::forBrand($brand)->phrases(),
++            'forbidden' => $forbidden->phrases(),
+             'pages' => $suggestions->map(fn (Suggestion $s): array => [
+                 'id' => (int) $s->id, 'url' => (string) $s->page->url, 'language' => (string) ($s->page->language ?: 'tr'),
+                 'category' => (string) ($s->page->category ?: 'diger'),
+@@ -129,7 +133,6 @@ public function prepare(DigitalAsset $site, array $suggestionIds): array
+             }
+         }
+         $compliance = BriefCompliance::forBrand($brand);
+-        $forbidden = ForbiddenTerms::forBrand($brand);
+         $answers = collect((array) ($result['data']['pages'] ?? []))->filter(fn ($p): bool => is_array($p) && is_int($p['id'] ?? null))->keyBy('id');
+         $names = ['brand' => self::words($pack['name']), 'areas' => self::words(implode(' ', $pack['areas']))];
+         $prepared = 0;
+diff --git a/app/Services/Site/BrandMemoryService.php b/app/Services/Site/BrandMemoryService.php
+index 7c7fbba3..518a9301 100644
+--- a/app/Services/Site/BrandMemoryService.php
++++ b/app/Services/Site/BrandMemoryService.php
+@@ -50,18 +50,20 @@ public function refreshProfile(Brand $brand): array
+ 
+     /**
+      * Only what the AI needs for these pages / clusters: profile, the pages' summaries, related pages' summaries (same
+-     * service or cluster target), last decisions on these targets, applicable standards.
++     * service or cluster target), last decisions on these targets, applicable standards. With a $site that speaks as a
++     * firm of its own (SiteIdentity) the brand is told the way that site may tell it, from its own pages only.
+      *
+      * @param  list<int>  $pageIds
+      * @param  list<int>  $clusterIds
+      * @return array{profile: array<string, mixed>, notes: array<string, mixed>, pages: list<array<string, mixed>>, related_pages: list<array<string, mixed>>, decisions: list<array<string, mixed>>, standards: list<array<string, mixed>>}
+      */
+-    public function contextFor(Brand $brand, array $pageIds, array $clusterIds): array
++    public function contextFor(Brand $brand, array $pageIds, array $clusterIds, ?DigitalAsset $site = null): array
+     {
++        $identity = SiteIdentity::for($site);
+         $profile = BrandMemory::query()->where('brand_id', $brand->id)->where('kind', 'profile')->where('ref_type', 'brand')->value('data');
+         $profile = is_array($profile) ? $profile : $this->refreshProfile($brand);
+         $notes = BrandMemory::query()->where('brand_id', $brand->id)->where('kind', 'profile')->where('ref_type', 'manual_notes')->value('data');
+-        $siteIds = DigitalAsset::query()->where('brand_id', $brand->id)->where('type', 'website')->pluck('id');
++        $siteIds = $site === null || $identity->isEmpty() ? DigitalAsset::query()->where('brand_id', $brand->id)->where('type', 'website')->pluck('id') : collect([(int) $site->id]);
+         $pageIds = Page::query()->whereIn('website_asset_id', $siteIds)->whereIn('id', $pageIds)->pluck('id')->map(fn ($id): int => (int) $id)->all();
+ 
+         // Related: pages of the same services, and the target pages of the given clusters.
+@@ -76,7 +78,7 @@ public function contextFor(Brand $brand, array $pageIds, array $clusterIds): arr
+             ->take(self::DECISION_LIMIT)->map(fn (BrandMemory $m): array => array_intersect_key((array) $m->data, array_flip(['type', 'title', 'decision', 'reason', 'page_id', 'cluster_id', 'at', 'applied_at', 'outcome'])))
+             ->values()->all();
+ 
+-        return [
++        $context = [
+             'profile' => $profile,
+             'notes' => is_array($notes) ? $notes : [],
+             'pages' => $this->summaries($brand, $pageIds),
+@@ -84,6 +86,8 @@ public function contextFor(Brand $brand, array $pageIds, array $clusterIds): arr
+             'decisions' => $decisions,
+             'standards' => app(ScopedStandards::class)->forContext($brand, $pageIds),
+         ];
++
++        return $site === null || $identity->isEmpty() ? $context : $identity->context($context, $brand, $site);
+     }
+ 
+     /**
+diff --git a/app/Services/Site/BrokenTranslations.php b/app/Services/Site/BrokenTranslations.php
+index b1c304af..777391ee 100644
+--- a/app/Services/Site/BrokenTranslations.php
++++ b/app/Services/Site/BrokenTranslations.php
+@@ -154,7 +154,7 @@ public function prepare(Suggestion $suggestion): array
+             return ['status' => 'not_applicable', 'message' => 'Sayfanın ya da kaynağının metni WordPress\'ten okunamadı (Elementor sayfası olabilir).'];
+         }
+         $sitePages = Page::query()->where('website_asset_id', $site->id)->where('is_indexable', true)->where('language', $page->language)->orderBy('path')->limit(300)->get(['url', 'title']);
+-        $terms = ForbiddenTerms::forBrand($brand);
++        $terms = ForbiddenTerms::forBrand($brand, $site);
+         $result = $this->ai->run(new TranslationFixAgent, [
+             'language' => (string) $page->language,
+             'page' => ['url' => (string) $page->url, 'title' => $page->title, 'meta_description' => $page->meta_description, 'html' => mb_substr($current, 0, self::MAX_HTML)],
+diff --git a/app/Services/Site/ChangeApplier.php b/app/Services/Site/ChangeApplier.php
+index e45433c7..aef12439 100644
+--- a/app/Services/Site/ChangeApplier.php
++++ b/app/Services/Site/ChangeApplier.php
+@@ -76,7 +76,7 @@ public function prepare(Suggestion $suggestion, ?array $given = null): array
+         if ($main !== null && ! $sitePages->contains(fn (Page $p): bool => $p->url === $main->url)) {
+             $sitePages->prepend($main);
+         }
+-        $context = $this->memory->contextFor($brand, [(int) $page->id], $suggestion->cluster_id !== null ? [(int) $suggestion->cluster_id] : []);
++        $context = $this->memory->contextFor($brand, [(int) $page->id], $suggestion->cluster_id !== null ? [(int) $suggestion->cluster_id] : [], $site);
+         $result = $given !== null ? ['status' => 'ready', 'data' => $given, 'prompt_version_id' => null] : $this->ai->run(new ApplyChangeAgent, [
+             'suggestion' => ['type' => $type, 'title' => $suggestion->title, 'reason' => $suggestion->reason, 'evidence' => $suggestion->evidence],
+             'main_page' => $main !== null ? ['url' => $main->url, 'title' => $main->title, 'h1' => $main->h1, 'headings' => array_slice(array_values((array) $main->headings), 0, 30)] : null,
+@@ -86,7 +86,7 @@ public function prepare(Suggestion $suggestion, ?array $given = null): array
+             'site_pages' => $sitePages->map(fn (Page $p): array => ['url' => (string) $p->url, 'title' => $p->title])->all(),
+             'technical' => PageTechnical::of($page),
+             'existing_schema' => self::existingSchema($page),
+-            'forbidden' => ForbiddenTerms::forBrand($brand)->phrases(),
++            'forbidden' => ForbiddenTerms::forBrand($brand, $site)->phrases(),
+             'brand' => $context['profile'], 'notes' => $context['notes'], 'standards' => $context['standards'], 'decisions' => $context['decisions'],
+         ] + $this->clusterPack($suggestion, $brand), 300, 'apply-change-'.$suggestion->id);
+         if ($result['status'] !== 'ready') {
+@@ -102,7 +102,7 @@ public function prepare(Suggestion $suggestion, ?array $given = null): array
+         $violations = ContentComplianceGate::blocking($gate->violations($brand, ArticleDraft::fromArray([
+             'title' => $proposal['new']['seo_title'] ?? ($page->title ?: 'Sayfa'), 'html' => $proposal['new']['html'] ?? '<p>'.e((string) ($proposal['new']['meta_description'] ?? $page->title ?? 'Sayfa')).'</p>',
+             'reference' => 'suggestion-'.$suggestion->id, 'meta_title' => (string) ($proposal['new']['seo_title'] ?? ''), 'meta_description' => (string) ($proposal['new']['meta_description'] ?? ''),
+-        ])));
++        ]), $site));
+         $action = (array) $suggestion->action;
+         if ($violations === [] && isset($proposal['new']['html']) && $suggestion->cluster_id !== null) {
+             // Kopya kontrolü: only what the AI added is compared with other brands' pages of the cluster.
+diff --git a/app/Services/Site/ContentMap.php b/app/Services/Site/ContentMap.php
+index b9a32948..533eed27 100644
+--- a/app/Services/Site/ContentMap.php
++++ b/app/Services/Site/ContentMap.php
+@@ -168,6 +168,8 @@ public function forWriter(Brand $brand, DigitalAsset $site, Cluster $cluster, Su
+         $articles = Suggestion::query()->where('brand_id', $brand->id)->where('action_type', SiteSuggestionTypes::CONTENT)->where('cluster_id', $cluster->id)
+             ->where('id', '!=', $suggestion->id)->whereIn('status', [Suggestion::APPROVED, Suggestion::APPLIED])->whereNotNull('action->article_write_id')
+             ->orderBy('id')->get(['id', 'title', 'action'])
++            // The brand's other website is no internal link target.
++            ->filter(fn (Suggestion $s): bool => (int) data_get($s->action, 'site_id', $site->id) === (int) $site->id)
+             ->map(fn (Suggestion $s): array => ['url' => (string) data_get($s->action, 'target_url', ''), 'title' => $s->title])
+             ->filter(fn (array $a): bool => $a['url'] !== '');
+ 
+diff --git a/app/Services/Site/ContentPlanner.php b/app/Services/Site/ContentPlanner.php
+index bb3e9417..c8abca3c 100644
+--- a/app/Services/Site/ContentPlanner.php
++++ b/app/Services/Site/ContentPlanner.php
+@@ -415,6 +415,9 @@ public function weekly(DigitalAsset $site, ?Collection $only = null, ?array $wan
+         } else {
+             $candidates = $this->candidates($brand, $site, $only, $previous, $sitePages, $main);
+         }
++        // A search for something this website never names (SiteIdentity: a place it does not serve) is no subject for it.
++        $terms = ForbiddenTerms::forBrand($brand, $site);
++        $candidates = array_values(array_filter($candidates, fn (array $c): bool => $terms->own((string) $c['query']) === []));
+         // A page a candidate strengthens is a page of the site even past the first pages by path (an update must find it).
+         $sitePages = $sitePages->merge(collect($candidates)->pluck('page')->filter())->unique('id')->values();
+         if ($candidates === []) {
+@@ -436,7 +439,7 @@ public function weekly(DigitalAsset $site, ?Collection $only = null, ?array $wan
+         $status = 'ready';
+         $message = null;
+         for ($round = 0; $round < 2 && $pending !== [] && $added < $capacity; $round++) {
+-            $result = $this->ai->run(new WeeklyContentAgent, $this->pack($brand, $pending, $notes, $previous, $sitePages, $main), 240, $only === null ? 'weekly'.($round > 0 ? '-again' : '') : null);
++            $result = $this->ai->run(new WeeklyContentAgent, $this->pack($brand, $site, $pending, $notes, $previous, $sitePages, $main), 240, $only === null ? 'weekly'.($round > 0 ? '-again' : '') : null);
+             if ($result['status'] !== 'ready') {
+                 $status = $result['status'];
+                 $message = $result['message'] ?? null;
+@@ -939,15 +942,15 @@ private function queryClusters(array $texts, array $clusterIds): array
+      * @param  Collection<int, Page>  $sitePages
+      * @return array<string, mixed>
+      */
+-    private function pack(Brand $brand, array $candidates, array $notes, Collection $previous, Collection $sitePages, string $main): array
++    private function pack(Brand $brand, DigitalAsset $site, array $candidates, array $notes, Collection $previous, Collection $sitePages, string $main): array
+     {
+         $clusterIds = collect($candidates)->map(fn (array $c): ?int => $c['row']?->cluster_id !== null ? (int) $c['row']->cluster_id : null)->filter()->unique()->values()->all();
+ 
+         return [
+-            'brand' => $this->memory->contextFor($brand, [], $clusterIds)['profile'],
++            'brand' => $this->memory->contextFor($brand, [], $clusterIds, $site)['profile'],
+             'language' => $main,
+             'month' => self::MONTHS[(int) now()->month].' '.now()->year,
+-            'brand_facts' => array_intersect_key(app(BrandFacts::class)->forPrompt($brand), array_flip(['questions', 'objections', 'praise', 'experts', 'seasonality', 'voice'])),
++            'brand_facts' => array_intersect_key(app(BrandFacts::class)->forPrompt($brand, $site), array_flip(['questions', 'objections', 'praise', 'experts', 'seasonality', 'voice'])),
+             'candidates' => array_map(function (array $c) use ($brand, $notes): array {
+                 $row = $c['row'];
+ 
+@@ -965,7 +968,7 @@ private function pack(Brand $brand, array $candidates, array $notes, Collection
+             'previous_titles' => $previous->take(150)->pluck('title')->values()->all(),
+             'site_pages' => $sitePages->map(fn (Page $p): array => ['url' => (string) $p->url, 'title' => $p->title, 'category' => $p->category])->values()->all(),
+         ] + array_filter(['house_rules' => DailyBlog::houseRules($brand), 'reader_questions' => DailyBlog::on($brand) ? DailyBlog::readerQuestions($brand) : []])
+-            + Epicrisis::input($brand, 'content');
++            + Epicrisis::input($brand, 'content', $site);
+     }
+ 
+     /**
+@@ -1183,7 +1186,7 @@ public function discover(DigitalAsset $site): array
+         $clusterNames = Cluster::query()->where('sector_id', $brand->sector_id)->whereIn('service_id', $services->keys())->orderBy('id')->limit(200)->pluck('name')->all();
+         $sitePages = $this->sitePages($site);
+         $result = $this->ai->run(new ContentDiscoveryAgent, [
+-            'brand' => $this->memory->contextFor($brand, [], [])['profile'],
++            'brand' => $this->memory->contextFor($brand, [], [], $site)['profile'],
+             'services' => $services->map(fn (string $name, int $id): array => ['id' => $id, 'name' => $name])->values()->all(),
+             'existing_clusters' => $clusterNames,
+             'queries' => $queries->map(fn (object $q): array => ['id' => (int) $q->id, 'text' => (string) $q->text, 'impressions_28d' => (int) $q->impressions_28d, 'clicks_28d' => (int) $q->clicks_28d])->all(),
+@@ -1336,7 +1339,7 @@ public function produce(ContentIdeaSubject $subject): array
+             'action_type' => SiteSuggestionTypes::CONTENT, 'target_type' => 'site', 'target_id' => $site->id, 'page_id' => null, 'cluster_id' => $subject->cluster->id,
+             'status' => Suggestion::OPEN, 'first_seen_at' => now(), 'last_seen_at' => now(),
+             'action' => ['site_id' => (int) $site->id, 'kind' => 'new', 'page_type' => $pageType,
+-                'target_url' => $pattern->targetUrl(SiteScope::origin($site), self::URL_TYPES[$pageType], SeoText::slugify(ForbiddenTerms::forBrand($brand)->scrub($title)), (string) ($subject->cluster->service?->primaryName?->raw_label ?? '')),
++                'target_url' => $pattern->targetUrl(SiteScope::origin($site), self::URL_TYPES[$pageType], SeoText::slugify(ForbiddenTerms::forBrand($brand, $site)->scrub($title)), (string) ($subject->cluster->service?->primaryName?->raw_label ?? '')),
+                 'outline' => array_slice($outline, 0, 12), 'questions' => array_slice(ClusterAudit::aiQuestions($subject->cluster, $brand), 0, 10), 'out_of_cluster' => false, 'week' => now()->format('o-\WW')],
+         ]);
+         $suggestion->forceFill(['action' => array_merge((array) $suggestion->action, array_filter([
+@@ -1368,17 +1371,21 @@ public function writeArticle(Suggestion $suggestion, ?string $language = null):
+         }
+         $sitePages = $this->sitePages($site);
+         $cluster = $suggestion->cluster_id !== null ? Cluster::query()->with(['mainQuery', 'clusterQueries.searchQuery'])->find($suggestion->cluster_id) : null;
+-        $context = $this->memory->contextFor($brand, $suggestion->page_id !== null ? [(int) $suggestion->page_id] : [], $cluster !== null ? [(int) $cluster->id] : []);
++        $context = $this->memory->contextFor($brand, $suggestion->page_id !== null ? [(int) $suggestion->page_id] : [], $cluster !== null ? [(int) $cluster->id] : [], $site);
+         $sourceLanguage = self::articleLanguage($suggestion, $site);
+         $language = $language !== null && in_array($language, self::siteLanguages($site), true) ? $language : $sourceLanguage;
+         $translation = $language !== $sourceLanguage && is_array($action['article'] ?? null);
+         if ($translation) {
+             return $this->translate($suggestion, $site, $brand, $cluster, $sitePages, $language);
+         }
+-        $terms = ForbiddenTerms::forBrand($brand);
++        $terms = ForbiddenTerms::forBrand($brand, $site);
++        // Site kimliği: an idea about something this website never names (a place it does not serve) is not written for it.
++        if (($action['kind'] ?? null) !== 'update' && ($own = $terms->own($suggestion->title.' . '.($action['query'] ?? ''))) !== []) {
++            return $this->closeIdea($suggestion, 'Bu sitenin konusu değil: ', 'Bu sitede anılmayan söz geçiyor: «'.implode('», «', $own).'».');
++        }
+         // Every input the writer copies loses its forbidden phrases first ("En iyi … seçerken" → "… seçerken"); repeated lines go once.
+-        $scrub = fn (array $lines): array => array_values(array_unique(array_filter(array_map(fn ($line): string => $terms->scrub((string) $line), $lines), fn (string $l): bool => $l !== '')));
+-        $text = fn (mixed $value): ?string => ($clean = $terms->scrub(trim((string) $value))) !== '' ? $clean : null;
++        $scrub = fn (array $lines): array => array_values(array_unique(array_filter(array_map(fn ($line): string => $terms->line((string) $line), $lines), fn (string $l): bool => $l !== '')));
++        $text = fn (mixed $value): ?string => ($clean = $terms->line(trim((string) $value))) !== '' ? $clean : null;
+         // What only this business can say (experts, branches, what its patients ask, praise and complaints): the writer must use some of it.
+         $scrubFacts = fn (array $facts): array => array_filter(array_map(fn (array $lines): array => array_slice($scrub($lines), 0, 12),
+             array_intersect_key($facts, array_flip(['experts', 'regions', 'questions', 'objections', 'praise']))));
+@@ -1407,19 +1414,19 @@ public function writeArticle(Suggestion $suggestion, ?string $language = null):
+                 'queries' => $scrub($cluster->clusterQueries->filter(fn (ClusterQuery $q): bool => $q->searchQuery !== null && ! $q->searchQuery->hidden)
+                     ->sortByDesc(fn (ClusterQuery $q): int => (int) $q->searchQuery->impressions)->map(fn (ClusterQuery $q): string => (string) $q->searchQuery->text)->take(30)->all()),
+                 // Questions already in the plan are not sent twice.
+-                'ai_questions' => array_values(array_diff($scrub(ClusterAudit::aiQuestions($cluster, $brand)), $questions)), 'service_areas' => ClusterAudit::serviceAreas($cluster, $brand) ?: null,
++                'ai_questions' => array_values(array_diff($scrub(ClusterAudit::aiQuestions($cluster, $brand)), $questions)), 'service_areas' => $terms->allowed(ClusterAudit::serviceAreas($cluster, $brand)) ?: null,
+                 'benchmarks' => $benchmarks ?: null, 'map' => $map ?: null],
+                 fn (mixed $v): bool => $v !== null && $v !== []) : null,
+-            'brand' => $context['profile'], 'brand_facts' => $scrubFacts(app(BrandFacts::class)->forPrompt($brand)) ?: null,
++            'brand' => $context['profile'], 'brand_facts' => $scrubFacts(app(BrandFacts::class)->forPrompt($brand, $site)) ?: null,
+             'notes' => $context['notes'], 'standards' => $context['standards'], 'related_pages' => [...$context['pages'], ...$context['related_pages']],
+             'language' => $language,
+             'site_pages' => $sitePages->map(fn (Page $p): array => ['url' => (string) $p->url, 'title' => $p->title])->values()->all(),
+             'forbidden' => $terms->phrases(),
+-        ] + array_filter(['house_rules' => DailyBlog::houseRules($brand), 'books' => WriterBooks::for($brand)]) + Epicrisis::input($brand, 'content');
++        ] + array_filter(['house_rules' => DailyBlog::houseRules($brand), 'books' => WriterBooks::for($brand)]) + Epicrisis::input($brand, 'content', $site);
+         $evidence = new SiteEvidence($sitePages->pluck('url')->map(fn ($u): string => (string) $u)->all());
+         // The numbers of the plan and the cluster (title, questions, queries: "20'lik diş") are the writer's own data, and
+-        // so are the facts of the brand's epikriz ("10 yıl garanti").
+-        $evidence->addNumbersFrom(['plan' => $input['plan'], 'cluster' => $input['cluster'] ?? [], 'epicrisis' => data_get($input, 'brand_epicrisis.facts', [])]);
++        // so are the facts of the brand's epikriz ("10 yıl garanti") and the site's own lines (SiteIdentity).
++        $evidence->addNumbersFrom(['plan' => $input['plan'], 'cluster' => $input['cluster'] ?? [], 'epicrisis' => data_get($input, 'brand_epicrisis.facts', []), 'site' => $context['profile']['house_rules'] ?? []]);
+         foreach ($context['pages'] as $page) {
+             $evidence->addNumbersFrom(['s' => $page['summary'], 'f' => $page['facts']]);
+         }
+@@ -1435,16 +1442,8 @@ public function writeArticle(Suggestion $suggestion, ?string $language = null):
+             }
+             if (is_array($brief) && isset($brief['not_offered'])) {
+                 // The search asks for something the business does not do ("damat dolgusu" at a clinic that only does
+-                // face filler, 2026-11-30): the idea closes, nothing is written and its topic is not planned again.
+-                $rest = (array) $suggestion->action;
+-                unset($rest['autopilot']);
+-                $suggestion->forceFill(['status' => Suggestion::DISMISSED, 'resolved_at' => now(), 'operator_note' => mb_substr('Marka bu hizmeti vermiyor: '.$brief['not_offered'], 0, 240),
+-                    'action' => $rest + ['not_offered' => ['reason' => $brief['not_offered'], 'at' => now()->toIso8601String()]]])->save();
+-                if (($topicId = (int) data_get($rest, 'topic_id')) > 0) {
+-                    ContentTopic::query()->whereKey($topicId)->update(['status' => 'dropped']);
+-                }
+-
+-                return ['status' => 'not_offered', 'message' => $brief['not_offered']];
++                // face filler, 2026-11-30).
++                return $this->closeIdea($suggestion, 'Marka bu hizmeti vermiyor: ', (string) $brief['not_offered']);
+             }
+             if (is_array($brief)) {
+                 $action['brief'] = $brief;
+@@ -1460,7 +1459,7 @@ public function writeArticle(Suggestion $suggestion, ?string $language = null):
+             $input['revise_from'] = array_intersect_key((array) $action['revise_from'], array_flip(['title', 'meta_title', 'meta_description', 'excerpt', 'html']));
+             $evidence->addNumbersFrom(['revise' => strip_tags((string) ($action['revise_from']['html'] ?? '')).' '.($action['revise_from']['title'] ?? '')]);
+             $rules = filled($action['revise_from']['title'] ?? null) && filled($action['revise_from']['html'] ?? null)
+-                ? ContentComplianceGate::forPrompt(app(ContentComplianceGate::class)->violations($brand, ArticleDraft::fromArray(['reference' => 'revise-'.$suggestion->id] + (array) $action['revise_from'])))
++                ? ContentComplianceGate::forPrompt(app(ContentComplianceGate::class)->violations($brand, ArticleDraft::fromArray(['reference' => 'revise-'.$suggestion->id] + (array) $action['revise_from']), $site))
+                 : [];
+             if ($rules !== []) {
+                 $input['fix'] = $rules;
+@@ -1470,7 +1469,7 @@ public function writeArticle(Suggestion $suggestion, ?string $language = null):
+         $checkRound = (int) ($action['check_rewrites'] ?? 0);
+         $blockRound = (int) ($action['block_fixes'] ?? 0);
+         $slot = 'article-'.$suggestion->id.($round > 0 ? '-r'.$round : '').($checkRound > 0 ? '-c'.$checkRound : '').($blockRound > 0 ? '-b'.$blockRound : '');
+-        $outcome = $this->writeWithFix($input, $evidence, $action, $cluster, $brand, $language, 'suggestion-'.$suggestion->id, $slot);
++        $outcome = $this->writeWithFix($input, $evidence, $action, $cluster, $brand, $site, $language, 'suggestion-'.$suggestion->id, $slot);
+         $firstWords = $outcome['status'] === 'ready' ? ContentFormat::words((string) $outcome['article']['html']) : 0;
+         if ($outcome['status'] === 'ready' && $outcome['attempts'] === 1 && ! isset($outcome['scrubbed']) && ContentFormat::tooShort($firstWords, $format)) {
+             // Too thin for its subject: written once more with the length it needs (one extra write at most); the first
+@@ -1478,7 +1477,7 @@ public function writeArticle(Suggestion $suggestion, ?string $language = null):
+             $input['fix'] = [['field' => 'html', 'phrase' => '', 'rule' => 'length', 'instruction' => 'The article has '.ContentFormat::words((string) $outcome['article']['html'])
+                 .' words; this subject ('.$format['label'].') needs '.$format['words'][0].'–'.$format['words'][1].'. Write it again in full depth: answer plan.focus_query completely, '
+                 .'cover what the first Google results and benchmarks cover, add the brand\'s own facts. No filler, no repetition.']];
+-            $longer = $this->writeOnce($input, $evidence, $action, $cluster, $brand, $language, 'suggestion-'.$suggestion->id, $slot.'-long');
++            $longer = $this->writeOnce($input, $evidence, $action, $cluster, $brand, $site, $language, 'suggestion-'.$suggestion->id, $slot.'-long');
+             if ($longer['status'] === 'queued') {
+                 return ['status' => 'queued'];
+             }
+@@ -1522,6 +1521,24 @@ public function writeArticle(Suggestion $suggestion, ?string $language = null):
+         return ['status' => 'ready'];
+     }
+ 
++    /**
++     * An idea that is not for this business or this website closes: nothing is written and its topic is not planned again.
++     *
++     * @return array{status: string, message: string}
++     */
++    private function closeIdea(Suggestion $suggestion, string $note, string $reason): array
++    {
++        $rest = (array) $suggestion->action;
++        unset($rest['autopilot']);
++        $suggestion->forceFill(['status' => Suggestion::DISMISSED, 'resolved_at' => now(), 'operator_note' => mb_substr($note.$reason, 0, 240),
++            'action' => $rest + ['not_offered' => ['reason' => $reason, 'at' => now()->toIso8601String()]]])->save();
++        if (($topicId = (int) data_get($rest, 'topic_id')) > 0) {
++            ContentTopic::query()->whereKey($topicId)->update(['status' => 'dropped']);
++        }
++
++        return ['status' => 'not_offered', 'message' => $reason];
++    }
++
+     /**
+      * The other-language version of a written article: a faithful translation of it (same headings, facts and links),
+      * never a new article. Stored under `action.translations.{lang}` (or `translations_blocked` when it breaks a sector
+@@ -1533,7 +1550,7 @@ public function writeArticle(Suggestion $suggestion, ?string $language = null):
+     private function translate(Suggestion $suggestion, DigitalAsset $site, Brand $brand, ?Cluster $cluster, Collection $sitePages, string $language): array
+     {
+         $source = (array) data_get($suggestion->action, 'article');
+-        $terms = ForbiddenTerms::forBrand($brand);
++        $terms = ForbiddenTerms::forBrand($brand, $site);
+         $input = [
+             'translate_from' => array_intersect_key($source, array_flip(['title', 'meta_title', 'meta_description', 'excerpt', 'html'])) + ['language' => (string) ($source['language'] ?? self::articleLanguage($suggestion, $site))],
+             'language' => $language,
+@@ -1543,7 +1560,7 @@ private function translate(Suggestion $suggestion, DigitalAsset $site, Brand $br
+         $evidence = new SiteEvidence($sitePages->pluck('url')->map(fn ($u): string => (string) $u)->all());
+         $evidence->addNumbersFrom(['t' => (string) ($source['title'] ?? ''), 'h' => strip_tags((string) ($source['html'] ?? ''))]);
+         $outcome = $this->writeWithFix($input, $evidence, ['kind' => data_get($suggestion->action, 'kind'), 'page_type' => data_get($suggestion->action, 'page_type')],
+-            $cluster, $brand, $language, 'suggestion-'.$suggestion->id.'-'.$language,
++            $cluster, $brand, $site, $language, 'suggestion-'.$suggestion->id.'-'.$language,
+             'translate-'.$suggestion->id.'-'.$language.(($round = (int) data_get($suggestion->action, 'rewrite', 0)) > 0 ? '-r'.$round : ''));
+         if ($outcome['status'] === 'invalid' || $outcome['status'] !== 'ready' && ! isset($outcome['article'])) {
+             return array_intersect_key($outcome, ['status' => 1, 'message' => 1]);
+@@ -1573,10 +1590,10 @@ private function translate(Suggestion $suggestion, DigitalAsset $site, Brand $br
+      * @param  array<string, mixed>  $action
+      * @return array{status: string, message?: string, article?: array<string, mixed>, violations: list<array<string, mixed>>, attempts: int, scrubbed?: int}
+      */
+-    private function writeWithFix(array $input, SiteEvidence $evidence, array $action, ?Cluster $cluster, Brand $brand, string $language, string $reference, string $slot): array
++    private function writeWithFix(array $input, SiteEvidence $evidence, array $action, ?Cluster $cluster, Brand $brand, DigitalAsset $site, string $language, string $reference, string $slot): array
+     {
+         for ($attempt = 1; $attempt <= 2; $attempt++) {
+-            $outcome = $this->writeOnce($input, $evidence, $action, $cluster, $brand, $language, $reference, $slot.'-'.$attempt);
++            $outcome = $this->writeOnce($input, $evidence, $action, $cluster, $brand, $site, $language, $reference, $slot.'-'.$attempt);
+             if ($outcome['status'] !== 'blocked' || $attempt === 2) {
+                 break;
+             }
+@@ -1590,7 +1607,7 @@ private function writeWithFix(array $input, SiteEvidence $evidence, array $actio
+             }
+         }
+         if ($outcome['status'] === 'blocked' && $outcome['violations'] !== [] && is_array($outcome['article'] ?? null)) {
+-            $outcome = $this->scrubbed($outcome, $brand, $cluster) ?? $outcome;
++            $outcome = $this->scrubbed($outcome, $brand, $site) ?? $outcome;
+         }
+ 
+         return $outcome + ['attempts' => $attempt];
+@@ -1603,7 +1620,7 @@ private function writeWithFix(array $input, SiteEvidence $evidence, array $actio
+      * @param  array{status: string, message?: string, article: array<string, mixed>, violations: list<array<string, mixed>>}  $outcome
+      * @return array{status: string, article: array<string, mixed>, violations: list<array<string, mixed>>, scrubbed: int}|null
+      */
+-    private function scrubbed(array $outcome, Brand $brand, ?Cluster $cluster): ?array
++    private function scrubbed(array $outcome, Brand $brand, DigitalAsset $site): ?array
+     {
+         $article = $outcome['article'];
+         $violations = $outcome['violations'];
+@@ -1614,7 +1631,7 @@ private function scrubbed(array $outcome, Brand $brand, ?Cluster $cluster): ?arr
+             if (trim(strip_tags((string) ($article['html'] ?? ''))) === '' || trim((string) ($article['title'] ?? '')) === '') {
+                 return null;
+             }
+-            $violations = ContentComplianceGate::blocking(app(ContentComplianceGate::class)->violations($brand, ArticleDraft::fromArray($article)));
++            $violations = ContentComplianceGate::blocking(app(ContentComplianceGate::class)->violations($brand, ArticleDraft::fromArray($article), $site));
+         }
+         if ($violations !== [] || mb_strlen(trim((string) ($article['title'] ?? ''))) < 5 || ContentFormat::words((string) ($article['html'] ?? '')) < 80) {
+             return null;
+@@ -1674,20 +1691,20 @@ private function brief(Suggestion $suggestion, DigitalAsset $site, Brand $brand,
+         if ($result['status'] !== 'ready') {
+             return null;
+         }
+-        $terms = ForbiddenTerms::forBrand($brand);
++        $terms = ForbiddenTerms::forBrand($brand, $site);
+         $data = (array) $result['data'];
+         if (($data['offered'] ?? true) === false) {
+             return ['not_offered' => mb_substr(trim((string) ($data['offered_reason'] ?? '')) ?: 'Aranan işlem markanın hizmetleri arasında yok.', 0, 200)];
+         }
+-        $lines = fn (mixed $list, int $max): array => array_values(array_slice(array_filter(array_map(fn ($l): string => $terms->scrub(mb_substr(trim((string) $l), 0, 240)), (array) $list), fn (string $l): bool => $l !== ''), 0, $max));
++        $lines = fn (mixed $list, int $max): array => array_values(array_slice(array_filter(array_map(fn ($l): string => $terms->line(mb_substr(trim((string) $l), 0, 240)), (array) $list), fn (string $l): bool => $l !== ''), 0, $max));
+         $brief = [
+-            'searched' => (bool) ($data['searched'] ?? false), 'intent' => $terms->scrub(mb_substr(trim((string) ($data['intent'] ?? '')), 0, 300)),
++            'searched' => (bool) ($data['searched'] ?? false), 'intent' => $terms->line(mb_substr(trim((string) ($data['intent'] ?? '')), 0, 300)),
+             'format' => mb_substr(trim((string) ($data['format'] ?? '')), 0, 200),
+             'top_results' => array_values(array_slice(array_filter(array_map(fn ($r): ?array => is_array($r) && filled($r['url'] ?? null) && str_starts_with((string) $r['url'], 'http')
+                 ? ['title' => mb_substr((string) ($r['title'] ?? ''), 0, 160), 'url' => mb_substr((string) $r['url'], 0, 400), 'covers' => $lines($r['covers'] ?? [], 8)] : null,
+                 (array) ($data['top_results'] ?? []))), 0, 5)),
+             'people_also_ask' => $lines($data['people_also_ask'] ?? [], 8), 'must_cover' => $lines($data['must_cover'] ?? [], 10), 'gaps' => $lines($data['gaps'] ?? [], 5),
+-            'brand_element' => $terms->scrub(mb_substr(trim((string) ($data['brand_element'] ?? '')), 0, 300)), 'outline' => $lines($data['outline'] ?? [], 10),
++            'brand_element' => $terms->line(mb_substr(trim((string) ($data['brand_element'] ?? '')), 0, 300)), 'outline' => $lines($data['outline'] ?? [], 10),
+             'at' => now()->toIso8601String(),
+         ];
+ 
+@@ -1747,7 +1764,7 @@ public static function siteLanguages(DigitalAsset $site): array
+      * @param  array<string, mixed>  $action
+      * @return array{status: string, message?: string, article?: array<string, mixed>, violations: list<array<string, mixed>>}
+      */
+-    private function writeOnce(array $input, SiteEvidence $evidence, array $action, ?Cluster $cluster, Brand $brand, string $language, string $reference, ?string $slot = null): array
++    private function writeOnce(array $input, SiteEvidence $evidence, array $action, ?Cluster $cluster, Brand $brand, DigitalAsset $site, string $language, string $reference, ?string $slot = null): array
+     {
+         $result = $this->ai->run(new WriteArticleAgent, $input, 600, $slot);
+         if ($result['status'] !== 'ready') {
+@@ -1775,7 +1792,7 @@ private function writeOnce(array $input, SiteEvidence $evidence, array $action,
+         ];
+         // Soru işareti (yakup 2026-11-18): a question title or heading the writer left without "?" gets it back by rule.
+         $article = QuestionMarks::article($article, $language);
+-        $violations = ContentComplianceGate::blocking(app(ContentComplianceGate::class)->violations($brand, ArticleDraft::fromArray($article)));
++        $violations = ContentComplianceGate::blocking(app(ContentComplianceGate::class)->violations($brand, ArticleDraft::fromArray($article), $site));
+         if ($violations !== []) {
+             return ['status' => 'blocked', 'message' => ContentComplianceGate::summary($violations), 'article' => $article, 'violations' => $violations];
+         }
+@@ -2007,6 +2024,7 @@ public function applyPageUpdate(Suggestion $suggestion, User $user): array
+     private function storeItem(Brand $brand, DigitalAsset $site, Collection $sitePages, array $item, array &$taken, array $extra, ?int $promptVersionId): ?string
+     {
+         $compliance = BriefCompliance::forBrand($brand);
++        $own = ForbiddenTerms::forBrand($brand, $site)->own((string) ($item['title'] ?? '').' . '.(is_string($extra['query'] ?? null) ? $extra['query'] : ''));
+         preg_match_all('/\d+(?:[.,]\d+)?/u', (string) ($extra['number_text'] ?? ''), $dataNumbers);
+         $evidence = new SiteEvidence($sitePages->pluck('url')->map(fn ($u): string => (string) $u)->all(), $dataNumbers[0]);
+         $title = trim((string) ($item['title'] ?? ''));
+@@ -2016,6 +2034,7 @@ private function storeItem(Brand $brand, DigitalAsset $site, Collection $sitePag
+             mb_strlen($title) < 5 => 'başlık boş',
+             in_array($folded, $taken, true) => 'aynı başlık zaten var',
+             ! $compliance->isCompliant($title) => 'sektörde yasaklı ifade',
++            $own !== [] => 'bu sitede anılmayan söz: «'.implode('», «', $own).'»',
+             ! $evidence->grounded($title) => 'veride olmayan sayı ya da adres',
+             // Dil (2026-11-28): an English site never gets a Turkish title (busranurozger.com got about fifty).
+             ($ideaLanguage = (string) ($extra['language'] ?? self::mainLanguage($site))) !== 'tr' && TopicFit::turkish($title) => 'başlık sitenin dilinde ('.strtoupper($ideaLanguage).') değil',
+diff --git a/app/Services/Site/ContentRecipe.php b/app/Services/Site/ContentRecipe.php
+index 01faff62..2a66ceb9 100644
+--- a/app/Services/Site/ContentRecipe.php
++++ b/app/Services/Site/ContentRecipe.php
+@@ -42,7 +42,7 @@ public function build(ContentIdeaSubject $subject): array
+         if ($result['status'] !== 'ready') {
+             return ['status' => $result['status']];
+         }
+-        $recipe = $this->validated($result['data'], $pack, $subject->page(), ForbiddenTerms::forBrand($brand));
++        $recipe = $this->validated($result['data'], $pack, $subject->page(), ForbiddenTerms::forBrand($brand, $subject->site));
+         if ($recipe === null) {
+             return ['status' => 'invalid'];
+         }
+@@ -58,7 +58,7 @@ public function pack(ContentIdeaSubject $subject): array
+         $cluster = $subject->cluster;
+         $page = $subject->page();
+         $score = $subject->score();
+-        $context = $this->memory->contextFor($brand, $page !== null ? [(int) $page->id] : [], [(int) $cluster->id]);
++        $context = $this->memory->contextFor($brand, $page !== null ? [(int) $page->id] : [], [(int) $cluster->id], $subject->site);
+         $queries = DB::table('cluster_queries as cq')->join('queries as q', 'q.id', '=', 'cq.query_id')->where('cq.cluster_id', $cluster->id)
+             ->where('q.hidden', false)->orderByDesc('q.impressions')->orderBy('q.id')->limit(25)->get(['q.id', 'q.text', 'q.impressions', 'q.is_suggested']);
+         $idea = array_filter([
+@@ -89,7 +89,7 @@ public function pack(ContentIdeaSubject $subject): array
+                 ->when($page !== null, fn ($q) => $q->whereKeyNot($page->id))->orderBy('path')->limit(80)->get(['url', 'title', 'category'])
+                 ->map(fn (Page $p): array => ['url' => (string) $p->url, 'title' => (string) $p->title, 'category' => (string) $p->category])->all(),
+             'sector_rules' => array_column(BriefCompliance::forBrand($brand)->forPrompt(), 'instruction'),
+-            'forbidden' => ForbiddenTerms::forBrand($brand)->phrases(),
++            'forbidden' => ForbiddenTerms::forBrand($brand, $subject->site)->phrases(),
+         ];
+     }
+ 
+diff --git a/app/Services/Site/ContentTopics.php b/app/Services/Site/ContentTopics.php
+index a5dc0ccd..8e456525 100644
+--- a/app/Services/Site/ContentTopics.php
++++ b/app/Services/Site/ContentTopics.php
+@@ -168,12 +168,13 @@ public function ensureMap(DigitalAsset $site, Brand $brand, int $serviceId): arr
+         $pages = $this->pages($site, $main);
+         $queries = $this->queries($rows->pluck('cluster_id')->map(fn ($id): int => (int) $id)->all());
+         $abroad = self::servesAbroad($site);
+-        $areas = SiteScope::areas($brand)->map(fn ($a): string => trim((string) ($a->district_name ?: $a->city_name ?: $a->name)))->filter()->unique()->take(12)->values()->all();
+-        $facts = array_intersect_key(app(BrandFacts::class)->forPrompt($brand), array_flip(['questions', 'objections', 'praise', 'regions', 'seasonality']));
++        $terms = ForbiddenTerms::forBrand($brand, $site);
++        $areas = $terms->allowed(SiteScope::areas($brand)->map(fn ($a): string => trim((string) ($a->district_name ?: $a->city_name ?: $a->name)))->filter()->unique()->take(12)->values()->all());
++        $facts = array_intersect_key(app(BrandFacts::class)->forPrompt($brand, $site), array_flip(['questions', 'objections', 'praise', 'regions', 'seasonality']));
+         $service = MetaDesk::serviceNames([$serviceId])[$serviceId] ?? '';
+         $existing = ContentTopic::query()->where('website_asset_id', $site->id)->where('service_id', $serviceId)->get();
+         $result = $this->ai->run(new TopicMapAgent, [
+-            'brand' => $this->memory->contextFor($brand, [], [])['profile'],
++            'brand' => $this->memory->contextFor($brand, [], [], $site)['profile'],
+             'service' => $service,
+             'language' => $main,
+             'month' => (int) now('Europe/Istanbul')->month,
+@@ -187,8 +188,8 @@ public function ensureMap(DigitalAsset $site, Brand $brand, int $serviceId): arr
+             ], fn (mixed $v): bool => $v !== null && $v !== []))->values()->all(),
+             'site_pages' => $pages->map(fn (Page $p): array => ['url' => (string) $p->url, 'title' => (string) ($p->title ?: $p->h1)])->values()->all(),
+             'kept_topics' => $existing->filter(fn (ContentTopic $t): bool => $t->status !== 'open')->map(fn (ContentTopic $t): array => ['type' => $t->type, 'question' => $t->question])->values()->all(),
+-            'forbidden' => ForbiddenTerms::forBrand($brand)->phrases(),
+-        ] + Epicrisis::input($brand, 'content'), 300, 'topic-map-'.$site->id.'-'.$serviceId.'-'.now()->format('Y').'q'.now()->quarter);
++            'forbidden' => $terms->phrases(),
++        ] + Epicrisis::input($brand, 'content', $site), 300, 'topic-map-'.$site->id.'-'.$serviceId.'-'.now()->format('Y').'q'.now()->quarter);
+         if ($result['status'] !== 'ready') {
+             return ['status' => $result['status']];
+         }
+@@ -218,7 +219,7 @@ private function store(DigitalAsset $site, Brand $brand, int $serviceId, array $
+                 $demandOf[SeoText::fold($q['text'])] = ['demand' => $q['demand'], 'cluster_id' => (int) $clusterId];
+             }
+         }
+-        $terms = ForbiddenTerms::forBrand($brand);
++        $terms = ForbiddenTerms::forBrand($brand, $site);
+         $fresh = [];
+         $pillars = 0;
+         foreach ($items as $item) {
+@@ -226,8 +227,8 @@ private function store(DigitalAsset $site, Brand $brand, int $serviceId, array $
+                 continue;
+             }
+             $type = (string) ($item['type'] ?? '');
+-            $question = trim($terms->scrub((string) ($item['question'] ?? '')));
+-            $title = trim($terms->scrub((string) ($item['title'] ?? '')));
++            $question = trim($terms->line((string) ($item['question'] ?? '')));
++            $title = trim($terms->line((string) ($item['title'] ?? '')));
+             if (! in_array($type, ContentTopic::TYPES, true) || mb_strlen($question) < 4 || mb_strlen($title) < 5 || ContentPlanner::styleProblem($title) !== null
+                 || ($type === 'abroad' && ! $abroad) || ($type === 'local' && ! $local) || ($type === 'pillar' && $pillars >= 1)) {
+                 continue;
+diff --git a/app/Services/Site/ImageAlts.php b/app/Services/Site/ImageAlts.php
+index 01681673..87e9d8ba 100644
+--- a/app/Services/Site/ImageAlts.php
++++ b/app/Services/Site/ImageAlts.php
+@@ -51,13 +51,13 @@ public function propose(DigitalAsset $site): array
+             return ['status' => 'ready', 'images' => 0, 'proposed' => 0];
+         }
+         $services = SiteScope::offerings($brand)->map(fn ($o): string => $o->displayName())->values()->all();
+-        $terms = ForbiddenTerms::forBrand($brand);
++        $terms = ForbiddenTerms::forBrand($brand, $site);
+         $forbidden = $terms->phrases();
+         $proposals = [];
+         $waiting = false;
+         foreach ($images->chunk(self::AI_BATCH) as $batch) {
+             $result = $this->ai->run(new ImageAltsAgent, [
+-                'brand' => (string) $brand->name, 'services' => $services, 'forbidden' => $forbidden,
++                'brand' => SiteIdentity::name($brand, $site), 'services' => $terms->allowed($services), 'forbidden' => $forbidden,
+                 'images' => $batch->map(fn (array $i): array => ['image_id' => $i['object_id'], 'file' => $i['file'], 'title' => $i['title'],
+                     'page' => ['title' => $i['page']->title, 'h1' => $i['page']->h1, 'url' => (string) $i['page']->url, 'language' => $i['page']->language]])->values()->all(),
+             ]);
+diff --git a/app/Services/Site/SiteIdentity.php b/app/Services/Site/SiteIdentity.php
+new file mode 100644
+index 00000000..34ca1211
+--- /dev/null
++++ b/app/Services/Site/SiteIdentity.php
+@@ -0,0 +1,140 @@
++<?php
++
++namespace App\Services\Site;
++
++use App\Models\Brand;
++use App\Models\BrandMemory;
++use App\Models\ComplianceRule;
++use App\Models\DigitalAsset;
++use App\Services\Compliance\ComplianceRuleKinds;
++use App\Services\Compliance\ForbiddenTerms;
++
++/**
++ * Site kimliği (2026-12-29): one website of a brand can speak as a firm of its own. The brand's profile, facts and pages
++ * are one per brand, so every article of such a site named the brand, its branch and its promises again. What holds for
++ * one website only is one `brand_memory` row (kind "site"), written in Marka › Ayarlar or by Claude (save-brand-fact with
++ * site_id):
++ *  - say: how this site presents itself (its name, region, what it offers), lines its writer follows;
++ *  - never: names, places and promises its texts never hold. A rule, not advice: it is read like a sector rule
++ *    (SectorPackRegistry::rulesForBrand), so the word is kept from the writer, corrected when written and never sent.
++ * A website without the row works as before.
++ */
++final class SiteIdentity
++{
++    public const string KIND = 'site';
++
++    /** `origin` of the rules made from the never-words; the checker matches them at the start of a word. */
++    public const string ORIGIN = 'site';
++
++    private const int MAX_LINES = 40;
++
++    /**
++     * @param  list<string>  $say
++     * @param  list<string>  $never
++     */
++    private function __construct(public readonly array $say, public readonly array $never) {}
++
++    public static function for(?DigitalAsset $site): self
++    {
++        $data = $site?->brand_id === null ? [] : (array) BrandMemory::query()->where(self::key($site))->first()?->data;
++
++        return new self(self::lines((array) ($data['say'] ?? [])), self::lines((array) ($data['never'] ?? [])));
++    }
++
++    /**
++     * The whole row is written anew; both lists empty = the site speaks for the brand again.
++     *
++     * @param  array<int, string>  $say
++     * @param  array<int, string>  $never
++     */
++    public static function write(DigitalAsset $site, array $say, array $never): self
++    {
++        $new = new self(self::lines($say), self::lines($never));
++        if ($new->isEmpty()) {
++            BrandMemory::query()->where(self::key($site))->delete();
++        } else {
++            BrandMemory::query()->updateOrCreate(self::key($site), ['summary' => null, 'data' => ['say' => $new->say, 'never' => $new->never]]);
++        }
++
++        return $new;
++    }
++
++    /** @return list<array{site_id: int, site: string, say: list<string>, never: list<string>}> the brand's websites that have a row */
++    public static function ofBrand(Brand $brand): array
++    {
++        return $brand->digitalAssets()->where('type', 'website')->orderBy('id')->get()
++            ->map(fn (DigitalAsset $site): array => ['site_id' => (int) $site->id, 'site' => (string) ($site->domain ?: $site->name)] + get_object_vars(self::for($site)))
++            ->filter(fn (array $row): bool => $row['say'] !== [] || $row['never'] !== [])->values()->all();
++    }
++
++    public function isEmpty(): bool
++    {
++        return $this->say === [] && $this->never === [];
++    }
++
++    /** @return list<string> the lines an AI step gets as the brand's `house_rules` */
++    public function houseRules(): array
++    {
++        return $this->isEmpty() ? [] : ['This website speaks as a firm of its own: these lines win over what the rest of this data says about the brand.', ...$this->say];
++    }
++
++    /** @return list<ComplianceRule> one blocking rule per never-word (not stored) */
++    public function rules(): array
++    {
++        return array_map(fn (string $word): ComplianceRule => new ComplianceRule([
++            'pack_id' => 'site', 'rule_key' => 'site-words', 'kind' => ComplianceRuleKinds::FORBIDDEN, 'label' => 'Bu sitede anılmaz', 'patterns' => [$word],
++            'message' => 'Bu web sitesi bu sözü hiç kullanmaz: cümleyi onsuz yeniden kur, yerine benzerini koyma.', 'severity' => 'high', 'applies_to' => null,
++            'active' => true, 'origin' => self::ORIGIN,
++        ]), $this->never);
++    }
++
++    /** The name the site's texts are written for: the brand's, or the site's own address when the site never says that name. */
++    public static function name(Brand $brand, ?DigitalAsset $site): string
++    {
++        return $site === null || ForbiddenTerms::forBrand($brand, $site)->own((string) $brand->name) === []
++            ? (string) $brand->name
++            : (string) preg_replace('/^www\./', '', (string) parse_url(SiteScope::origin($site), PHP_URL_HOST));
++    }
++
++    /**
++     * BrandMemoryService::contextFor() as this site may tell it: its own name, its own lines as the profile's
++     * `house_rules`, and nothing that holds one of its never-words.
++     *
++     * @param  array<string, mixed>  $context
++     * @return array<string, mixed>
++     */
++    public function context(array $context, Brand $brand, DigitalAsset $site): array
++    {
++        $terms = ForbiddenTerms::forBrand($brand, $site);
++        $text = fn (mixed $value): string => is_string($value) ? $value : (string) json_encode($value, JSON_UNESCAPED_UNICODE);
++        $clean = fn (mixed $rows): array => array_filter((array) $rows, fn (mixed $row): bool => $terms->own($text($row)) === []);
++        $notes = array_map(fn (mixed $note): mixed => is_string($note) ? implode("\n", $terms->allowed(preg_split('/\R/u', $note) ?: [])) : $note, (array) $context['notes']);
++        $page = fn (array $p): array => ['title' => $terms->line((string) $p['title']) ?: null, 'summary' => $terms->line((string) $p['summary']) ?: null,
++            'facts' => array_values($clean($p['facts'])), 'sections' => array_values($clean($p['sections']))] + $p;
++        $profile = (array) $context['profile'];
++
++        return [
++            'profile' => ['name' => self::name($brand, $site), 'house_rules' => $this->houseRules(), 'services' => array_values($clean($profile['services'] ?? [])),
++                'areas' => array_values($clean($profile['areas'] ?? []))] + $profile,
++            'notes' => $clean($notes),
++            'pages' => array_map($page, $context['pages']), 'related_pages' => array_map($page, $context['related_pages']),
++            'standards' => array_values($clean($context['standards'])),
++        ] + $context;
++    }
++
++    /** @return array<string, mixed> */
++    private static function key(DigitalAsset $site): array
++    {
++        return ['brand_id' => (int) $site->brand_id, 'kind' => self::KIND, 'ref_type' => 'website', 'ref_id' => (int) $site->id];
++    }
++
++    /**
++     * @param  array<int, mixed>  $lines
++     * @return list<string>
++     */
++    private static function lines(array $lines): array
++    {
++        return array_slice(array_values(array_unique(array_filter(array_map(fn (mixed $l): string => is_string($l) ? mb_substr(trim($l), 0, 300) : '', $lines),
++            fn (string $l): bool => mb_strlen($l) >= 2))), 0, self::MAX_LINES);
++    }
++}
+diff --git a/app/Services/Site/UrlAnalyzer.php b/app/Services/Site/UrlAnalyzer.php
+index d6d60455..7f273344 100644
+--- a/app/Services/Site/UrlAnalyzer.php
++++ b/app/Services/Site/UrlAnalyzer.php
+@@ -111,13 +111,13 @@ private function packOf(Brand $brand, DigitalAsset $site, Page $page): array
+         $clusters = BrandClusterPage::query()->with('cluster.mainQuery')->where('brand_id', $brand->id)
+             ->where(fn ($q) => $q->where('page_id', $page->id)->orWhereJsonContains('extra_page_ids', (int) $page->id))->orderBy('id')->get();
+         $clusterIds = $clusters->pluck('cluster_id')->map(fn ($id): int => (int) $id)->all();
+-        $context = $this->memory->contextFor($brand, [(int) $page->id], $clusterIds);
++        $context = $this->memory->contextFor($brand, [(int) $page->id], $clusterIds, $site);
+         // Lazy summaries of the pages the pack refers to.
+         $related = array_column($context['related_pages'], 'id');
+         $summaries = 'ready';
+         if (collect([...$context['pages'], ...$context['related_pages']])->contains(fn (array $p): bool => $p['summary'] === null)) {
+             $summaries = $this->memory->summarize($brand, [(int) $page->id, ...$related])['status'];
+-            $context = $this->memory->contextFor($brand, [(int) $page->id], $clusterIds);
++            $context = $this->memory->contextFor($brand, [(int) $page->id], $clusterIds, $site);
+         }
+         $gsc = $this->metrics->pageTotal($brand, $site, (string) $page->url);
+         $queries = $gsc !== null ? $this->metrics->pageQueries($brand, (string) $page->url) : [];
+diff --git a/app/Services/Work/ContentAutopilot.php b/app/Services/Work/ContentAutopilot.php
+index 6efd6e04..aab28591 100644
+--- a/app/Services/Work/ContentAutopilot.php
++++ b/app/Services/Work/ContentAutopilot.php
+@@ -26,6 +26,7 @@
+ use App\Services\Site\ContentPlanner;
+ use App\Services\Site\DailyBlog;
+ use App\Services\Site\SiteAi;
++use App\Services\Site\SiteIdentity;
+ use App\Services\Site\SiteOperations;
+ use App\Services\Site\SiteScope;
+ use App\Services\Site\SiteSuggestions;
+@@ -761,6 +762,12 @@ private function judge(Suggestion $suggestion, DigitalAsset $site, ?Brand $brand
+             return ['verdict' => 'wrong', 'reason' => mb_substr((string) $action['article_warnings'], 0, 200), 'at' => $at];
+         }
+         $article = (array) $action['article'];
++        // Site kimliği: a text written before the site got its never-words, or edited since, is read against them here.
++        $terms = ForbiddenTerms::forBrand($brand, $site);
++        $own = $terms->own(implode(' . ', array_map(fn (string $f): string => strip_tags(str_replace('<', ' <', (string) ($article[$f] ?? ''))), ['title', 'meta_title', 'meta_description', 'excerpt', 'html'])));
++        if ($own !== []) {
++            return ['verdict' => 'wrong', 'reason' => mb_substr('Bu sitede anılmayan söz geçiyor: «'.implode('», «', $own).'». O cümleleri bu sözler olmadan yeniden kur.', 0, 300), 'at' => $at];
++        }
+         // Soru işareti (yakup 2026-11-18): an article written before the rule gets its question marks back here, by rule.
+         $marked = QuestionMarks::article($article, isset($article['language']) ? (string) $article['language'] : ContentPlanner::articleLanguage($suggestion, $site));
+         if ($marked !== $article) {
+@@ -835,11 +842,12 @@ private function judge(Suggestion $suggestion, DigitalAsset $site, ?Brand $brand
+                 return ['verdict' => 'wrong', 'reason' => ArticleCoverage::reason($coverage), 'at' => $at];
+             }
+         }
+-        $facts = array_intersect_key(app(BrandFacts::class)->forPrompt($brand), array_flip(['experts', 'regions', 'questions', 'objections', 'praise']));
++        $facts = array_intersect_key(app(BrandFacts::class)->forPrompt($brand, $site), array_flip(['experts', 'regions', 'questions', 'objections', 'praise']));
+         // Bilgi doğrulama (marka epikrizi): a phone, price, warranty, years or patient count the brand's record and the
+         // article's own plan do not hold is invented; the article stays on the desk with the claim named.
+         $claims = app(EpicrisisClaims::class)->unsupported($brand, implode(' ', [(string) ($article['title'] ?? ''), (string) ($article['meta_description'] ?? ''), (string) ($article['html'] ?? '')]),
+-            [(string) $suggestion->title, (string) $suggestion->reason, (string) json_encode([$action['outline'] ?? [], $action['questions'] ?? [], $action['brief'] ?? [], $facts], JSON_UNESCAPED_UNICODE)]);
++            [(string) $suggestion->title, (string) $suggestion->reason, ...($siteRules = SiteIdentity::for($site)->houseRules()),
++                (string) json_encode([$action['outline'] ?? [], $action['questions'] ?? [], $action['brief'] ?? [], $facts], JSON_UNESCAPED_UNICODE)]);
+         if ($claims !== []) {
+             return ['verdict' => 'wrong', 'reason' => EpicrisisClaims::reason($claims), 'at' => $at];
+         }
+@@ -854,13 +862,14 @@ private function judge(Suggestion $suggestion, DigitalAsset $site, ?Brand $brand
+         }
+         $result = app(SiteAi::class)->run(new ContentReviewAgent, [
+             'kind' => 'article',
+-            'brand' => ['name' => $brand->name, 'sector' => $brand->sectorCategory?->name, 'services' => BrandPack::serviceNames($brand, 60), 'areas' => BrandPack::areaNames($brand, 30)],
+-            'forbidden' => ForbiddenTerms::forBrand($brand)->phrases(),
++            'brand' => ['name' => SiteIdentity::name($brand, $site), 'sector' => $brand->sectorCategory?->name, 'services' => $terms->allowed(BrandPack::serviceNames($brand, 60)),
++                'areas' => $terms->allowed(BrandPack::areaNames($brand, 30))] + array_filter(['house_rules' => $siteRules]),
++            'forbidden' => $terms->phrases(),
+             // What the system has already checked by rule, so the reader does not judge it again.
+             'checked_by_system' => ['internal_links', 'length', 'forbidden_phrases', 'phones_prices_guarantees', 'language', 'question_marks'],
+             'items' => $items,
+             // The call is named by the text it reads: a corrected article never gets the verdict of its earlier text back.
+-        ] + Epicrisis::input($brand, 'content'), 240, 'autopilot-review-'.$suggestion->id.'-'.substr(sha1((string) json_encode($items)), 0, 12).(isset($action['autopilot']['service_check']) ? '-s' : ''));
++        ] + Epicrisis::input($brand, 'content', $site), 240, 'autopilot-review-'.$suggestion->id.'-'.substr(sha1((string) json_encode($items)), 0, 12).(isset($action['autopilot']['service_check']) ? '-s' : ''));
+         if ($result['status'] === 'queued') {
+             return null;
+         }
+diff --git a/resources/views/livewire/operator/portfolio/brand-settings.blade.php b/resources/views/livewire/operator/portfolio/brand-settings.blade.php
+index c82f45fe..f5a4b9bb 100644
+--- a/resources/views/livewire/operator/portfolio/brand-settings.blade.php
++++ b/resources/views/livewire/operator/portfolio/brand-settings.blade.php
+@@ -147,6 +147,30 @@
+             </div>
+         </section>
+ 
++        {{-- Siteye özel anlatım: only for a brand with two or more websites --}}
++        @if ($sites->count() > 1)
++            <section data-section="site-identity">
++                <div class="section-head">
++                    <h2 class="section-title">Siteye özel anlatım</h2>
++                </div>
++                <p class="-mt-1 mb-3 text-[13px] text-gray-500">Bir site ayrı bir firma gibi konuşuyorsa doldur. Yazıcı ilk kutudaki satırlara uyar; ikinci kutudaki sözler o sitenin yazısına girmez, geçen metin siteye gönderilmez. Boş kalan site markanın adıyla ve bilgisiyle anlatılır.</p>
++                <div class="card divide-y divide-gray-200 dark:divide-gray-800">
++                    @foreach ($sites as $site)
++                        <div class="p-4" wire:key="site-identity-{{ $site->id }}">
++                            <h3 class="mb-2 text-sm font-medium text-gray-900 dark:text-white">{{ $site->domain ?: $site->name }}</h3>
++                            <div class="grid gap-3 md:grid-cols-2">
++                                <label class="block text-[13px] text-gray-500">Kendini nasıl anlatır (her satıra bir cümle)
++                                    <textarea wire:model="siteSay.{{ $site->id }}" rows="4" class="{{ $textarea }} mt-1 w-full"></textarea></label>
++                                <label class="block text-[13px] text-gray-500">Hiç geçmeyecek ad, yer ve sözler (her satıra bir tane)
++                                    <textarea wire:model="siteNever.{{ $site->id }}" rows="4" class="{{ $textarea }} mt-1 w-full"></textarea></label>
++                            </div>
++                            <button type="button" wire:click="saveSiteIdentity({{ $site->id }})" class="btn mt-2">Kaydet</button>
++                        </div>
++                    @endforeach
++                </div>
++            </section>
++        @endif
++
+         {{-- Sorular ve yorumlar: Google reviews and the questions of assigned pages on the brand's WordPress sites --}}
+         <section data-section="showcase">
+             <div class="section-head">
+diff --git a/tests/Feature/Site/SiteIdentityTest.php b/tests/Feature/Site/SiteIdentityTest.php
+new file mode 100644
+index 00000000..4fd15643
+--- /dev/null
++++ b/tests/Feature/Site/SiteIdentityTest.php
+@@ -0,0 +1,159 @@
++<?php
++
++namespace Tests\Feature\Site;
++
++use App\Ai\Agents\Site\ContentReviewAgent;
++use App\Ai\Agents\Site\WriteArticleAgent;
++use App\Livewire\Operator\Portfolio\BrandSettings;
++use App\Mcp\Servers\MoxdopServer;
++use App\Mcp\Tools\SaveBrandFact;
++use App\Models\BrandMemory;
++use App\Models\ContentTopic;
++use App\Models\DigitalAsset;
++use App\Models\ExternalWriteAction;
++use App\Models\Suggestion;
++use App\Services\Compliance\ForbiddenTerms;
++use App\Services\ExternalWrites\ArticleDraft;
++use App\Services\ExternalWrites\ContentComplianceGate;
++use App\Services\ExternalWrites\RedLines;
++use App\Services\Mcp\BrandBriefing;
++use App\Services\Site\ContentPlanner;
++use App\Services\Site\SiteIdentity;
++use App\Services\Site\SiteSuggestionTypes;
++use App\Services\Work\ContentAutopilot;
++use Illuminate\Validation\ValidationException;
++use Livewire\Livewire;
++
++/**
++ * Site kimliği (2026-12-29): a brand's second website that speaks as a firm of its own. Its articles, their last check and
++ * the send lock follow that site's own lines; the brand's other website stays as it was.
++ */
++final class SiteIdentityTest extends SiteTestCase
++{
++    private DigitalAsset $second;
++
++    protected function setUp(): void
++    {
++        parent::setUp();
++        $this->enableAi();
++        $this->second = DigitalAsset::factory()->create(['brand_id' => $this->brand->id, 'type' => 'website', 'name' => 'baskentgulus.com', 'domain' => 'baskentgulus.com', 'primary_url' => 'https://www.baskentgulus.com/']);
++        SiteIdentity::write($this->second, ['Yalnız Keçiören için yazar.', '15 dakikalık ilk görüşme yapar.'], ['Panorama', 'Çankaya', 'şubemiz', '30 yıl']);
++        BrandMemory::query()->create(['brand_id' => $this->brand->id, 'kind' => 'profile', 'ref_type' => 'manual_notes', 'data' => ['goals' => "Panorama adını duyurmak\nİmplant randevusu", 'constraints' => 'Fiyat yazılmaz']]);
++    }
++
++    /** @param  array<string, mixed>  $action */
++    private function idea(DigitalAsset $site, string $title, array $action = [], string $status = Suggestion::OPEN): Suggestion
++    {
++        return Suggestion::query()->create(['brand_id' => $this->brand->id, 'channel' => 'search', 'decision_key' => 'site.content', 'fingerprint' => hash('sha256', $site->id.$title),
++            'material_hash' => 'm', 'title' => $title, 'reason' => 'r', 'priority' => 2, 'evidence' => [], 'action_type' => SiteSuggestionTypes::CONTENT, 'target_type' => 'site',
++            'target_id' => $site->id, 'status' => $status, 'first_seen_at' => now(), 'last_seen_at' => now(),
++            'action' => $action + ['site_id' => $site->id, 'kind' => 'new', 'page_type' => 'blog', 'outline' => ['Süreç', 'Çankaya şubesinde randevu']]]);
++    }
++
++    /**
++     * @param  list<string>  $answers  the article's html, one per call (the last one repeats)
++     * @param  list<array<string, mixed>>  $sent
++     */
++    private function writer(array $answers, array &$sent): void
++    {
++        WriteArticleAgent::fake(function (string $prompt) use (&$answers, &$sent): array {
++            $sent[] = json_decode(substr($prompt, strlen("DATA_JSON\n")), true);
++            $html = count($answers) > 1 ? array_shift($answers) : $answers[0];
++
++            return ['title' => 'İmplant nasıl yapılır', 'slug' => 'implant', 'meta_title' => 'İmplant', 'meta_description' => 'İmplant.', 'excerpt' => 'İmplant.', 'html' => $html];
++        });
++    }
++
++    public function test_the_writer_gets_the_sites_own_lines_and_a_text_with_a_never_word_is_corrected(): void
++    {
++        $sent = [];
++        $clean = '<h2>Süreç</h2><p>İmplant adım adım yapılır.</p>';
++        $this->writer(['<h2>Süreç</h2><p>Panorama Ankara Çankaya şubesinde implant yapar.</p>', $clean], $sent);
++        $idea = $this->idea($this->second, 'İmplant nasıl yapılır');
++
++        $this->assertSame('ready', app(ContentPlanner::class)->writeArticle($idea)['status']);
++
++        $input = $sent[0];
++        $this->assertSame('baskentgulus.com', $input['brand']['name'], 'the site never says the brand, so the writer does not get its name');
++        $this->assertContains('Yalnız Keçiören için yazar.', $input['brand']['house_rules']);
++        $this->assertSame(['Panorama', 'Çankaya', 'şubemiz', '30 yıl'], array_slice($input['forbidden'], 0, 4), 'first, so the cut of a long list never drops them');
++        $this->assertSame(['Süreç'], $input['plan']['outline']);
++        $this->assertSame('İmplant randevusu', $input['notes']['goals'], 'only the line with the name leaves the note');
++        $rest = (string) json_encode(array_diff_key($input, ['forbidden' => 1, 'site_pages' => 1]), JSON_UNESCAPED_UNICODE);
++        $this->assertStringNotContainsString('Panorama', $rest);
++        $this->assertStringNotContainsString('Çankaya', $rest);
++        $this->assertCount(2, $sent, 'the text that named the brand was written once more');
++        $this->assertEqualsCanonicalizing(['Panorama', 'Çankaya'], collect($sent[1]['fix'])->pluck('phrase')->unique()->values()->all());
++        $this->assertStringNotContainsString('Panorama', (string) data_get($idea->fresh()->action, 'article.html'));
++
++        // The brand's own website is told as before.
++        $sent = [];
++        $this->writer(['<h2>Süreç</h2><p>Panorama Ankara Çankaya şubesinde implant yapar.</p>'], $sent);
++        $this->assertSame('ready', app(ContentPlanner::class)->writeArticle($this->idea($this->site, 'İmplant nasıl yapılır'))['status']);
++        $this->assertSame('Panorama Ankara', $sent[0]['brand']['name']);
++        $this->assertArrayNotHasKey('house_rules', $sent[0]['brand']);
++        $this->assertNotContains('Panorama', $sent[0]['forbidden']);
++        $this->assertStringContainsString('Çankaya', (string) json_encode($sent[0]['brand'], JSON_UNESCAPED_UNICODE));
++    }
++
++    public function test_an_idea_about_something_the_site_never_names_closes_unwritten(): void
++    {
++        WriteArticleAgent::fake()->preventStrayPrompts();
++        $cluster = $this->cluster($this->implant, 'İmplant', ['implant tedavisi']);
++        $topic = ContentTopic::query()->create(['website_asset_id' => $this->second->id, 'brand_id' => $this->brand->id, 'cluster_id' => $cluster->id, 'type' => 'question',
++            'question' => 'Çankaya implant', 'title' => 'İmplant nerede yapılır', 'status' => 'planned']);
++        $idea = $this->idea($this->second, 'İmplant nerede yapılır', ['query' => 'çankaya implant', 'topic_id' => $topic->id]);
++
++        $this->assertSame('not_offered', app(ContentPlanner::class)->writeArticle($idea)['status']);
++
++        $this->assertSame(Suggestion::DISMISSED, $idea->fresh()->status);
++        $this->assertStringContainsString('Bu sitenin konusu değil', (string) $idea->fresh()->operator_note);
++        $this->assertSame('dropped', $topic->fresh()->status);
++        WriteArticleAgent::assertNeverPrompted();
++    }
++
++    public function test_a_text_written_before_the_rule_stops_at_the_last_check_and_at_the_send_lock(): void
++    {
++        ContentReviewAgent::fake()->preventStrayPrompts();
++        $old = ['title' => 'İmplant sonrası beslenme', 'html' => '<h2>Beslenme</h2><p>İlk gün ılık çorba içilir; sorularınız için şubemizdeyiz.</p>', 'language' => 'tr', 'reference' => 'x'];
++        $written = fn (DigitalAsset $site): Suggestion => $this->idea($site, 'İmplant sonrası beslenme', ['article' => $old, 'check_fixes' => ContentAutopilot::CHECK_FIXES, 'autopilot' => ['date' => now()->toDateString()]], Suggestion::APPROVED);
++
++        $idea = $written($this->second);
++        app(ContentAutopilot::class)->review($this->second);
++        $review = (array) data_get($idea->fresh()->action, 'autopilot.review');
++        $this->assertSame('wrong', $review['verdict']);
++        $this->assertStringContainsString('şubemiz', $review['reason']);
++        ContentReviewAgent::assertNeverPrompted();
++
++        $gate = app(ContentComplianceGate::class);
++        $gate->assertCompliant($this->brand, ArticleDraft::fromArray($old), 'Yazı', $this->site);
++        $fix = fn (DigitalAsset $site): ExternalWriteAction => ExternalWriteAction::query()->create(['channel' => ExternalWriteAction::CHANNEL_WORDPRESS, 'action' => ExternalWriteAction::ACTION_SITE_FIX,
++            'digital_asset_id' => $site->id, 'brand_id' => $this->brand->id, 'status' => 'queued', 'requested_by' => $this->admin->id,
++            'request_payload' => ['changes' => [['type' => 'meta_title', 'object_id' => 5, 'reference' => '/implant/', 'value' => 'İmplant | Panorama Ankara']]]]);
++        $this->assertStringContainsString('Panorama', (string) RedLines::crossed($fix($this->second)));
++        $this->assertNull(RedLines::crossed($fix($this->site)));
++
++        $this->expectException(ValidationException::class);
++        $gate->assertCompliant($this->brand, ArticleDraft::fromArray($old), 'Yazı', $this->second);
++    }
++
++    public function test_the_lines_are_kept_per_site_from_the_brand_settings_and_over_mcp(): void
++    {
++        Livewire::test(BrandSettings::class, ['brandId' => $this->brand->id])->assertSee('Siteye özel anlatım')
++            ->assertSet('siteNever.'.$this->second->id, "Panorama\nÇankaya\nşubemiz\n30 yıl")
++            ->set('siteNever.'.$this->second->id, "Panorama\n\n Panorama ")->call('saveSiteIdentity', $this->second->id)
++            ->assertSet('siteNever.'.$this->second->id, 'Panorama')->assertSee('kaydedildi');
++        $this->assertSame(['Panorama'], SiteIdentity::for($this->second)->never);
++
++        MoxdopServer::tool(SaveBrandFact::class, ['brand_id' => $this->brand->id, 'site_id' => $this->second->id, 'field' => 'dont_say', 'value' => "Çankaya\nşube"])->assertOk()->assertSee('Çankaya');
++        MoxdopServer::tool(SaveBrandFact::class, ['brand_id' => $this->brand->id, 'site_id' => $this->second->id, 'field' => 'phone', 'value' => '0312'])->assertHasErrors();
++        MoxdopServer::tool(SaveBrandFact::class, ['brand_id' => $this->brand->id, 'site_id' => 999999, 'field' => 'say', 'value' => 'x'])->assertHasErrors();
++        $this->assertSame(['Panorama', 'Çankaya', 'şube'], SiteIdentity::for($this->second)->never);
++        $this->assertSame([$this->second->id], array_column(app(BrandBriefing::class)->brand($this->brand)['site_rules'], 'site_id'));
++        $this->assertSame([], ForbiddenTerms::forBrand($this->brand, $this->site)->own('Panorama Ankara Çankaya şubesi'));
++
++        // Both boxes empty: the site speaks for the brand again.
++        SiteIdentity::write($this->second, [], []);
++        $this->assertSame(0, BrandMemory::query()->where('kind', SiteIdentity::KIND)->count());
++    }
++}
+-- 
+2.43.0
+
