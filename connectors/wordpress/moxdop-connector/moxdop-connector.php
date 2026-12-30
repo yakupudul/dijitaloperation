@@ -3,7 +3,7 @@
 /**
  * Plugin Name: MoxDOP Website Connector
  * Description: Siteyi MoxDOP'a bağlar; içerik, SEO ve bakım işleri panelden yönetilir.
- * Version: 1.42.2
+ * Version: 1.42.3
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Author: MoxDOP
@@ -11,7 +11,7 @@
  */
 defined('ABSPATH') || exit;
 
-define('MOXDOP_CONNECTOR_VERSION', '1.42.2');
+define('MOXDOP_CONNECTOR_VERSION', '1.42.3');
 define('MOXDOP_CONNECTOR_FILE', __FILE__);
 define('MOXDOP_CONNECTOR_DIR', plugin_dir_path(__FILE__));
 
@@ -26,6 +26,7 @@ require_once MOXDOP_CONNECTOR_DIR.'includes/class-moxdop-connector-posts.php';
 require_once MOXDOP_CONNECTOR_DIR.'includes/class-moxdop-connector-rest-controller.php';
 require_once MOXDOP_CONNECTOR_DIR.'includes/class-moxdop-connector-admin.php';
 require_once MOXDOP_CONNECTOR_DIR.'includes/class-moxdop-connector-events.php';
+require_once MOXDOP_CONNECTOR_DIR.'includes/class-moxdop-connector-missed-schedule.php';
 require_once MOXDOP_CONNECTOR_DIR.'includes/class-moxdop-connector-commands.php';
 require_once MOXDOP_CONNECTOR_DIR.'includes/class-moxdop-connector-analytics.php';
 require_once MOXDOP_CONNECTOR_DIR.'includes/class-moxdop-connector-health.php';
@@ -60,6 +61,7 @@ MoxDOP_Connector_Seopress::register();
 register_uninstall_hook(__FILE__, ['MoxDOP_Connector_Showcase', 'uninstall']);
 
 (new MoxDOP_Connector_Events)->register();
+(new MoxDOP_Connector_Missed_Schedule)->register();
 register_deactivation_hook(__FILE__, ['MoxDOP_Connector_Events', 'deactivate']);
 (new MoxDOP_Connector_Commands)->register();
 register_deactivation_hook(__FILE__, ['MoxDOP_Connector_Commands', 'deactivate']);

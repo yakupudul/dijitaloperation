@@ -1,7 +1,8 @@
 <?php
 
 return [
-    'connector_version' => '1.42.2',
+    'connector_version' => '1.42.3',
+    // 1.42.3 (2026-12-30): a scheduled post whose WordPress event was lost still opens on time (within 15 minutes).
     // 1.42.2 (2026-12-28): a theme file written over the connection no longer empties the code cache of the whole site.
     // 1.42.1 (yakup 2026-12-26): a pairing that fails says why, the MoxDOP address is filled in.
     // 1.42.0 (yakup 2026-12-24): a calendar on the Analiz screen, any two days can be asked.
