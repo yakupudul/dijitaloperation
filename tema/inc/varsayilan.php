@@ -18,7 +18,7 @@ return [
 		'tt' => 'https://www.tiktok.com/@aliakbulutpsk',
 		'alt_metin' => 'Konya Selçuklu\'da çocuk, ergen, yetişkin ve çiftlerle çalışan uzman klinik psikolog.',
 		'sayac' => '20+ yıl | mesleki deneyim
-20.000+ | seans
+30.000+ | seans
 1.000+ | meslektaşa eğitim
 1.000+ saat | mesleki süpervizyon',
 		'egitim_kisa' => 'Klinik Psikoloji Yüksek Lisans
