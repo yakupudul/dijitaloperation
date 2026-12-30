@@ -1,0 +1,82 @@
+diff --git a/app/Services/Finance/FinanceSettings.php b/app/Services/Finance/FinanceSettings.php
+index ea263a7a..dc134f7c 100644
+--- a/app/Services/Finance/FinanceSettings.php
++++ b/app/Services/Finance/FinanceSettings.php
+@@ -17,8 +17,8 @@ final class FinanceSettings
+         'goal' => ['count' => 100, 'label' => '2027 sonu'],
+         // Şirketimiz (CompanyProfile) and whether the system may e-mail customers at all (yakup 2026-11-27: not now).
+         'company' => [], 'customer_mail' => false,
+-        // Monthly list prices (₺, KDV hariç) the "liste" column counts with: moximu.com's public prices of 2026-11-03.
+-        'list' => ['seo_gbp' => 14000, 'seo' => 12000, 'gbp' => 6000, 'google_ads' => 9000, 'meta_ads' => 9000, 'ads_with_package' => 6000]];
++        // Monthly list prices (₺, KDV hariç) the "liste" column counts with: moximu.com's public prices from 2027-01-01.
++        'list' => ['seo_gbp' => 17000, 'seo' => 15000, 'gbp' => 6000, 'google_ads' => 12000, 'meta_ads' => 12000, 'ads_with_package' => 8000]];
+ 
+     /** @return array{own_tax_no: string, own_names: list<string>, vat: int, inflation: float, gmail: array<string, mixed>} */
+     public function all(): array
+diff --git a/resources/prompts/moximu-price-list.md b/resources/prompts/moximu-price-list.md
+index 9c23e4e2..6457e814 100644
+--- a/resources/prompts/moximu-price-list.md
++++ b/resources/prompts/moximu-price-list.md
+@@ -1,7 +1,7 @@
+-Fiyatlar +KDV'dir; aylık olanlar /ay. moximu.com/fiyatlar ile aynıdır.
+-- Ana paket Klinik SEO + Google İşletme Profili yönetimi 14.000. Tek SEO 12.000, ek dil +4.000, tek İşletme Profili 6.000.
+-- Google Ads / Meta Ads yönetimi tek başına 9.000, paketle 6.000. Reklam bütçesi dahil değildir.
+-- Web sitesi 30.000 (tek dil), ek dil +8.000.
+-- 6 aylık plan peşin faturalanır ve web sitesi hediye edilir. Asgari süre yoktur; "en az 6 ay" asla yazılmaz. İndirim sorulursa "görüşmeye bağlı".
++Fiyatlar +KDV'dir; aylık olanlar /ay. moximu.com/fiyatlar ile aynıdır ve 30 Haziran 2027'ye kadar geçerlidir.
++- Ana paket Klinik SEO + Google İşletme Profili yönetimi 17.000. Tek SEO 15.000, ek dil +5.000, tek İşletme Profili 6.000.
++- Google Ads / Meta Ads yönetimi tek başına 12.000, paketle birlikte her kanal 8.000. Reklam bütçesi dahil değildir.
++- Web sitesi 36.000 (tek dil), ek dil +10.000.
++- 6 aylık plan peşin faturalanır. Web sitesi yalnızca ana paketi (ya da ana paketi içeren daha geniş bir planı) 6 aylık alana hediyedir, tek dildir; altı ay dolmadan ayrılandan site bedeli istenir. Asgari süre yoktur; "en az 6 ay" asla yazılmaz. İndirim sorulursa "görüşmeye bağlı".
+ - All for Clinics (Eyüp Bey) klinik denetimi 5.000 + KDV: yazılı rapor ve 30 dakikalık online sunum; klinik bir ay içinde anlaşırsa ücret ilk aya mahsup edilir.
+-- Tek seferlik işler: mevzuat kontrolü 2.500, denetim 7.500, çok şubeli denetim 15.000.
++- Tek seferlik işler: mevzuat kontrolü 3.000, denetim 9.000, çok şubeli denetim 18.000.
+diff --git a/resources/prompts/sales-reply.md b/resources/prompts/sales-reply.md
+index 3df9cdff..d02ccf50 100644
+--- a/resources/prompts/sales-reply.md
++++ b/resources/prompts/sales-reply.md
+@@ -60,14 +60,14 @@ ### Sessiz aday, site taranmış (Gözde/Musa/Sümeyye tipi)
+ 
+ ### Fiyatı soran sıcak aday (Diyarbakır GETAT merkezi)
+ Hocam, teklifimizi detaylı yazıyorum.
+-*Aylık hizmet: 14.000 TL + KDV*
++*Aylık hizmet: 17.000 TL + KDV*
+ • Google harita kaydının açılması, doğrulanması ve yönetimi
+ • Haftalık harita gönderileri ve yorumlara cevap
+ • Hekiminizin tanıtım sayfası ve her hizmet sayfasında adının geçmesi
+ • Her ay yeni içerik (GETAT uygulamaları, dolgu, botoks)
+ • Google'da teknik düzenlemeler ve Diyarbakır aramalarına göre sayfa düzeni
+ • Aylık rapor: kaç kişinin aradığı, WhatsApp'tan yazdığı ve yol tarifi aldığı
+-*6 aylık anlaşmada hediye: Web sitesi (değeri 30.000 TL + KDV)*
++*6 aylık anlaşmada hediye: Web sitesi (değeri 36.000 TL + KDV)*
+ • Hekim ve fizyoterapist sayfaları • Her hizmet için ayrı sayfa • Tıklayınca arayan telefon ve WhatsApp butonu • Mobil uyumlu, hızlı açılan tasarım • Alan adı ve 1 yıllık hosting
+ Uygunsa bu hafta harita kaydıyla başlayalım mı?
+ 
+diff --git a/tests/Feature/Finance/FinanceAreaTest.php b/tests/Feature/Finance/FinanceAreaTest.php
+index 9c0ff649..47498f0c 100644
+--- a/tests/Feature/Finance/FinanceAreaTest.php
++++ b/tests/Feature/Finance/FinanceAreaTest.php
+@@ -192,7 +192,7 @@ public function test_the_month_board_lists_who_owes_what_and_the_raise_view_show
+         $this->assertSame(18, $row['months']);
+         $this->assertLessThan(10000, $row['worth']);
+         $this->assertGreaterThan(10000, $row['same']);
+-        $this->assertSame(4000, $row['under_list']);
++        $this->assertSame(7000, $row['under_list']);
+         $this->assertTrue($row['due']);
+     }
+ 
+diff --git a/tests/Feature/SalesLeadsTableTest.php b/tests/Feature/SalesLeadsTableTest.php
+index 072bab02..cd63ba06 100644
+--- a/tests/Feature/SalesLeadsTableTest.php
++++ b/tests/Feature/SalesLeadsTableTest.php
+@@ -267,8 +267,8 @@ public function test_a_hand_typed_test_record_can_be_deleted_but_a_customer_or_a
+ 
+     public function test_the_price_list_is_the_one_price_source_and_is_edited_by_hand(): void
+     {
+-        $this->assertStringContainsString('14.000', StandingRules::prices());
+-        $this->assertStringNotContainsString('14.000', StandingRules::text(), 'the rules carry no price of their own');
++        $this->assertStringContainsString('17.000', StandingRules::prices());
++        $this->assertStringNotContainsString('17.000', StandingRules::text(), 'the rules carry no price of their own');
+         Livewire::test(SalesPage::class)->set('tab', 'ayarlar')->assertSeeHtml('data-sales-prices')
+             ->set('pricesText', 'Ana paket 16.000 + KDV/ay.')->call('savePrices')->assertHasNoErrors();
+         $this->assertSame('Ana paket 16.000 + KDV/ay.', StandingRules::prices());
