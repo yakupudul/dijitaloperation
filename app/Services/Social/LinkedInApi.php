@@ -10,15 +10,18 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Throwable;
 
 /**
  * LinkedIn şirket sayfası (Community Management API): the agency's own LinkedIn page gets its posts through the REST
- * Posts API with the token of a page admin. Image, several images (multiImage), video (uploaded in parts, published on
- * a later run once LinkedIn says AVAILABLE). Text is LinkedIn's "little text": reserved characters are escaped and
- * hashtags become real hashtags. Errors are SocialGraphException so the publisher's retry rules apply unchanged.
+ * Posts API with the token of a page admin. Image, video (uploaded in parts, published on a later run once LinkedIn
+ * says AVAILABLE) and carousel: LinkedIn has no organic swipe of pictures (multiImage is a still grid), so the slides go
+ * out as one document people swipe through; when LinkedIn refuses the document they go out as pictures. Text is
+ * LinkedIn's "little text": reserved characters are escaped and hashtags become real hashtags. Errors are
+ * SocialGraphException so the publisher's retry rules apply unchanged.
  */
 class LinkedInApi
 {
@@ -167,12 +170,23 @@ class LinkedInApi
         } else {
             $images = array_values(array_filter($media, fn (array $m): bool => $m['type'] === 'image'));
             $images = array_slice($images, 0, 20);
-            $urns = array_map(fn (array $m): string => $this->uploadImage($m['path'], $org, $token), $images);
-            $content = match (count($urns)) {
-                0 => null,
-                1 => ['media' => ['id' => $urns[0], 'altText' => Str::limit((string) ($post->title ?? ''), 4000, '')]],
-                default => ['multiImage' => ['images' => array_map(fn (string $u): array => ['id' => $u, 'altText' => ''], $urns)]],
-            };
+            $document = $post->kind === 'carousel' && $video === null && count($images) > 1
+                ? ((string) $target->container_id ?: $this->uploadDocument(array_column($images, 'path'), self::documentTitle($text), $org, $token))
+                : null;
+            $status = $document !== null ? $this->documentStatus($document, $token) : '';
+            if ($status === 'PROCESSING' || $status === 'WAITING_UPLOAD') {
+                return ['status' => 'processing', 'container' => $document];
+            }
+            if ($status === 'AVAILABLE') {
+                $content = ['media' => ['id' => $document, 'title' => self::documentTitle($text)]];
+            } else {
+                $urns = array_map(fn (array $m): string => $this->uploadImage($m['path'], $org, $token), $images);
+                $content = match (count($urns)) {
+                    0 => null,
+                    1 => ['media' => ['id' => $urns[0], 'altText' => Str::limit((string) ($post->title ?? ''), 4000, '')]],
+                    default => ['multiImage' => ['images' => array_map(fn (string $u): array => ['id' => $u, 'altText' => ''], $urns)]],
+                };
+            }
         }
 
         $body = [
@@ -227,6 +241,57 @@ class LinkedInApi
         $this->send(fn () => Http::timeout(120)->withToken($token)->withBody($bytes, 'application/octet-stream')->put($url));
 
         return $urn;
+    }
+
+    /** The name LinkedIn shows on the document: the first line of the text, without hashtags. */
+    private static function documentTitle(string $text): string
+    {
+        $line = trim((string) preg_replace('/#[\p{L}\p{N}_]+/u', '', (string) strtok($text, "\n")));
+
+        return Str::limit($line !== '' ? $line : 'Moximu', 120, '…', true);
+    }
+
+    /**
+     * The slides as one PDF. Null when LinkedIn refuses it, so the post still goes out as pictures; a passing fault
+     * (network, limit) is thrown and tried again on a later run.
+     *
+     * @param  list<string>  $paths
+     */
+    private function uploadDocument(array $paths, string $title, string $org, string $token): ?string
+    {
+        $pdf = SlidesPdf::make(array_map(fn (string $path): string => (string) Storage::disk('public')->get($path), $paths), $title);
+        try {
+            $init = $this->json($this->post('/documents?action=initializeUpload', $token, ['initializeUploadRequest' => ['owner' => $org]]));
+            $url = (string) ($init['value']['uploadUrl'] ?? '');
+            $urn = (string) ($init['value']['document'] ?? '');
+            if ($url === '' || $urn === '') {
+                throw new SocialGraphException('LinkedIn belge yükleme adresi vermedi.');
+            }
+            $this->send(fn () => Http::timeout(180)->withToken($token)->withBody($pdf, 'application/octet-stream')->put($url));
+
+            return $urn;
+        } catch (SocialGraphException $e) {
+            if ($e->isTemporary()) {
+                throw $e;
+            }
+            Log::info('LinkedIn document refused; publishing the slides as pictures.', ['error' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
+    /** Ready unless LinkedIn says otherwise; a refused status question never holds the post back. */
+    private function documentStatus(string $urn, string $token): string
+    {
+        try {
+            return (string) ($this->get('/documents/'.rawurlencode($urn), $token)['status'] ?? 'AVAILABLE');
+        } catch (SocialGraphException $e) {
+            if ($e->isTemporary()) {
+                throw $e;
+            }
+
+            return 'AVAILABLE';
+        }
     }
 
     private function uploadVideo(string $path, string $org, string $token): string

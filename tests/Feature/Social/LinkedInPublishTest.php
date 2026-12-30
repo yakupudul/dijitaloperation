@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Smalot\PdfParser\Parser;
 use Tests\TestCase;
 
 /**
@@ -84,12 +85,25 @@ final class LinkedInPublishTest extends TestCase
         $this->assertSame('Sağlık \[rehber\] {hashtag|\#|dişhekimi}', LinkedInApi::littleText('Sağlık [rehber] #dişhekimi'));
     }
 
-    public function test_connected_page_receives_image_and_carousel_posts(): void
+    public function test_connected_page_receives_an_image_and_a_carousel_as_a_document_people_swipe(): void
     {
         $account = $this->linkedin();
         $posts = [];
-        Http::fake(function (Request $request) use (&$posts) {
+        $document = '';
+        $ready = false;
+        Http::fake(function (Request $request) use (&$posts, &$document, &$ready) {
             $url = $request->url();
+            if (str_contains($url, '/rest/documents?action=initializeUpload')) {
+                return Http::response(['value' => ['uploadUrl' => 'https://upload.linkedin.test/document', 'document' => 'urn:li:document:D1']]);
+            }
+            if ($url === 'https://upload.linkedin.test/document') {
+                $document = $request->body();
+
+                return Http::response('', 201);
+            }
+            if (str_contains($url, '/rest/documents/')) {
+                return Http::response(['status' => $ready ? 'AVAILABLE' : 'PROCESSING']);
+            }
             if (str_contains($url, '/rest/images?action=initializeUpload')) {
                 static $n = 0;
                 $n++;
@@ -109,7 +123,7 @@ final class LinkedInPublishTest extends TestCase
         });
 
         $single = $this->approvedPost('image', 1, 'Tek görsel (deneme) #moximu');
-        $carousel = $this->approvedPost('carousel', 3, 'Üç görsel');
+        $carousel = $this->approvedPost('carousel', 3, "Üç sayfa #moximu\n\nDevamı belgede.");
         $this->assertNotNull($single->targets->firstWhere('social_account_id', $account->id));
         $this->travelTo(CarbonImmutable::parse('2026-11-13 11:31', 'Europe/Istanbul'));
         app(SocialPublisher::class)->run();
@@ -118,13 +132,48 @@ final class LinkedInPublishTest extends TestCase
         $this->assertSame('published', $target->status, (string) $target->error);
         $this->assertStringStartsWith('https://www.linkedin.com/feed/update/urn:li:share:', (string) $target->permalink);
         $one = collect($posts)->first(fn (array $p): bool => isset($p['content']['media']));
-        $many = collect($posts)->first(fn (array $p): bool => isset($p['content']['multiImage']));
         $this->assertSame('urn:li:organization:42', $one['author']);
         $this->assertSame('Tek görsel \(deneme\) {hashtag|\#|moximu}', $one['commentary']);
         $this->assertStringStartsWith('urn:li:image:I', $one['content']['media']['id']);
-        $this->assertCount(3, $many['content']['multiImage']['images']);
+
+        // The slides wait as one PDF until LinkedIn has read it, then go out as a document named after the first line.
+        $this->assertCount(1, $posts);
+        $this->assertCount(3, (new Parser)->parseContent($document)->getPages());
+        $slides = $carousel->targets()->where('social_account_id', $account->id)->first();
+        $this->assertSame('processing', $slides->status, (string) $slides->error);
+        $this->assertSame('urn:li:document:D1', $slides->container_id);
+        $ready = true;
+        app(SocialPublisher::class)->run();
+        $this->assertCount(2, $posts);
+        $this->assertSame(['id' => 'urn:li:document:D1', 'title' => 'Üç sayfa'], $posts[1]['content']['media']);
         $this->assertSame('published', $carousel->fresh()->status);
         Http::assertSent(fn (Request $r): bool => str_contains($r->url(), 'api.linkedin.com') && $r->hasHeader('X-Restli-Protocol-Version', '2.0.0') && $r->hasHeader('LinkedIn-Version'));
+    }
+
+    public function test_a_refused_document_goes_out_as_pictures(): void
+    {
+        $this->linkedin();
+        $posts = [];
+        Http::fake(function (Request $request) use (&$posts) {
+            $url = $request->url();
+            if (str_ends_with($url, '/rest/posts')) {
+                $posts[] = $request->data();
+
+                return Http::response('', 201, ['x-restli-id' => 'urn:li:share:1']);
+            }
+
+            return match (true) {
+                str_contains($url, '/rest/documents') => Http::response(['message' => 'Accessing this document resource is forbidden.'], 403),
+                str_contains($url, '/rest/images?action=initializeUpload') => Http::response(['value' => ['uploadUrl' => 'https://upload.linkedin.test/img', 'image' => 'urn:li:image:I1']]),
+                str_starts_with($url, 'https://upload.linkedin.test/') => Http::response('', 201),
+                default => Http::response(['message' => 'unexpected '.$url], 400),
+            };
+        });
+        $carousel = $this->approvedPost('carousel', 3, 'Üç görsel');
+        $this->travelTo(CarbonImmutable::parse('2026-11-13 11:31', 'Europe/Istanbul'));
+        app(SocialPublisher::class)->run();
+        $this->assertSame('published', $carousel->fresh()->status);
+        $this->assertCount(3, $posts[0]['content']['multiImage']['images']);
     }
 
     public function test_video_waits_until_linkedin_finished_processing(): void
