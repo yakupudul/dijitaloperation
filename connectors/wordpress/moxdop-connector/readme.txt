@@ -3,7 +3,7 @@ Contributors: moxdop
 Tags: moxdop, website, inventory, seo
 Requires at least: 6.2
 Requires PHP: 7.4
-Stable tag: 1.42.2
+Stable tag: 1.42.3
 License: GPLv2 or later
 
 Siteyi MoxDOP'a bağlar; içerik, SEO ve bakım işleri panelden yönetilir.
@@ -88,6 +88,9 @@ Daily inventory reconciliation complements activity delivery.
 Every remote action is written to the site's MoxDOP management log.
 
 == Changelog ==
+
+= 1.42.3 =
+* A scheduled post whose time has passed opens within 15 minutes even when WordPress has lost its scheduled event, with the date it was given. A scheduled post that has no event gets it back. Before, such a post stayed scheduled and nobody was told. A post that has waited for more than a week stays scheduled and is only listed.
 
 = 1.42.2 =
 * Writing theme files over the connection no longer empties PHP's code cache for the whole site; only the files that changed are read again. Before, every page was slow until the change and its site check had finished, and a busy site could answer 503 for a minute or more.
