@@ -15,6 +15,7 @@ define('MXP_URI', get_template_directory_uri());
 require MXP_DIR . '/inc/ayarlar.php';
 require MXP_DIR . '/inc/menu.php';
 require MXP_DIR . '/inc/video.php';
+require MXP_DIR . '/inc/uzmanlar.php';
 
 add_action('after_setup_theme', function () {
 	add_theme_support('title-tag');
@@ -26,7 +27,7 @@ function mxp_pages(): array
 {
 	static $pages = null;
 	if ($pages === null) {
-		$pages = require MXP_DIR . '/inc/sayfalar.php';
+		$pages = mxp_uzman_sayfalari(require MXP_DIR . '/inc/sayfalar.php');
 	}
 	return $pages;
 }

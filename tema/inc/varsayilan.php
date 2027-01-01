@@ -12,7 +12,7 @@ return [
 		'il' => 'Konya',
 		'maps' => 'https://maps.app.goo.gl/xAE4X9FpC6U8xJ2n7',
 		'mail' => 'pozitifhayatmerkezi@gmail.com',
-		'ig' => 'https://www.instagram.com/aliakbulutklinikpsikolog',
+		'ig' => 'https://www.instagram.com/klinikpsikologkonya/',
 		'ig2' => 'https://www.instagram.com/klinikpsikologkonya/',
 		'yt' => 'https://www.youtube.com/@aliakbulut',
 		'tt' => 'https://www.tiktok.com/@aliakbulutpsk',

@@ -7,3 +7,6 @@
   .hero-photo{aspect-ratio:4/5}
   .about{padding-top:16px}
 }
+.exp .pic{aspect-ratio:800/1129;background:#fff}
+.exp .pic img{object-fit:contain;object-position:50% 100%}
+.exp.join{aspect-ratio:800/1129}
