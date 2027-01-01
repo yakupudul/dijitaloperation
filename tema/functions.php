@@ -8,7 +8,7 @@ if (! defined('ABSPATH')) {
 	exit;
 }
 
-define('MXP_VER', '1.7.4');
+define('MXP_VER', '1.8.0');
 define('MXP_DIR', get_template_directory());
 define('MXP_URI', get_template_directory_uri());
 
@@ -16,6 +16,9 @@ require MXP_DIR . '/inc/ayarlar.php';
 require MXP_DIR . '/inc/menu.php';
 require MXP_DIR . '/inc/video.php';
 require MXP_DIR . '/inc/uzmanlar.php';
+if (is_file(MXP_DIR . '/inc/duzenle.php')) {
+	require MXP_DIR . '/inc/duzenle.php';
+}
 
 add_action('after_setup_theme', function () {
 	add_theme_support('title-tag');
@@ -123,7 +126,7 @@ function mxp_part(string $name, array $vars = []): void
 	if (! is_file($file)) {
 		return;
 	}
-	$html = mxp_fill((string) file_get_contents($file));
+	$html = mxp_fill((string) apply_filters('mxp_parca', (string) file_get_contents($file), $name));
 	if ($vars) {
 		$html = strtr($html, $vars);
 	}

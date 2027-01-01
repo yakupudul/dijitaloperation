@@ -63,8 +63,8 @@ Aileyi sürece katmak | Çocuk ve ergenlerle çalışırken ebeveynlerle düzenl
 		'saatler' => '',
 	],
 	'menuler' => [
-		'ana' => ['Üst menü', [['Hakkımda', 'ali-akbulut'], ['Çalışma alanları', 'calisma-alanlari', [['Çocuk ve Ergen Terapisi', 'konya-cocuk-ergen-psikologu'], ['Bireysel Terapi', 'bireysel-terapi'], ['Çift Terapisi', 'konya-cift-terapisi'], ['Cinsel Terapi', 'konya-cinsel-terapi'], ['Online Terapi', 'online-terapi']]], ['Terapi yöntemleri', 'terapi-yontemleri', [['Şema terapi', 'sema-terapi'], ['Bilişsel davranışçı terapi', 'bdt'], ['EMDR', 'konya-emdr'], ['Hipnoterapi', 'hipnoterapi'], ['Otojenik terapi', 'otojenik-terapi'], ['Oyun terapisi', 'oyun-terapisi']]], ['Videolar', '@video'], ['Blog', 'blog'], ['İletişim', 'iletisim']]],
-		'alt_alanlar' => ['Alt bilgi: Çalışma alanları', [['Konya psikolog', ''], ['Konya çocuk psikoloğu', 'konya-cocuk-ergen-psikologu'], ['Konya ergen psikoloğu', 'konya-ergen-psikologu'], ['Konya pedagog', 'konya-pedagog'], ['Konya çift terapisi', 'konya-cift-terapisi'], ['Aile danışmanlığı', 'konya-aile-danismanligi'], ['Kaygı ve panik atak', 'kaygi-ve-panik-atak'], ['Depresyon', 'depresyon-terapisi'], ['Konya vajinismus terapisi', 'konya-vajinismus'], ['Cinsel terapi', 'konya-cinsel-terapi'], ['Online terapi', 'online-terapi']]],
+		'ana' => ['Üst menü', [['Hakkımda', 'ali-akbulut'], ['Çalışma alanları', 'calisma-alanlari', [['Çocuk ve Ergen Terapisi', 'calisma-alanlari#cocuk-ve-ergen'], ['Bireysel Terapi', 'calisma-alanlari#bireysel'], ['Çift Terapisi', 'calisma-alanlari#cift'], ['Cinsel Terapi', 'calisma-alanlari#cinsel'], ['Online Terapi', 'calisma-alanlari#online']]], ['Terapi yöntemleri', 'terapi-yontemleri', [['Şema terapi', 'sema-terapi'], ['Bilişsel davranışçı terapi', 'bdt'], ['EMDR', 'konya-emdr'], ['Hipnoterapi', 'hipnoterapi'], ['Otojenik terapi', 'otojenik-terapi'], ['Oyun terapisi', 'oyun-terapisi']]], ['Videolar', '@video'], ['Blog', 'blog'], ['İletişim', 'iletisim']]],
+		'alt_alanlar' => ['Alt bilgi: Çalışma alanları', [['Konya psikolog', ''], ['Çocuk ve ergen', 'konya-cocuk-ergen-psikologu'], ['Ergen psikoloğu', 'konya-ergen-psikologu'], ['Konya pedagog', 'konya-pedagog'], ['Çift terapisi', 'konya-cift-terapisi'], ['Aile danışmanlığı', 'konya-aile-danismanligi'], ['Kaygı ve panik atak', 'kaygi-ve-panik-atak'], ['Depresyon', 'depresyon-terapisi'], ['Vajinismus', 'konya-vajinismus'], ['Cinsel terapi', 'konya-cinsel-terapi'], ['Online terapi', 'online-terapi']]],
 		'alt_yontemler' => ['Alt bilgi: Yöntemler', [['BDT', 'bdt'], ['EMDR', 'konya-emdr'], ['Şema terapi', 'sema-terapi'], ['Hipnoterapi', 'hipnoterapi'], ['Otojenik terapi', 'otojenik-terapi'], ['Oyun terapisi', 'oyun-terapisi']]],
 		'alt_kurumsal' => ['Alt bilgi: Kurumsal', [['Hakkımda', 'ali-akbulut'], ['Uzmanlarımız', 'uzmanlarimiz'], ['Videolar', '@video'], ['Blog', 'blog'], ['İletişim', 'iletisim'], ['KVKK', 'kvkk']]],
 	],
@@ -341,7 +341,7 @@ Aileyi sürece katmak | Çocuk ve ergenlerle çalışırken ebeveynlerle düzenl
 		'oj95T1Gxuzs' => ['konya-aile-danismanligi', 'konya-cift-terapisi'],
 		'DfXkB07xkPW' => ['konya-aile-danismanligi'],
 	],
-	'alan_menu' => [['Çocuk ve Ergen Terapisi', 'konya-cocuk-ergen-psikologu'], ['Bireysel Terapi', 'bireysel-terapi'], ['Çift Terapisi', 'konya-cift-terapisi'], ['Cinsel Terapi', 'konya-cinsel-terapi'], ['Online Terapi', 'online-terapi']],
+	'alan_menu' => [['Çocuk ve Ergen Terapisi', 'calisma-alanlari#cocuk-ve-ergen'], ['Bireysel Terapi', 'calisma-alanlari#bireysel'], ['Çift Terapisi', 'calisma-alanlari#cift'], ['Cinsel Terapi', 'calisma-alanlari#cinsel'], ['Online Terapi', 'calisma-alanlari#online']],
 	'ek_bag2' => [
 		'Jo4q97x1Bd4' => ['cocuklarda-davranis-sorunlari', 'konya-dehb-dikkat-eksikligi', 'tik-kekemelik-ve-konusma'],
 		'fP3FQjbDqsg' => ['cocuklarda-davranis-sorunlari'],
