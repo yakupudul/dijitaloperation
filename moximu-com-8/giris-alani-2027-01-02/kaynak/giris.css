@@ -1,0 +1,109 @@
+/* Ana sayfa giriş alanı: logodaki daire büyük ölçekte, çevresinde sarı ışınlar. */
+@font-face{font-family:"Commissioner Giris";font-weight:100 900;font-display:swap;src:url(fonts/cm-latin-ext.woff2) format("woff2");unicode-range:U+0100-0130,U+0132-0151,U+0154-02BA,U+1E00-1E9F,U+1EF2-1EFF}
+@font-face{font-family:"Commissioner Giris";font-weight:100 900;font-display:swap;src:url(fonts/cm-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F}
+
+/* üst menü, giriş alanının üstünde saydam durur */
+.home .hd{position:absolute;left:0;right:0;top:auto;background:none;border:0;z-index:39}
+.home .hd>.w{max-width:none;height:92px;padding:0 var(--gk);gap:20px;justify-content:space-between}
+.home .hd .logo .mk{width:40px;height:40px}
+.home .hd .logo .wm{height:28px;width:auto;filter:brightness(0) invert(1)}
+.home .hd .nav{position:absolute;left:50%;top:22px;transform:translateX(-50%);height:48px;padding:0 30px;gap:32px;align-items:center;border-radius:48px;background:rgba(255,255,255,.9);box-shadow:0 10px 34px -16px rgba(8,54,49,.35)}
+.home .hd .nav a,.home .hd .mg1 button{line-height:48px;border:0;margin:0;font-weight:500;font-size:16px}
+.home .hd .rt{gap:10px;margin-left:auto}
+.home .hd .rt .te{height:48px;padding:0 22px;border-radius:48px;display:flex;align-items:center;background:var(--brand);color:#fff;font-weight:600;transition:background .15s}
+.home .hd .rt .te:hover{background:var(--deep)}
+.home .hd .rt [data-ara]{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.home .hd .rt [data-ara]:hover{background:var(--soft)}
+
+body.home{--gk:clamp(20px,2.65vw,56px)}
+.mxg{--is:#0A5A51 0,#0B6158 50%,#0B7468 62%,#26A393 74%,#7FD0C4 85%,#CDEDE8 93%,rgba(255,255,255,0) 100%;--cx:18vw;--cy:55%;--r:45.8vw;position:relative;height:calc(100vh - 40px);height:calc(100svh - 40px);min-height:590px;max-height:min(56vw,1000px);overflow:hidden;background:#fff;isolation:isolate}
+.mxg-z{position:absolute;inset:0;z-index:-1}
+.mxg-i{position:absolute;left:var(--cx);top:var(--cy);width:calc(var(--r)*2);height:calc(var(--r)*2);margin:calc(var(--r)*-1) 0 0 calc(var(--r)*-1);border-radius:50%;background:radial-gradient(closest-side,var(--is))}
+.mxg-c{position:absolute;inset:0;width:100%;height:100%;display:block}
+.mxg h1{position:absolute;left:calc(var(--gk) - .05em);top:calc(50% + 6px);transform:translateY(-54%);margin:0;font-family:"Commissioner Giris",Commissioner,Arial,sans-serif;font-weight:380;font-size:min(5.2vw,11.5vh);line-height:1.05;letter-spacing:-.022em;word-spacing:0;color:#fff;max-width:none}
+.mxg h1 .st{display:block;overflow:hidden;padding:.12em .06em .14em .06em;margin:-.12em -.06em -.14em}
+.mxg h1 .st>span{display:block;white-space:nowrap}
+.mxg h1 .sat{display:flex;gap:.17em}
+.mxg-s{position:absolute;left:64%;right:var(--gk);top:calc(50% + 6px);transform:translateY(-50%)}
+.mxg-s p{margin:0 0 32px;font-size:clamp(18px,1.78vw,42px);line-height:1.34;color:var(--ink);letter-spacing:-.006em;text-wrap:pretty}
+.mxg-d{display:flex;align-items:center;gap:14px 26px;flex-wrap:wrap}
+.mxg-wa{display:inline-flex;align-items:center;color:#fff;font-weight:600;font-size:18px;line-height:20px;border-radius:64px}
+.mxg-wa img{width:64px;height:64px;border-radius:50%;box-shadow:0 0 0 3px #fff;position:relative;z-index:1;margin-right:-14px;flex:none}
+.mxg-wa span{display:flex;align-items:center;gap:10px;height:60px;padding:0 26px 0 30px;border-radius:60px;background:var(--wa);transition:background .15s}
+.mxg-wa span svg{width:21px;height:21px}
+.mxg-wa:hover span{background:var(--wa-d)}
+.mxg-a{display:flex;align-items:center;gap:6px;color:var(--mute);font-weight:500;font-size:17px;line-height:44px}
+.mxg-a svg{width:17px;height:17px;transition:transform .2s}
+.mxg-a:hover{color:var(--act)}.mxg-a:hover svg{transform:translateY(3px)}
+
+.mxg-l{position:absolute;left:0;right:0;bottom:66px;height:40px}
+.mxg-k{position:absolute;inset:0;display:flex;overflow:hidden}
+.mxg-k>div{display:flex;align-items:center;gap:76px;padding-right:76px;flex:none;animation:mxg-ak 110s linear infinite}
+.mxg-k img{height:36px;width:auto;max-width:170px;object-fit:contain;flex:none}
+.mxg-k.ak img{filter:brightness(0) invert(1)}
+.mxg-k.ak{-webkit-mask:linear-gradient(90deg,#000 var(--m,48vw),transparent calc(var(--m,48vw) + 10px));mask:linear-gradient(90deg,#000 var(--m,48vw),transparent calc(var(--m,48vw) + 10px))}
+.mxg-k.ky{-webkit-mask:linear-gradient(90deg,transparent var(--m,48vw),#000 calc(var(--m,48vw) + 10px));mask:linear-gradient(90deg,transparent var(--m,48vw),#000 calc(var(--m,48vw) + 10px))}
+.mxg-l:hover .mxg-k>div{animation-play-state:paused}
+@keyframes mxg-ak{to{transform:translateX(-100%)}}
+/* alttaki beyaz bölüm, yuvarlak köşeyle dairenin üstüne biner */
+.mxg::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:32px;border-radius:32px 32px 0 0;background:#fff}
+
+@media(min-width:1900px){.mxg-wa{font-size:20px}.mxg-wa img{width:72px;height:72px}.mxg-wa span{height:68px;padding:0 32px 0 36px}.mxg-wa span svg{width:24px;height:24px}.mxg-a{font-size:19px}.mxg-k img{height:42px;max-width:200px}}
+@media(max-width:1440px){.mxg-wa{font-size:17px}.mxg-wa span{height:56px;padding:0 22px 0 27px}.mxg-wa img{width:60px;height:60px}.mxg-d{column-gap:20px}}
+@media(max-width:1280px){.home .hd .nav{gap:22px;padding:0 24px}}
+@media(max-width:1340px){.mxg-a{display:none}}
+@media(max-width:1120px){.home .hd .nav{gap:16px;padding:0 20px}.home .hd .nav a,.home .hd .mg1 button{font-size:15px}}
+@media(max-width:1060px){.home .hd .rt [data-ara]{display:none}}
+@media(max-width:980px){
+.home .hd>.w{height:76px}
+.home .hd .rt .te{display:flex;height:44px;background:#fff;color:var(--brand)}
+.home .hd .rt .te:hover{background:#DDF1EE}
+.home .hd .rt{color:#fff}
+.home .hd .rt>button{color:#fff;width:46px;height:46px;justify-content:center;border-radius:50%}
+.home .hd .rt>button:hover{color:#fff;background:rgba(255,255,255,.14)}
+.home .hd .rt [data-ara]{display:flex}
+.home .hd .rt{gap:2px;margin-right:-10px}
+.mxg{--is:#0A5A51 0,#0B6158 44%,#0B7468 66%,#12877A 84%,#1B9687 100%;--cx:6%;--cy:47%;--r:max(150vw,78vh);background:#1B9687;height:auto;max-height:none;min-height:calc(100vh - 116px);min-height:calc(100svh - 116px);display:flex;flex-direction:column;padding:92px var(--gk) 124px}
+.mxg h1{position:static;transform:none;font-size:clamp(44px,14.1vw,104px);font-weight:400;line-height:1.02;margin:auto 0 0 -.05em}
+.mxg h1 .sat{display:block}
+.mxg-s{position:static;transform:none;margin:24px 0 auto;max-width:640px}
+.mxg-s p{color:#E4F3F0;font-size:clamp(18px,4.75vw,26px);line-height:1.44;margin-bottom:26px}
+.mxg-a{display:none}
+.mxg-wa span{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.3)}
+.mxg-l{bottom:52px;height:34px}
+.mxg-k.ky{display:none}.mxg-k.ak{-webkit-mask:none;mask:none}
+.mxg-k>div{gap:48px;padding-right:48px;animation-duration:80s}
+.mxg-k img{height:30px;max-width:130px}
+.mxg::after{height:24px;border-radius:24px 24px 0 0}
+}
+@media(max-width:680px){
+.home .hd>.w{height:64px}
+.home .hd .rt .te{display:none}
+.home .hd .logo .mk{width:34px;height:34px}.home .hd .logo .wm{height:24px;width:auto}
+.mxg{padding-top:78px;padding-bottom:110px}
+.mxg-s p{line-height:1.46}
+.mxg-wa{display:flex}.mxg-wa span{flex:1;justify-content:center;padding:0 18px 0 26px}
+}
+
+.home .hd .rt>button svg{flex:none}
+@media(max-width:350px){.mxg-wa{font-size:16px}.mxg-wa img{width:56px;height:56px}.mxg-wa span{height:52px;gap:8px;padding:0 10px 0 22px;white-space:nowrap}}
+@media(max-width:980px) and (orientation:landscape) and (max-height:560px){
+.mxg{padding-top:84px}
+.mxg h1{font-size:clamp(38px,6.6vw,60px)}.mxg h1 .sat{display:flex}
+.mxg-s{margin-top:16px}.mxg-s p{font-size:19px;margin-bottom:20px}.mxg-wa{display:inline-flex}
+}
+.home .hd .logo:focus-visible,.home .hd .rt>button:focus-visible,.mxg-wa:focus-visible{outline:3px solid #FDCF3C;outline-offset:4px}
+
+/* ilk açılış: bir kez */
+@media(prefers-reduced-motion:no-preference){
+.mxg-i{animation:mxg-i 1s cubic-bezier(.16,.8,.24,1) both}
+.mxg-c{animation:mxg-c .9s .12s ease-out both}
+.mxg h1 .st>span{animation:mxg-h .85s cubic-bezier(.16,.8,.24,1) both}
+.mxg h1 .sat .st>span{animation-delay:.08s}.mxg h1 .sat+.st>span{animation-delay:.16s}
+.mxg-s p,.mxg-d,.mxg-l{animation:mxg-s .7s .38s ease both}.mxg-d{animation-delay:.48s}.mxg-l{animation-delay:.6s}
+}
+@keyframes mxg-i{from{transform:scale(.72);opacity:0}}
+@keyframes mxg-c{from{opacity:0}}
+@keyframes mxg-h{from{transform:translateY(112%)}}
+@keyframes mxg-s{from{opacity:0;transform:translateY(12px)}}
+@media(prefers-reduced-motion:reduce){.mxg-k>div{animation:none}}
