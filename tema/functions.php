@@ -8,7 +8,7 @@ if (! defined('ABSPATH')) {
 	exit;
 }
 
-define('MXP_VER', '1.8.0');
+define('MXP_VER', '1.9.0');
 define('MXP_DIR', get_template_directory());
 define('MXP_URI', get_template_directory_uri());
 
@@ -16,9 +16,7 @@ require MXP_DIR . '/inc/ayarlar.php';
 require MXP_DIR . '/inc/menu.php';
 require MXP_DIR . '/inc/video.php';
 require MXP_DIR . '/inc/uzmanlar.php';
-if (is_file(MXP_DIR . '/inc/duzenle.php')) {
-	require MXP_DIR . '/inc/duzenle.php';
-}
+require MXP_DIR . '/inc/duzenle.php';
 
 add_action('after_setup_theme', function () {
 	add_theme_support('title-tag');
@@ -26,11 +24,28 @@ add_action('after_setup_theme', function () {
 	add_theme_support('post-thumbnails');
 });
 
-function mxp_pages(): array
+function mxp_pages_ham(): array
 {
 	static $pages = null;
 	if ($pages === null) {
 		$pages = mxp_uzman_sayfalari(require MXP_DIR . '/inc/sayfalar.php');
+	}
+	return $pages;
+}
+
+/** Sayfa kayıtları; yönetimden değiştirilen kart başlığı ve açıklamasıyla. */
+function mxp_pages(): array
+{
+	static $pages = null;
+	if ($pages !== null || ! did_action('init')) {
+		return $pages ?? mxp_pages_ham();
+	}
+	$pages = mxp_pages_ham();
+	foreach (get_posts(['post_type' => 'page', 'meta_key' => '_mxp_kart', 'numberposts' => -1, 'suppress_filters' => true]) as $p) { // phpcs:ignore WordPress.DB.SlowDBQuery
+		$k = get_post_meta($p->ID, '_mxp_kart', true);
+		if (is_array($k) && isset($pages[$p->post_name])) {
+			$pages[$p->post_name] = array_merge($pages[$p->post_name], $k);
+		}
 	}
 	return $pages;
 }
@@ -293,7 +308,7 @@ add_action('wp_head', function () {
 function mxp_cover(int $id): string
 {
 	$slug = (string) get_post_field('post_name', $id);
-	if ($slug !== '' && is_file(MXP_DIR . '/assets/img/st_' . $slug . '.webp')) {
+	if ($slug !== '' && mxp_hazir_kapak($id) && is_file(MXP_DIR . '/assets/img/st_' . $slug . '.webp')) {
 		return MXP_URI . '/assets/img/st_' . $slug . '.webp';
 	}
 	$thumb = get_the_post_thumbnail_url($id, 'large');

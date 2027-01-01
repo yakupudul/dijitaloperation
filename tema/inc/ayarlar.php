@@ -291,7 +291,7 @@ function mxp_slot_blog(): string
 	$h = '';
 	foreach (get_posts(['post_type' => 'post', 'posts_per_page' => 6, 'no_found_rows' => true]) as $p) {
 		$slug = $p->post_name;
-		if (is_file(MXP_DIR . '/assets/img/sq_' . $slug . '.webp')) {
+		if (mxp_hazir_kapak($p->ID) && is_file(MXP_DIR . '/assets/img/sq_' . $slug . '.webp')) {
 			$img = MXP_URI . '/assets/img/sq_' . $slug . '.webp';
 		} else {
 			$img = get_the_post_thumbnail_url($p, 'thumbnail') ?: MXP_URI . '/assets/img/ali-avatar.webp';
@@ -349,8 +349,8 @@ function mxp_ayar_alanlari(): array
 }
 
 add_action('admin_menu', function () {
-	add_menu_page('Site bilgileri', 'Site bilgileri', 'manage_options', 'mxp-site', 'mxp_ayar_ekrani', 'dashicons-id-alt', 3);
-});
+	add_submenu_page('mxp-duzenle', 'Site bilgileri', 'Site bilgileri', 'manage_options', 'mxp-site', 'mxp_ayar_ekrani');
+}, 6);
 
 add_action('admin_init', function () {
 	register_setting('mxp_site', 'mxp_ayar', ['type' => 'array', 'sanitize_callback' => 'mxp_ayar_temizle', 'default' => []]);
@@ -511,7 +511,7 @@ function mxp_slot_faq(): string
 function mxp_slot_faqsec(): string
 {
 	$items = mxp_slot_faq();
-	return $items === '' ? '' : '<section class="pg-faq"><div class="wrap narrow"><h2>Sık sorulan sorular</h2>' . $items . '</div></section>';
+	return $items === '' ? '' : '<section class="pg-faq"><div class="wrap narrow"><h2>' . esc_html(mxp_yazi('sss_baslik')) . '</h2>' . $items . '</div></section>';
 }
 
 add_action('add_meta_boxes_page', function (WP_Post $post) {
@@ -526,6 +526,9 @@ function mxp_sayfa_kutusu(WP_Post $post): void
 	if ($row === null) {
 		echo '<p>Bu sayfa temanın hazır kalıplarından birini kullanmıyor; başlık ve metin yukarıdaki editörden gelir.</p>';
 		return;
+	}
+	if (get_current_screen() && get_current_screen()->base === 'post') {
+		echo '<p><a class="button button-primary" href="' . esc_url(add_query_arg('sayfa', $post->ID, admin_url('admin.php?page=mxp-duzenle'))) . '">Bu sayfanın bütün yazı ve görsellerini düzenle</a></p>';
 	}
 	$h1 = mxp_sayfa_alan('h1', $post->ID);
 	$lead = mxp_sayfa_alan('lead', $post->ID);
@@ -547,6 +550,11 @@ add_action('save_post_page', function (int $id) {
 	if (! isset($_POST['mxp_sayfa_n']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['mxp_sayfa_n'])), 'mxp_sayfa') || ! current_user_can('edit_page', $id) || wp_is_post_revision($id)) {
 		return;
 	}
+	mxp_sayfa_kaydet($id);
+});
+
+function mxp_sayfa_kaydet(int $id): void
+{
 	$key = mxp_sayfa_anahtar($id);
 	$row = mxp_pages()[$key] ?? null;
 	if ($row === null) {
@@ -557,14 +565,14 @@ add_action('save_post_page', function (int $id) {
 		if ($v === '' || $v === mxp_tok_text((string) ($row[$f] ?? ''))) {
 			delete_post_meta($id, '_mxp_' . $f);
 		} else {
-			update_post_meta($id, '_mxp_' . $f, $v);
+			update_post_meta($id, '_mxp_' . $f, wp_slash($v));
 		}
 	}
 	$wa = sanitize_text_field(wp_unslash($_POST['mxp_wa'] ?? ''));
 	if ($wa === '' || $wa === (string) ($row['wa'] ?? MXP_WA_GENEL)) {
 		delete_post_meta($id, '_mxp_wa');
 	} else {
-		update_post_meta($id, '_mxp_wa', $wa);
+		update_post_meta($id, '_mxp_wa', wp_slash($wa));
 	}
 	$qs = (array) wp_unslash($_POST['mxp_q'] ?? []);
 	$as = (array) wp_unslash($_POST['mxp_a'] ?? []);
@@ -580,6 +588,6 @@ add_action('save_post_page', function (int $id) {
 	if ($faq === $def) {
 		delete_post_meta($id, '_mxp_faq');
 	} else {
-		update_post_meta($id, '_mxp_faq', $faq);
+		update_post_meta($id, '_mxp_faq', wp_slash($faq));
 	}
-});
+}

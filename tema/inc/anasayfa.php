@@ -14,56 +14,21 @@ function mxp_anasayfa(): string
 	mxp_part('home');
 	$html = (string) ob_get_clean();
 
-	$h = untrailingslashit(home_url());
-	$av = esc_url(MXP_URI . '/assets/img/ali-avatar.webp');
-
 	/* Hero: üstteki ad satırı H1'in içine alınır, slogan H1'in altına iner. */
 	$html = (string) preg_replace_callback(
-		'#<p class="who">.*?</p>\s*<h1>(.*?)</h1>#s',
-		static function (array $m) use ($av): string {
-			return '<h1 class="h1-kp"><span class="h1-ana">Konya Psikolog</span><span class="h1-ayrac"> – </span>'
-				. '<span class="who"><img class="who-av" src="' . $av . '" alt="" width="56" height="56"><b>Uzm. Klinik Psikolog Ali Akbulut</b></span></h1>'
-				. "\n      " . '<p class="slogan">' . $m[1] . '</p>';
+		'#(?:<p class="who">(.*?)</p>\s*)?<h1>(.*?)</h1>#s',
+		static function (array $m): string {
+			return '<h1 class="h1-kp"><span class="h1-ana">' . esc_html(mxp_yazi('h1_ana')) . '</span>'
+				. (trim($m[1]) !== '' ? '<span class="h1-ayrac"> – </span><span class="who">' . $m[1] . '</span>' : '') . '</h1>'
+				. "\n      " . '<p class="slogan">' . $m[2] . '</p>';
 		},
 		$html,
 		1
 	);
 
-	$bolum = <<<HTML
-<section class="kp" id="konya-psikolog">
-  <div class="wrap kp-grid">
-    <div class="kp-intro">
-      <span class="eyebrow">Konya psikolog</span>
-      <h2>Konya'da psikolog ararken nelere bakmalı?</h2>
-      <p>Konya'da psikolog arayan pek çok kişi aynı sorularla başlıyor: Gerçekten bir uzmana ihtiyacım var mı, kime gitmeliyim, bu görüşmeler bana iyi gelir mi? Bu soruları kısaca cevaplamak istedim.</p>
-      <p>2007'den bu yana Konya'da çocuklar, ergenler, yetişkinler ve çiftlerle çalışıyorum. Konya dışında yaşayanlarla online görüşüyorum.</p>
-      <a class="more" href="{$h}/psikolog-secimi/">Psikolog seçimi üzerine yazının tamamı</a>
-    </div>
-    <div class="kp-list">
-      <div class="kp-item">
-        <h3>Ne zaman bir psikoloğa başvurmalı?</h3>
-        <p>Haftalardır geçmeyen kaygı ya da mutsuzluk, uyku ve iştahta değişiklik, işte, okulda ya da evde sürekli zorlanmak bir uzmanla konuşmak için yeterli sebeplerdir. Çocuğunuzun davranışında, okulunda ya da duygularında fark ettiğiniz bir değişiklik de öyle. Günlük hayatınızı etkileyen bir zorluk varsa ilk görüşme size bir yol haritası çıkarır.</p>
-      </div>
-      <div class="kp-item">
-        <h3>Doğru psikoloğu nasıl seçersiniz?</h3>
-        <p>Uzmanın unvanını ve aldığı eğitimleri sorun. Sizin konunuzda ne kadar deneyimi olduğunu, hangi yöntemle çalışacağını ve görüşmelerin nasıl ilerleyeceğini ilk görüşmede açıkça konuşun. Kendinizi rahat ve güvende hissetmeniz de en az bunlar kadar önemlidir. Psikolog ile psikiyatrist arasındaki farkı <a href="{$h}/psikolog-mu-psikiyatrist-mi/">bu yazıda</a> anlattım.</p>
-      </div>
-      <div class="kp-item">
-        <h3>Hangi konularda destek veriyorum?</h3>
-        <ul class="kp-ul">
-          <li><a href="{$h}/konya-cocuk-ergen-psikologu/">Konya çocuk psikoloğu</a><span>Okul, öfke, uyku, dikkat ve davranış sorunları</span></li>
-          <li><a href="{$h}/konya-ergen-psikologu/">Konya ergen psikoloğu</a><span>Sınav kaygısı, ekran, içe kapanma, aileyle iletişim</span></li>
-          <li><a href="{$h}/konya-cift-terapisi/">Konya çift terapisi</a><span>Tekrar eden kavgalar, güven sorunu, uzaklaşma</span></li>
-          <li><a href="{$h}/depresyon-terapisi/">Konya depresyon terapisi</a><span>İsteksizlik, mutsuzluk, yorgunluk</span></li>
-        </ul>
-        <p>Bunların yanında <a href="{$h}/bireysel-terapi/">bireysel terapi</a>, <a href="{$h}/konya-aile-danismanligi/">aile danışmanlığı</a>, <a href="{$h}/konya-cinsel-terapi/">cinsel terapi</a> ve <a href="{$h}/online-terapi/">online terapi</a> de yapıyorum. İlk görüşmede ne yaşadığınızı dinliyor, size uygun yolu birlikte belirliyoruz.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-HTML;
-	$html = (string) preg_replace('#<section class="about"#', $bolum . '<section class="about"', $html, 1);
+	ob_start();
+	mxp_part('home-konya');
+	$html = str_replace('{{KONYA}}', (string) ob_get_clean(), $html);
 
 	$css = '<style>'
 		. '.hero h1.h1-kp{display:flex;flex-direction:column-reverse}'

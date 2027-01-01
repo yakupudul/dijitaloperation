@@ -25,8 +25,8 @@ add_action('wp_footer', function () {
 	$kvkk = home_url('/kvkk/');
 	?>
 <div class="cz" id="cz" role="dialog" aria-live="polite" aria-label="Çerez tercihi" hidden>
-  <p>Sitemizi geliştirmek için ziyaretlerin nasıl gezildiğini Microsoft Clarity ile ölçüyoruz. Sayfadaki yazılar ve girdiğiniz bilgiler kaydedilmez. Ölçüm yalnız izin verirseniz çalışır. <a href="<?php echo esc_url($kvkk); ?>">KVKK aydınlatma metni</a></p>
-  <div class="cz-b"><button type="button" class="cz-r" data-cz="hayir">Reddet</button><button type="button" class="cz-k" data-cz="evet">Kabul ediyorum</button></div>
+  <p><?php echo esc_html(mxp_yazi('cz_metin')); ?> <a href="<?php echo esc_url($kvkk); ?>"><?php echo esc_html(mxp_yazi('cz_link')); ?></a></p>
+  <div class="cz-b"><button type="button" class="cz-r" data-cz="hayir"><?php echo esc_html(mxp_yazi('cz_ret')); ?></button><button type="button" class="cz-k" data-cz="evet"><?php echo esc_html(mxp_yazi('cz_kabul')); ?></button></div>
 </div>
 <style>
 .cz[hidden]{display:none}

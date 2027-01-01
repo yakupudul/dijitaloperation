@@ -12,9 +12,9 @@ get_header();
 <h1><?php single_cat_title(); ?></h1>
 <?php } else { ?>
 <nav class="crumb" aria-label="Sayfa yolu"><a href="<?php echo esc_url(home_url('/')); ?>">Ana sayfa</a><svg class="ico"><use href="#i-arrow"/></svg><span>Blog</span></nav>
-<span class="eyebrow">Uzm. Klinik Psikolog Ali Akbulut yazıyor</span>
-<h1>Blog</h1>
-<p class="lead">Çocuk, ergen, ilişki ve kaygı üzerine yazılar.</p>
+<span class="eyebrow"><?php echo esc_html(mxp_yazi('blog_ust')); ?></span>
+<h1><?php echo esc_html(mxp_yazi('blog_baslik')); ?></h1>
+<p class="lead"><?php echo esc_html(mxp_yazi('blog_giris')); ?></p>
 <?php } ?>
 </div></section>
 <section class="pg-body"><div class="wrap"><?php echo mxp_cat_nav(); // phpcs:ignore ?><div class="bl-grid">
