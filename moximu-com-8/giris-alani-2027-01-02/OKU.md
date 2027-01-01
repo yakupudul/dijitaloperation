@@ -1,26 +1,29 @@
-# moximu.com yeni giriş alanı (örnek), 2 Ocak 2027
+# moximu.com yeni giriş alanı, 2 Ocak 2027
 
 İstek (2 Ocak 00:47): "moximu.com için buradaki gibi çok iyi bir giriş alanı tasarlayamaz mısın? https://www.omtera.com/en"
-Durum: ÖRNEK. Canlı siteye dokunulmadı. "Yayına al" denmeden yazılmaz.
-Açılan örnek: https://claude.ai/artifact/YG1vdsGvf2xAF2x1UY4L52 (sürüm 1798841084-8fee)
+Onay (2 Ocak 01:10): "Çok iyi yayına al. logoların siyahtan beyaza geçiş yerinde ufak bir sıkıntı var. onu da düzelterek yayına al. whatsapp hoverda da yazı okunmuyor düzgünce."
+Durum: CANLI, 2 Ocak 2027 01:20 (Türkiye). Tema 8.3.0. Bilgisayar (1522) ve telefonda (390) kontrol edildi, hata ve kırık dosya yok.
+Örnek sayfa (düzeltmelerden önceki hâli): https://claude.ai/artifact/YG1vdsGvf2xAF2x1UY4L52
+
+## Canlıda değişen dosyalar (tema/)
+- Yeni: parca/giris.php (başlık, cümle, düğme, logolar), assets/giris.css, assets/giris.js, assets/img/yakup-yuz.webp
+- Değişen: front-page.php (eski giriş ve logo şeridi yerine parca/giris.php; stil ve betik yalnız ana sayfada yüklenir), functions.php ve style.css (sürüm 8.3.0)
+- inc/parca.php içindeki mx_logo_seridi() artık çağrılmıyor ama duruyor.
+
+## İki düzeltme
+- Logolar: eskiden ışığın kenarında logonun yarısı beyaz yarısı koyu kalıyordu. Şimdi her logo kenarı geçince bütün olarak renk değiştirir (giris.js boya(), .mxg-k img.ac).
+- WhatsApp düğmesi: temanın genel bağlantı rengi fareyle üstüne gelince yazıyı yeşile çeviriyordu. Yazı artık hep beyaz, zemin koyulaşır.
 
 ## Fikir
 Omtera kendi logosundaki ışınları büyütüp girişe koymuş. Burada Moximu logosundaki petrol yeşili daire ve ince sarı çizgiler büyütüldü.
-Büyük beyaz başlık dairenin içinde, sağda tek cümle ve yüzüyle birleşik WhatsApp düğmesi, altta akan klinik logoları (koyu alanda beyaz, beyaz alanda koyu).
+Büyük beyaz başlık dairenin içinde, sağda tek cümle ve yüzüyle birleşik WhatsApp düğmesi, altta akan klinik logoları.
 Işık 70 saniyede, ışınlar 240 saniyede bir tur döner; fare gelince ışık oraya yönelir, yakındaki ışınlar uzar. "Hareketi azalt" açıksa durur.
 
-## Dosyalar
-- kaynak/giris.css, kaynak/giris.js: elle yazılmış kaynak. Sınıflar mxg- ile başlar (temada .gr başka yerde kullanılıyor).
-- kaynak/yakup-yuz.webp: sitedeki kendi portresinden 192 x 192 kesit, renk değişmedi.
-- kur.py: canlı ana sayfadan örneği kurar (ölçüm ve çerez kutusu çıkar, dosyalar yerelleşir).
-- cek.cjs, etkilesim.cjs: ekran görüntüsü ve menü, arama, kaydırma denemesi.
+## Bilinmesi gerekenler
+- Başlık ve cümle sayfa alanlarından gelir (_mx_h1, _mx_giris). Başlık değişirse satırları tarayıcı böler.
+- Üstteki sarı kampanya şeridi varsa giriş 40 px kısalır, yoksa tam ekran olur.
+- Sınıflar mxg- ile başlar; .he8 CSS'i silinmez, rehber sayfası kullanıyor.
+- Üst menü yalnız ana sayfada tam genişlikte ve saydamdır, iç sayfalarda eskisi gibidir.
 
-## Yayına alırken
-1. Canlı dosyaları önce site üzerinden oku (front-page.php, inc/hiz.php); yereldeki kopya eski olabilir.
-2. front-page.php: .hero.he8 bloğu ve logo şeridi (.lgx) yerine <section class="mxg">; "hizmetler" kimliği bir sonraki bölüme.
-   .he8 CSS'i silinmez, rehber sayfası da kullanıyor.
-3. inc/hiz.php: giris.css ve giris.js yalnız ana sayfada yüklenir.
-4. assets/img/yakup-yuz.webp eklenir. Yazı tipi aynı iki dosyadan gelir, yeni indirme yok.
-5. Ana sayfada üst menü tam genişliktedir, iç sayfalarda 1190 px kapsayıcıda kalır.
-6. site_check, 1440 ve 390, sonra önbellek temizliği. Geri alma kodlarını buraya yaz.
-Başlık, cümle, WhatsApp bağlantısı ve logolar canlıdakiyle aynıdır; fotoğraf (k-yol.webp) girişten kalkar.
+## Dosyalar
+kaynak/ elle yazılmış kaynak; kur.py canlı sayfadan örnek kurar.

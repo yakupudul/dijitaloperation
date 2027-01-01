@@ -16,7 +16,8 @@
 .home .hd .rt [data-ara]:hover{background:var(--soft)}
 
 body.home{--gk:clamp(20px,2.65vw,56px)}
-.mxg{--is:#0A5A51 0,#0B6158 50%,#0B7468 62%,#26A393 74%,#7FD0C4 85%,#CDEDE8 93%,rgba(255,255,255,0) 100%;--cx:18vw;--cy:55%;--r:45.8vw;position:relative;height:calc(100vh - 40px);height:calc(100svh - 40px);min-height:590px;max-height:min(56vw,1000px);overflow:hidden;background:#fff;isolation:isolate}
+.ks~main .mxg{--ust:40px}
+.mxg{--is:#0A5A51 0,#0B6158 50%,#0B7468 62%,#26A393 74%,#7FD0C4 85%,#CDEDE8 93%,rgba(255,255,255,0) 100%;--cx:18vw;--cy:55%;--r:45.8vw;--ust:0px;position:relative;height:calc(100vh - var(--ust));height:calc(100svh - var(--ust));min-height:590px;max-height:min(56vw,1000px);overflow:hidden;background:#fff;isolation:isolate}
 .mxg-z{position:absolute;inset:0;z-index:-1}
 .mxg-i{position:absolute;left:var(--cx);top:var(--cy);width:calc(var(--r)*2);height:calc(var(--r)*2);margin:calc(var(--r)*-1) 0 0 calc(var(--r)*-1);border-radius:50%;background:radial-gradient(closest-side,var(--is))}
 .mxg-c{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -24,10 +25,12 @@ body.home{--gk:clamp(20px,2.65vw,56px)}
 .mxg h1 .st{display:block;overflow:hidden;padding:.12em .06em .14em .06em;margin:-.12em -.06em -.14em}
 .mxg h1 .st>span{display:block;white-space:nowrap}
 .mxg h1 .sat{display:flex;gap:.17em}
+.mxg h1 .duz>span{white-space:normal;max-width:8.6em;text-wrap:balance}
 .mxg-s{position:absolute;left:64%;right:var(--gk);top:calc(50% + 6px);transform:translateY(-50%)}
 .mxg-s p{margin:0 0 32px;font-size:clamp(18px,1.78vw,42px);line-height:1.34;color:var(--ink);letter-spacing:-.006em;text-wrap:pretty}
 .mxg-d{display:flex;align-items:center;gap:14px 26px;flex-wrap:wrap}
-.mxg-wa{display:inline-flex;align-items:center;color:#fff;font-weight:600;font-size:18px;line-height:20px;border-radius:64px}
+.mxg-wa,.mxg-wa:hover{color:#fff}
+.mxg-wa{display:inline-flex;align-items:center;font-weight:600;font-size:18px;line-height:20px;border-radius:64px}
 .mxg-wa img{width:64px;height:64px;border-radius:50%;box-shadow:0 0 0 3px #fff;position:relative;z-index:1;margin-right:-14px;flex:none}
 .mxg-wa span{display:flex;align-items:center;gap:10px;height:60px;padding:0 26px 0 30px;border-radius:60px;background:var(--wa);transition:background .15s}
 .mxg-wa span svg{width:21px;height:21px}
@@ -40,9 +43,8 @@ body.home{--gk:clamp(20px,2.65vw,56px)}
 .mxg-k{position:absolute;inset:0;display:flex;overflow:hidden}
 .mxg-k>div{display:flex;align-items:center;gap:76px;padding-right:76px;flex:none;animation:mxg-ak 110s linear infinite}
 .mxg-k img{height:36px;width:auto;max-width:170px;object-fit:contain;flex:none}
-.mxg-k.ak img{filter:brightness(0) invert(1)}
-.mxg-k.ak{-webkit-mask:linear-gradient(90deg,#000 var(--m,48vw),transparent calc(var(--m,48vw) + 10px));mask:linear-gradient(90deg,#000 var(--m,48vw),transparent calc(var(--m,48vw) + 10px))}
-.mxg-k.ky{-webkit-mask:linear-gradient(90deg,transparent var(--m,48vw),#000 calc(var(--m,48vw) + 10px));mask:linear-gradient(90deg,transparent var(--m,48vw),#000 calc(var(--m,48vw) + 10px))}
+.mxg-k img{filter:brightness(1) invert(0);transition:filter .38s ease}
+.mxg-k img.ac{filter:brightness(0) invert(1)}
 .mxg-l:hover .mxg-k>div{animation-play-state:paused}
 @keyframes mxg-ak{to{transform:translateX(-100%)}}
 /* alttaki beyaz bölüm, yuvarlak köşeyle dairenin üstüne biner */
@@ -63,7 +65,7 @@ body.home{--gk:clamp(20px,2.65vw,56px)}
 .home .hd .rt>button:hover{color:#fff;background:rgba(255,255,255,.14)}
 .home .hd .rt [data-ara]{display:flex}
 .home .hd .rt{gap:2px;margin-right:-10px}
-.mxg{--is:#0A5A51 0,#0B6158 44%,#0B7468 66%,#12877A 84%,#1B9687 100%;--cx:6%;--cy:47%;--r:max(150vw,78vh);background:#1B9687;height:auto;max-height:none;min-height:calc(100vh - 116px);min-height:calc(100svh - 116px);display:flex;flex-direction:column;padding:92px var(--gk) 124px}
+.mxg{--is:#0A5A51 0,#0B6158 44%,#0B7468 66%,#12877A 84%,#1B9687 100%;--cx:6%;--cy:47%;--r:max(150vw,78vh);background:#1B9687;height:auto;max-height:none;min-height:calc(100vh - 76px - var(--ust));min-height:calc(100svh - 76px - var(--ust));display:flex;flex-direction:column;padding:92px var(--gk) 124px}
 .mxg h1{position:static;transform:none;font-size:clamp(44px,14.1vw,104px);font-weight:400;line-height:1.02;margin:auto 0 0 -.05em}
 .mxg h1 .sat{display:block}
 .mxg-s{position:static;transform:none;margin:24px 0 auto;max-width:640px}
@@ -71,7 +73,7 @@ body.home{--gk:clamp(20px,2.65vw,56px)}
 .mxg-a{display:none}
 .mxg-wa span{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.3)}
 .mxg-l{bottom:52px;height:34px}
-.mxg-k.ky{display:none}.mxg-k.ak{-webkit-mask:none;mask:none}
+.mxg-k img,.mxg-k img.ac{filter:brightness(0) invert(1);transition:none}
 .mxg-k>div{gap:48px;padding-right:48px;animation-duration:80s}
 .mxg-k img{height:30px;max-width:130px}
 .mxg::after{height:24px;border-radius:24px 24px 0 0}
